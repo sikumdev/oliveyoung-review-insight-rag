@@ -3,7 +3,8 @@ data/analyze_aspects.py
 LLM으로 리뷰별 aspect 분류 + product_stats 집계
 
 실행:
-    python data/analyze_aspects.py
+    python data/analyze_aspects.py          # 분류(새 리뷰만 LLM) + 집계
+    python data/analyze_aspects.py stats    # 분류 없이 집계만 다시 (review_aspects.json → product_stats.json)
 
 출력:
     data/review_aspects.json     리뷰별 aspect 분류 결과
@@ -248,5 +249,21 @@ def main():
         print(f"\n{skin}: {w}")
 
 
+def rebuild_stats_only():
+    """LLM 분류 없이 기존 분류 결과(review_aspects.json)로 product_stats.json만 다시 집계 (손으로 값을 넣지 않음)"""
+    with open(REVIEWS_PATH, encoding="utf-8") as f:
+        reviews = json.load(f)
+    with open(ASPECTS_PATH, encoding="utf-8") as f:
+        aspects_map = json.load(f)
+    stats = build_product_stats(reviews, aspects_map)
+    with open(STATS_PATH, "w", encoding="utf-8") as f:
+        json.dump(stats, f, ensure_ascii=False, indent=4)  # 저장소에 있는 파일과 같은 들여쓰기 (diff를 값 변경만으로)
+    print(f"product_stats 다시 집계: {len(stats)}개 제품 → {STATS_PATH}")
+
+
 if __name__ == "__main__":
-    main()
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == "stats":
+        rebuild_stats_only()
+    else:
+        main()

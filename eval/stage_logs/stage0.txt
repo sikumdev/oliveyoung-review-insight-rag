@@ -1,0 +1,9 @@
+0단계 숫자 정합성 (2026-11-27)
+- product_stats 다시 집계 (data/analyze_aspects.py stats → data/product_stats.json → DB product_stats)
+  바뀐 칸: 풀리(A000000240562) 8칸만
+    fresh_pos 0.99→1.0, non_sticky_pos 0.97→1.0, moisture_pos 0.97→0.9942, mild_pos 0.97→1.0,
+    no_whitecast_pos 0.96→1.0, no_pilling_pos 0.97→0.9918, longevity_pos 0.88→1.0, no_eye_irritation_pos 0.91→1.0
+- data/check_stats.py: 480칸 검사, 불일치 0건 (종료 코드 0)
+- 출시 초기 리뷰 표시: 걸친 달 수 < 6인 제품 = 풀리 1개 (4개월, 2025.11~2026.03)
+- eval: Hit@1 60.0→86.7 / Hit@3 86.7→100 / Hit@5 100→100 / MRR 0.767→0.933 / 제품명 인식 5/5→5/5
+  (정답 12문항 중 11문항에 풀리가 있어 오른 것. 정확도 향상이 아니라 정답표의 성격)

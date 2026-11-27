@@ -30,7 +30,7 @@ from graph.subgraphs.compare import run_compare_subgraph
 from graph.subgraphs.filter import run_filter_subgraph
 from rag.retriever import (
     SKIN_TYPE_MAP, SKIN_TONE_MAP, AXES_TO_ASPECT, NEEDS_TO_STAT,
-    normalize_skin_type, load_review_summary, load_product_stats,
+    normalize_skin_type, load_review_summary, load_product_stats, recent_review_note,
 )
 
 # ── LLM 싱글톤 (graph/llm.py에서 관리) ──────────────────────────────────────
@@ -591,6 +591,8 @@ def _inject_mention_stats(answer: str, review_insights: dict, priority_aspects: 
                 suffix += "  ⭐" + str(rating)
             if rev_count:
                 suffix += " · " + format(rev_count, ",") + "개 리뷰"
+            if recent_review_note(goods_no):
+                suffix += f" · ⚠️ {recent_review_note(goods_no)}"
             # ── 추천 헤더(1️⃣, 2️⃣...) 검색 ──
             found = False
             for search in [clean_name, clean_name[:12]]:
@@ -653,6 +655,10 @@ def _build_compare_table(judgments: list, product_summaries: list) -> str:
           DB 컬럼이 없는 기준(향 등)만 LLM 요약문을 넣음
     """
     names = [s.get("product_name", "") for s in product_summaries if isinstance(s, dict)]
+    recent = [
+        f"{s.get('product_name', '')}: {recent_review_note(s.get('goods_no', ''))}"
+        for s in product_summaries if isinstance(s, dict) and recent_review_note(s.get("goods_no", ""))
+    ]
     llm_cells = {}  # (product, axis) → 요약 analysis
     for s in product_summaries:
         if not isinstance(s, dict):
@@ -695,6 +701,8 @@ def _build_compare_table(judgments: list, product_summaries: list) -> str:
             f"\n> {', '.join(official)}: '공식 N%' = 올리브영 공식 {', '.join(official)} 점수"
             " (리뷰 설문 '아주 만족해요' 비율). 차이 5%p 미만은 무승부"
         )
+    if recent:
+        basis_note += "\n> ⚠️ " + " · ".join(recent)
     return "\n".join(lines) + "\n\n" + basis_note
 
 
@@ -788,6 +796,8 @@ def _format_insights(insights: dict, skin_type: str = "", skin_tone: str = "") -
             header += f"  ⭐ {rating}"
         if rev_count:
             header += f" · 리뷰 {rev_count:,}개"
+        if recent_review_note(goods_no):
+            header += f" · {recent_review_note(goods_no)}"
         lines.append(header)
 
         # 발림성 / 순함 바 차트 — 리뷰 집계가 아닌 올리브영 공식 통계라 출처를 밝힘

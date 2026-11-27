@@ -201,6 +201,32 @@ def load_review_summary() -> dict:
         }
     return _REVIEW_SUMMARY_CACHE
 
+RECENT_MONTHS_LIMIT = 6   # 수집 리뷰가 걸친 달 수가 이보다 적으면 "최근 N개월 리뷰만 있어요" 표시
+_REVIEW_MONTHS_CACHE: dict | None = None
+
+
+def load_review_months() -> dict[str, int]:
+    """제품별 수집 리뷰가 걸친 달 수 (created_at 'YYYY.MM.DD'의 서로 다른 연-월 개수)"""
+    global _REVIEW_MONTHS_CACHE
+    if _REVIEW_MONTHS_CACHE is None:
+        rows = _fetch_dicts(
+            "SELECT goods_no, COUNT(DISTINCT SUBSTR(created_at, 1, 7)) AS months FROM reviews GROUP BY goods_no"
+        )
+        _REVIEW_MONTHS_CACHE = {r["goods_no"]: int(r["months"]) for r in rows}
+    return _REVIEW_MONTHS_CACHE
+
+
+def recent_review_note(goods_no: str) -> str:
+    """
+    출시 초기 리뷰 위주인 제품 표시 (모든 제품에 같은 규칙: 걸친 달 수 < 6)
+    순위에서 빼지는 않고, 답변에서 제품 옆에 코드가 붙인다
+    """
+    months = load_review_months().get(goods_no)
+    if months is not None and months < RECENT_MONTHS_LIMIT:
+        return f"최근 {months}개월 리뷰만 있어요"
+    return ""
+
+
 ALL_USERS_KEY = "전체"  # 피부타입이 없을 때 쓰는 내부 대체값 (사용자 피부타입으로는 절대 쓰지 않음)
 
 
