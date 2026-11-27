@@ -17,6 +17,7 @@ graph/agent_tools.py
 도구가 LLM에게 돌려주는 것: 짧은 구조 요약(JSON) — 완성된 마크다운 블록은 state.blocks에 저장, 블록 번호만 알려줌
 """
 
+from graph.josa import josa
 import json
 from typing import Annotated, Any
 
@@ -299,7 +300,7 @@ def _resolve_names(names: list[str], state: dict) -> dict:
             if "ambiguous" in asked:
                 g = most_reviewed([c["goods_no"] for c in r["candidates"]])
                 resolved.append(g)
-                notices.append(f"'{name}'은(는) 리뷰가 가장 많은 {_product_name(g)}(으)로 봤어요.")
+                notices.append(f"{josa(name, '은/는', True)} 리뷰가 가장 많은 {josa(_product_name(g), '으로/로')} 봤어요.")
             else:
                 ambiguous.append(r)
         else:
@@ -363,8 +364,8 @@ def recommend_sunscreen(
         [x for x in [cond["skin_type"] or "피부타입 모름", cond["skin_tone"]] if x]
         + [NEEDS_BY_KEY[n].label for n in ns.get("user_needs", [])] + ns.get("other_needs", [])), sid="cond")
     for r in cond["rejected"]:
-        _status(f"⚠️ '{r.get('근거') or r.get('값')}'은(는) 쓰지 않았어요: {r['이유']}", "⚠️", sid=f"rej{r.get('근거')}")
-        _status("", "⚠️", done=f"'{r.get('근거') or r.get('값')}'은(는) 쓰지 않았어요: {r['이유']}", sid=f"rej{r.get('근거')}")
+        _status(f"⚠️ {josa(r.get('근거') or r.get('값') or '', '은/는', True)} 쓰지 않았어요: {r['이유']}", "⚠️", sid=f"rej{r.get('근거')}")
+        _status("", "⚠️", done=f"{josa(r.get('근거') or r.get('값') or '', '은/는', True)} 쓰지 않았어요: {r['이유']}", sid=f"rej{r.get('근거')}")
     asked = st.get("asked") or []
     if not cond["skin_type"] and "skin_type" not in asked:
         with_needs = not ns.get("user_needs") and not ns.get("other_needs")
@@ -427,10 +428,10 @@ def compare_products(
                 goods.append(g)
     if r["not_found"] and not goods:
         return _plain(runtime, cond, "not_found", " ".join(
-            f"'{x['query']}'은(는) 수집한 올리브영 선크림 30개 제품에 없어요." for x in r["not_found"]))
+            f"{josa(x['query'], '은/는', True)} 수집한 올리브영 선크림 30개 제품에 없어요." for x in r["not_found"]))
     if len(goods) < 2:
         if "compare_products" not in (st.get("asked") or []):
-            q = f"{_product_name(goods[0])}와(과) 비교할 제품을 알려주세요." if goods else ASK_COMPARE_PROMPT
+            q = f"{josa(_product_name(goods[0]), '과/와')} 비교할 제품을 알려주세요." if goods else ASK_COMPARE_PROMPT
             return _ask(runtime, "compare_products", q, [], cond, {"pending_goods": goods})
         if goods:   # 이미 물었는데도 1개 → 그 제품 요약
             return _summarize_one(runtime, st, cond, goods[0], r["notices"] + ["비교할 제품이 하나뿐이라 그 제품 요약으로 답했어요."])
@@ -493,7 +494,7 @@ def summarize_product(
                     [c for it in items for c in it["candidates"]], cond, {"pending_candidates": items})
     if not r["resolved"]:
         nf = r["not_found"][0] if r["not_found"] else {"query": product, "similar": []}
-        msg = f"'{nf['query']}'은(는) 수집한 올리브영 선크림 30개 제품에 없어요."
+        msg = f"{josa(nf['query'], '은/는', True)} 수집한 올리브영 선크림 30개 제품에 없어요."
         if nf.get("similar"):
             msg += " 비슷한 이름: " + ", ".join(nf["similar"])
         return _plain(runtime, cond, "not_found", msg)

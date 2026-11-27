@@ -45,6 +45,7 @@ def _finish(st: dict, docs_key: str = "retrieved_docs") -> dict:
 
 # ── 공용 표시 헬퍼 ───────────────────────────────────────────────────────────
 
+from graph.josa import josa
 import re as _re
 
 MEDALS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
@@ -143,9 +144,9 @@ def other_need_notices(other_needs: list[str], judged: dict | None = None) -> li
             continue
         cat = other_category(o)
         if cat and not OTHER_BY_KEY[cat].judgeable:
-            out.append(f"'{o}'({cat})은 제품 정보라 제가 가진 리뷰 데이터로는 알 수 없어서 빼고 봤어요.")
+            out.append(f"'{o}'({cat}){josa(cat, '은/는')[len(cat):]} 제품 정보라 제가 가진 리뷰 데이터로는 알 수 없어서 빼고 봤어요.")
         else:
-            out.append(f"'{o}'은 미리 집계한 기준이 아니라서 숫자로 반영하지 못했어요.")
+            out.append(f"{josa(o, '은/는', True)} 미리 집계한 기준이 아니라서 숫자로 반영하지 못했어요.")
     return out
 
 
@@ -179,7 +180,7 @@ def run_instant(cat: str, goods_nos: list[str]) -> dict:
 
 
 def instant_notice(raw: str, cat: str, res: dict) -> str:
-    return f"'{raw}'은 미리 집계한 기준이 아니라 리뷰 {res['reviews']:,}건을 방금 판별한 결과예요."
+    return f"{josa(raw, '은/는', True)} 미리 집계한 기준이 아니라 리뷰 {res['reviews']:,}건을 방금 판별한 결과예요."
 
 
 def tone_text(per_goods: dict, goods_no: str, skin_tone: str) -> tuple[str, str]:
@@ -256,14 +257,20 @@ def recommend(
     if extra_z is None:
         from rag.retriever import load_product_stats
         from rag.instant import z_scores
+        from rag.products import toneup_goods
         all_goods = list(load_product_stats())
         for raw, cat in judgeable_others(other_needs):
-            res = run_instant(cat, all_goods)
+            res = run_instant(cat, toneup_goods() if cat == "톤업" else all_goods)
             instant[raw] = {"cat": cat, "res": res}
         extra_z = {raw: z_scores(v["res"]["per_goods"]) for raw, v in instant.items()} or None
     from graph.events import start, done
     sid = start("📊", "30개 제품에 점수를 매기는 중…")
     ranked = [(g, sc) for g, sc in rank_products(needs, extra_z=extra_z) if g not in excl]
+    toneup_only = any(v["cat"] == "톤업" for v in instant.values())
+    if toneup_only:   # 톤업을 기준으로 물으면 톤업 제품(제품 정보로 정함) 안에서만 순위
+        from rag.products import toneup_goods
+        tset = set(toneup_goods())
+        ranked = [(g, sc) for g, sc in ranked if g in tset]
     top = ranked[:top_k]
     done(sid, "📊", "30개 제품 점수 계산 완료")
     if not top:
@@ -363,6 +370,9 @@ def recommend(
         notices.append("앞에서 말씀하신 " + ", ".join(f"'{NEEDS_BY_KEY[n].label}'" for n in needs) + " 기준으로 봤어요.")
     for raw, v in instant.items():
         notices.append(instant_notice(raw, v["cat"], v["res"]))
+    if toneup_only:
+        from rag.products import toneup_goods
+        notices.append(f"톤업 제품 {len(toneup_goods())}개 안에서 골랐어요 (제품 이름 · 분류로 정한 톤업 제품).")
     tone_notes = sorted({m.get("tone_note") for it in items for m in it["metrics"] if m.get("tone_note")})
     notices += tone_notes[:2]
     notices += other_need_notices(other_needs, extra_z)
@@ -543,6 +553,20 @@ def compare(
         from rag.instant import judge_pair
         extra_judgments = {}
         for raw, cat in judgeable_others(other_needs):
+            if cat == "톤업":
+                from rag.products import is_toneup_product
+                not_tu = [g for g in goods_nos if not is_toneup_product(g)]
+                if not_tu:   # 톤업 제품이 아닌 것에 톤업을 물음 → 판정하지 않음
+                    tu = [g for g in goods_nos if g not in not_tu]
+                    res = run_instant(cat, tu) if tu else {"per_goods": {}, "reviews": 0}
+                    cells = {g: ("톤업 제품 아님" if g in not_tu else
+                                 (f"{int(res['per_goods'][g]['pos'] / res['per_goods'][g]['mention'] * 100)}% ({res['per_goods'][g]['mention']}건)"
+                                  if res["per_goods"].get(g, {}).get("mention", 0) >= 5 else "언급 거의 없음")) for g in goods_nos}
+                    names = ", ".join(josa(metas[g]["name"], "은/는") for g in not_tu)
+                    extra_judgments[raw] = {"basis": "즉석 판별", "verdict": "판정하지 않음", "winner": None, "z": 0.0,
+                                            "cells": cells, "values": {}, "reason": f"{names} 톤업 제품이 아니에요"}
+                    instant_notes.append(f"{names} 톤업 제품이 아니에요. 톤업은 판정하지 않았어요.")
+                    continue
             res = run_instant(cat, goods_nos)
             j = judge_pair(res["per_goods"], goods_nos)
             if cat == "톤업" and skin_tone:
@@ -659,7 +683,9 @@ def compare(
     data_rows = []
     for k, ax, j in rows:
         label = row_label(k, ax)
-        if j["verdict"] == "비슷":
+        if j["verdict"] == "판정하지 않음":
+            vtext = "판정하지 않음"
+        elif j["verdict"] == "비슷":
             vtext = "비슷"
         elif j["verdict"] == "약간 우세":
             vtext = f"{metas[j['winner']]['name']} 약간 우세 (차이 작음)"
@@ -742,7 +768,7 @@ def summarize(
     - 8개 밖 기준만 물음("향 어때?"): 유사도로 고르고 "집계 데이터 없음 · 리뷰 요약 기준"을 밝힘
     """
     from rag.retriever import fetch_reviews, count_reviews, vec_str
-    from graph.needs_lexicon import NEEDS_BY_KEY, NEEDS
+    from graph.needs_lexicon import NEEDS_BY_KEY, NEEDS, other_category
     from graph.prompts import SummaryWriteResult, SUMMARY_WRITE_SYSTEM, SUMMARY_WRITE_HUMAN
     from graph.llm import get_llm
 
@@ -773,8 +799,13 @@ def summarize(
 
     # 8개 밖 기준을 이번에 물었으면: 그 제품 리뷰만 즉석 판별 (10단계)
     instant = {}
+    not_toneup_note = ""
     if asked_now:
+        from rag.products import is_toneup_product
         for raw, cat in judgeable_others(other_needs):
+            if cat == "톤업" and not is_toneup_product(goods_no):
+                not_toneup_note = f"{josa(meta['name'], '은/는')} 톤업 제품이 아니에요. 톤업은 판정하지 않았어요."
+                continue
             instant[raw] = {"cat": cat, "res": run_instant(cat, [goods_no])}
     # 리뷰 고르기
     focus_needs = needs if asked_now else []
@@ -858,11 +889,13 @@ def summarize(
     for raw, v in instant.items():
         notices.append(instant_notice(raw, v["cat"], v["res"]))
         if v["res"]["per_goods"][goods_no]["word_reviews"] < 5:
-            notices.append(f"'{v['cat']}'은 이 제품 리뷰에서 거의 언급되지 않는 기준이라 판정하지 않았어요.")
+            notices.append(f"{josa(v['cat'], '은/는', True)} 이 제품 리뷰에서 거의 언급되지 않는 기준이라 판정하지 않았어요.")
         for m in focus_metrics:
             if m.get("tone_note"):
                 notices.append(m["tone_note"])
-    rest_other = [o for o in other_needs if o not in instant]
+    if not_toneup_note:
+        notices.append(not_toneup_note)
+    rest_other = [o for o in other_needs if o not in instant and not (not_toneup_note and other_category(o) == "톤업")]
     if rest_other and asked_now and not focus_needs and not instant:
         notices += other_need_notices(rest_other)
     elif rest_other:

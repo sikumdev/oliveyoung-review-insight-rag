@@ -16,6 +16,7 @@ rag/products.py
   5. 하나도 없으면 not_found + 비슷한 이름 후보 (LLM 일반 지식으로 답하지 않음)
 """
 
+from graph.josa import josa
 import difflib
 import re
 
@@ -118,5 +119,20 @@ def ask_ambiguous_question(items: list[dict]) -> str:
     parts = []
     for it in items:
         labels = " / ".join(c["label"] for c in it["candidates"])
-        parts.append(f"'{it['query']}'은(는) {labels} 중 어떤 건가요?")
+        parts.append(f"{josa(it['query'], '은/는', True)} {labels} 중 어떤 건가요?")
     return " ".join(parts)
+
+
+# ── 톤업 제품 (제품 정보로 정함: 제품 이름 + 이름 앞 분류 태그) ───────────────
+# 톤업을 기준으로 물으면 이 제품들 안에서만 순위 · 판정 (리뷰 판별로 정하지 않음 —
+# "톤업 그런 거 없이 좋아요" 같은 리뷰가 톤업 긍정으로 잡혀 톤업 제품이 아닌 풀리 · 로벡틴이 상위에 들었음, 11-27)
+TONEUP_RE = re.compile(r"톤업|토닝|톤보정|CC\s*선크림")
+
+
+def is_toneup_product(goods_no: str) -> bool:
+    item = load_review_summary().get(goods_no, {})
+    return bool(TONEUP_RE.search(item.get("goods_name", "")))
+
+
+def toneup_goods() -> list[str]:
+    return [g for g in load_review_summary() if is_toneup_product(g)]

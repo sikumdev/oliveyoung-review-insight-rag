@@ -3,6 +3,7 @@ graph/nodes.py
 메인 그래프 노드 정의
 """
 
+from graph.josa import josa
 import json
 import re
 from collections import defaultdict
@@ -352,7 +353,7 @@ def resolve_products_node(state: GraphState) -> dict:
             if "ambiguous" in asked:
                 g = most_reviewed([c["goods_no"] for c in r["candidates"]])
                 rmap[name] = g; resolved.append(g)
-                notices.append(f"'{name}'은(는) 리뷰가 가장 많은 {_product_name(g)}(으)로 봤어요.")
+                notices.append(f"{josa(name, '은/는', True)} 리뷰가 가장 많은 {josa(_product_name(g), '으로/로')} 봤어요.")
             else:
                 ambiguous.append(r)
         else:
@@ -405,7 +406,7 @@ def ask_product_node(state: GraphState) -> dict:
         else:
             g = most_reviewed([c["goods_no"] for c in cands])
             rmap[it["query"]] = g
-            notices.append(f"'{it['query']}'은(는) 리뷰가 가장 많은 {_product_name(g)}(으)로 봤어요.")
+            notices.append(f"{josa(it['query'], '은/는', True)} 리뷰가 가장 많은 {josa(_product_name(g), '으로/로')} 봤어요.")
     update = {
         "resolved_map": rmap, "resolve_notices": notices,
         "asked": list(dict.fromkeys(list(state.get("asked") or []) + ["ambiguous"])),
@@ -444,7 +445,7 @@ ASK_COMPARE_PROMPT = "어떤 제품과 비교할까요? 제품 이름을 알려�
 def ask_compare_product_node(state: GraphState) -> dict:
     """비교인데 제품이 2개 미만 → 한 번만 되묻기 (그래도 1개면 그 제품 요약으로)"""
     have = state.get("resolved_goods", [])
-    q = (f"{_product_name(have[0])}와(과) 비교할 제품을 알려주세요." if have else ASK_COMPARE_PROMPT)
+    q = (f"{josa(_product_name(have[0]), '과/와')} 비교할 제품을 알려주세요." if have else ASK_COMPARE_PROMPT)
     text = _answer_text(interrupt({"kind": "compare_products", "question": q, "choices": []}))
     names = list(state.get("products_mentioned", []))
     if text and not any(w in text for w in ("모름", "몰라", "없어", "상관없")):
@@ -467,7 +468,7 @@ def not_found_node(state: GraphState) -> dict:
     """30개에 없는 제품 → LLM 일반 지식으로 답하지 않고 코드가 안내"""
     lines = []
     for r in state.get("not_found", []):
-        line = f"'{r['query']}'은(는) 수집한 올리브영 선크림 30개 제품에 없어요."
+        line = f"{josa(r['query'], '은/는', True)} 수집한 올리브영 선크림 30개 제품에 없어요."
         if r.get("similar"):
             line += " 비슷한 이름: " + ", ".join(r["similar"])
         lines.append(line)
@@ -524,7 +525,7 @@ def sum_node(state: GraphState) -> dict:
     if state.get("query_type") == "비교" and len(goods) == 1:
         extra.append("비교할 제품이 하나뿐이라 그 제품 요약으로 답했어요.")
     if len(goods) > 1 and state.get("query_type") != "비교":
-        extra.append(f"한 번에 한 제품씩 요약해요. 먼저 {_product_name(goods[0])}를 봤어요.")
+        extra.append(f"한 번에 한 제품씩 요약해요. 먼저 {josa(_product_name(goods[0]), '을/를')} 봤어요.")
     r = tools.summarize(
         goods_no=goods[0], skin_type=state.get("skin_type", ""), skin_tone=state.get("skin_tone", ""),
         needs=state.get("user_needs", []), other_needs=state.get("other_needs", []),

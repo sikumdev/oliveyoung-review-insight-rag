@@ -331,7 +331,7 @@
       "눈시림없음"
      ],
      "other": [
-      "자연스럽게 톤업되는"
+      "톤업"
      ],
      "type": "추천",
      "carried": false
@@ -899,7 +899,7 @@
     {
      "user": [],
      "other": [],
-     "type": "필터해석",
+     "type": "추천",
      "carried": false
     }
    ],
@@ -1117,7 +1117,7 @@
       "백탁없음"
      ],
      "other": [],
-     "type": "refine",
+     "type": "추천",
      "carried": false
     }
    ],

@@ -34,7 +34,9 @@ ASPECT_DESC = {
     "흡수": "바른 뒤 피부에 빨리 스며드는지 (positive = 흡수 잘 됨 · 빨리 스며듦, negative = 겉돎 · 흡수 안 됨)",
     "피지·유분": "피지 · 유분 · 번들거림을 잡아 주는지 (positive = 번들거리지 않음 · 피지 조절, negative = 번들거림 · 유분 많음)",
     "향": "향이 거슬리지 않는지 (positive = 무향 · 향이 약하거나 좋음, negative = 향이 강함 · 냄새가 거슬림)",
-    "톤업": "톤업(얼굴을 화사하게 밝혀 주는 효과)이 잘 되는지 (positive = 자연스럽게 화사해짐, negative = 톤업이 약함 · 부자연스럽게 하얗거나 회색빛)",
+    "톤업": "이 제품을 발랐을 때 톤업(얼굴을 화사하게 밝혀 주는 효과)이 잘 되는지 (positive = 자연스럽게 화사해짐, "
+            "negative = 톤업이 약함 · 부자연스럽게 하얗거나 회색빛). "
+            "톤업이 없어서 좋다, 톤업 제품이 아니라서 좋다, 톤업 싫어하는데 괜찮다처럼 톤업 효과가 없다는 말은 none",
     # 확인용: 이미 라벨이 있는 기준을 새 기준처럼 판별해 비교 (10단계 확인)
     "백탁 없음(검증)": "바른 뒤 하얗게 뜨지 않는지 (positive = 백탁 없음, negative = 백탁 있음 · 하얗게 뜸)",
     "보습(검증)": "촉촉하고 건조하지 않은지 (positive = 촉촉함 · 보습 좋음, negative = 건조함 · 당김)",
@@ -317,7 +319,7 @@ def judge_pair(per_goods: dict, goods_nos: list[str]) -> dict:
             cells[g] = f"{int(v['pos'] / v['mention'] * 100)}% ({v['mention']}건)"
     rare = [g for g in goods_nos if per_goods[g]["word_reviews"] < MIN_WORD_REVIEWS]
     if rare or len(goods_nos) < 2:
-        return {"basis": "즉석 판별", "verdict": "비슷", "winner": None, "z": 0.0, "cells": cells, "values": {},
+        return {"basis": "즉석 판별", "verdict": "판정하지 않음", "winner": None, "z": 0.0, "cells": cells, "values": {},
                 "reason": "리뷰에서 거의 언급되지 않는 기준이라 판정하지 않았어요", "rare": True}
     order = sorted(goods_nos, key=lambda g: -rates[g]["p"])
     a, b = rates[order[0]], rates[order[1]]

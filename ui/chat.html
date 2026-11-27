@@ -144,7 +144,7 @@ function cmpCard(d) {
     });
     const cls = r.verdict === '우세' ? 'strong' : r.verdict === '약간 우세' ? 'mild' : 'same';
     const short = (s) => s.split(' ').slice(0, 2).join(' ');
-    const label = r.verdict === '비슷' ? '비슷' : `${esc(short(r.winner_name))} ${r.verdict}`;
+    const label = (r.verdict === '비슷' || r.verdict === '판정하지 않음') ? r.verdict : `${esc(short(r.winner_name))} ${r.verdict}`;
     cells += `<div><span class="verdict ${cls}">${label}</span></div>`;
   }
   const note = (d.note || []).map(x => esc(x.replace(/^>\s*/, ''))).join('<br>');

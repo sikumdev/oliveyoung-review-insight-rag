@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT))
 
 from eval.graph_runner import run_turns, warm_up  # noqa: E402
 
-VERDICTS = ("우세", "약간 우세", "비슷")
+VERDICTS = ("우세", "약간 우세", "비슷", "판정하지 않음")   # 판정하지 않음 = 즉석 판별에서 언급이 거의 없거나 톤업 제품이 아님
 CODE2SKIN = {"A01": "지성", "A02": "건성", "A03": "복합성", "A04": "민감성", "A05": "중성"}
 OUT_MSG = "추천 · 제품 평가 요약 · 비교만 도와드려요"
 
@@ -57,7 +57,7 @@ def compare_rows(answer: str) -> list[str]:
 
 def verdict_word(cell: str) -> str:
     cell = re.sub(r"\(.*?\)", "", cell).strip()
-    for v in ("약간 우세", "우세", "비슷"):
+    for v in ("판정하지 않음", "약간 우세", "우세", "비슷"):
         if cell.endswith(v) or cell == v:
             return v
     return ""
