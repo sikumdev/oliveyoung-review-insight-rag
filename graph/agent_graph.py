@@ -99,6 +99,7 @@ AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 �
 - 단일 질문은 도구 1번. 여러 일을 한 번에 물으면 필요한 도구를 차례로, 서로 독립이면 한 번에 같이 부르세요.
   예: "추천해주고 그중 1위랑 라운드랩 비교" → recommend_sunscreen → (결과의 1위 제품 코드로) compare_products
       "닥터지랑 구달 각각 어때" → summarize_product 2개를 한 번에
+      "추천해주고 1위 제품 리뷰도 요약" → recommend_sunscreen → summarize_product(product=결과의 1위 goods_no)
       "달바 퍼플 어때? 그것 말고 순한 것도 추천" → summarize_product + recommend_sunscreen(exclude=[달바 퍼플])
 - 같은 도구를 같은 인자로 다시 부르지 마세요.
 - 조건 인자: needs는 [{{"기준": 8개 중 하나, "근거": 사용자 말 그대로}}]. 8개 = 산뜻함, 끈적임없음, 보습, 자극없음, 백탁없음, 밀림없음, 지속력, 눈시림없음.
@@ -188,6 +189,10 @@ class ToolGuardMiddleware(AgentMiddleware):
         is_cmp_q = re.search(r"비교|vs|VS|뭐가 (더 )?나아|중에 뭐", str(user))
         asks_summary = re.search(r"어때|어떤지|요약|리뷰", str(user))
         cmp_called = any(c["name"] == "compare_products" for c in _tool_calls_this_turn(state))
+        # 한 턴에 추천은 한 번 ("다른 거" 같은 재추천은 다음 턴에)
+        if call["name"] == "recommend_sunscreen" and any(c["name"] == "recommend_sunscreen" for c in earlier):
+            return ToolMessage(content=json.dumps({"status": "wrong_tool", "지시": "이미 이번 턴에 추천했어요. 추천 결과의 제품 코드로 요청한 다음 작업(요약 · 비교)을 하세요."},
+                                                  ensure_ascii=False), tool_call_id=call["id"])
         if call["name"] == "summarize_product" and is_cmp_q and (not cmp_called or not asks_summary):
             return ToolMessage(content=json.dumps({"status": "wrong_tool", "지시": "비교 질문입니다. 요약 대신 compare_products를 제품들과 함께 한 번 부르세요."},
                                                   ensure_ascii=False), tool_call_id=call["id"])

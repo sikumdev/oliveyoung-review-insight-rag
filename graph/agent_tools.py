@@ -118,6 +118,14 @@ def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone
     # (7단계 측정: 에이전트가 넘긴 기준을 그대로 검사하면 intake eval 81/86, v1 추출은 86/86 → v1 추출 사용)
     # 에이전트가 넘긴 기준은 v1 결과와 다를 때 rejected로 알려 줌
     needs, quotes, others = extract_needs_v1(state)
+    st1, tn1 = v1_skin(state)
+    # 에이전트가 넘기지 않았거나 넘긴 값이 거절됐어도, 이번 말에 피부타입 · 피부톤이 있으면 그 값 (v1과 같은 추출)
+    if st1 and not any(r["필드"] == "skin_type" and r.get("값") == st1 for r in []) and \
+            (not skin_type_arg or any(r["필드"] == "skin_type" for r in rejected)):
+        skin_type = st1
+        rejected = [r for r in rejected if not (r["필드"] == "skin_type" and r.get("값") == st1)]
+    if tn1 and (not skin_tone_arg or any(r["필드"] == "skin_tone" for r in rejected)):
+        skin_tone = tn1
     for n in (needs_arg or []):
         if n.get("기준") not in needs:
             rejected.append({"필드": "needs", "기준": n.get("기준"), "근거": n.get("근거"),
@@ -156,8 +164,23 @@ def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
     needs, quotes = needs_from_breakdown(r.needs, texts)
     out = refine_needs(needs, quotes, r.other_needs, _current_text(state),
                        [p for p in r.products_mentioned if not is_reference_name(p)])
+    from graph.nodes import _valid_skin_type, _match_skin_type, _match_skin_tone
+    from rag.retriever import SKIN_TONE_MAP
+    cur = _current_text(state)
+    # 피부타입 · 피부톤: v1과 같이 이번 말에서 (허용 목록 안의 값만)
+    _V1_SKIN[key] = (_valid_skin_type(r.skin_type) or _match_skin_type(cur),
+                     r.skin_tone if r.skin_tone in SKIN_TONE_MAP and _match_skin_tone(cur) else _match_skin_tone(cur))
     _V1_CACHE[key] = out
     return out
+
+
+_V1_SKIN: dict = {}
+
+
+def v1_skin(state: dict) -> tuple[str, str]:
+    msgs = [m for m in recent_turns(state.get("messages", [])) if getattr(m, "type", "") == "human"]
+    key = getattr(msgs[-1], "id", None) or msgs[-1].content if msgs else ""
+    return _V1_SKIN.get(key, ("", ""))
 
 
 def _block_id(runtime: ToolRuntime) -> int:
