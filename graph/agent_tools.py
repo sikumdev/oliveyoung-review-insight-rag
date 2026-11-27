@@ -497,7 +497,12 @@ def summarize_product(
         if nf.get("similar"):
             msg += " 비슷한 이름: " + ", ".join(nf["similar"])
         return _plain(runtime, cond, "not_found", msg)
-    return _summarize_one(runtime, st, cond, r["resolved"][0], r["notices"])
+    g = r["resolved"][0]
+    if any(b.get("turn") == st.get("turn") and b.get("data", {}).get("goods_no") == g for b in st.get("blocks", [])):
+        return Command(update={"messages": [ToolMessage(content=json.dumps(
+            {"status": "duplicate", "지시": "이 제품 요약은 이번 턴에 이미 만들었어요. 그 블록을 쓰세요."}, ensure_ascii=False),
+            tool_call_id=runtime.tool_call_id)]})
+    return _summarize_one(runtime, st, cond, g, r["notices"])
 
 
 AGENT_TOOLS = [recommend_sunscreen, compare_products, summarize_product]

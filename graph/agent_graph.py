@@ -205,6 +205,9 @@ class ToolGuardMiddleware(AgentMiddleware):
         is_cmp_q = re.search(r"비교|vs|VS|뭐가 (더 )?나아|중에 뭐", str(user))
         asks_summary = re.search(r"어때|어떤지|요약|리뷰", str(user))
         cmp_called = any(c["name"] == "compare_products" for c in _tool_calls_this_turn(state))
+        # 직전에 비교 제품을 되물었으면 이번 답은 비교로 (추천 · 요약으로 새지 않게)
+        if state.get("pending_ask") == "compare_products" and call["name"] != "compare_products" and not earlier:
+            return _tool_msg(call, {"status": "wrong_tool", "지시": "직전에 비교할 제품을 물었고 방금 말은 그 답입니다. compare_products를 같은 제품과 함께 다시 부르세요 (답이 '모름'이어도)."})
         # 한 턴에 추천은 한 번 ("다른 거" 같은 재추천은 다음 턴에)
         if call["name"] == "recommend_sunscreen" and any(c["name"] == "recommend_sunscreen" for c in earlier):
             return _tool_msg(call, {"status": "wrong_tool", "지시": "이미 이번 턴에 추천했어요. 추천 결과의 제품 코드로 요청한 다음 작업(요약 · 비교)을 하세요."})
@@ -388,7 +391,7 @@ class AssembleMiddleware(AgentMiddleware):
 
 
 def build_agent_graph(checkpointer=None):
-    model = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    model = ChatOpenAI(model="gpt-4o-mini", temperature=0, timeout=60, max_retries=2)
     return create_agent(
         model=model,
         tools=AGENT_TOOLS,

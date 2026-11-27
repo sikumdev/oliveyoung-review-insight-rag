@@ -99,8 +99,15 @@ def intake_node(state: GraphState) -> dict:
         user_needs, quotes, result.other_needs, current_text, result.products_mentioned,
     )
     query_type = result.query_type
-    if query_type in ("추천", "refine") and is_non_sunscreen_request(current_text) and not result.products_mentioned:
+    from rag.products import resolve_product as _rp
+    names_ok = any(_rp(p)["status"] in ("ok", "ambiguous") for p in result.products_mentioned)
+    if query_type in ("추천", "refine") and is_non_sunscreen_request(current_text) and not names_ok:
         query_type = "기타"      # 선크림이 아닌 제품 추천은 범위 밖
+    # 제품도 조건(피부타입 · 피부톤 · 기준)도 없는 해석 질문("선크림 언제 발라야 해?")은 리뷰로 답할 게 없음 → 범위 밖
+    if query_type in ("필터해석", "follow_up") and not names_ok and not _products_with_scan([], current_text, query_type) \
+            and not (_valid_skin_type(result.skin_type) or result.skin_tone in SKIN_TONE_MAP or user_needs or other_needs) \
+            and not find_references_text(current_text):
+        query_type = "기타"
     if query_type == "기타":
         # 억지로 기타로 보내지 않게: 제품 이름 · 8개 기준 · 피부타입이 들어 있으면 기타가 아님 (코드 규칙)
         query_type = _not_out_of_scope(result, user_needs, current_text)
@@ -149,6 +156,12 @@ def _products_with_scan(names: list[str], text: str, query_type: str) -> list[st
     return found
 
 
+def find_references_text(text: str) -> bool:
+    from graph.memory import find_references
+    r = find_references(text)
+    return bool(r["ranks"] or r["that"])
+
+
 def compact_name(n: str) -> str:
     return "".join(ch for ch in (n or "") if ch.isalnum())
 
@@ -163,7 +176,7 @@ def _not_out_of_scope(result, user_needs: list[str], text: str) -> str:
     generic = {"선크림", "선세럼", "선스틱", "썬크림", "로션", "크림", "스킨", "토너", "에센스", "파운데이션"}
     if any(compact_name(n) not in generic for n in names) and re.search(r"선크림|선세럼|선스틱|썬크림|썬스크린", text):
         return "필터해석"
-    if any(resolve_product(w)["status"] in ("ok", "ambiguous") for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", text)[:8]):
+    if _products_with_scan([], text, "필터해석"):
         return "필터해석"
     if user_needs or _valid_skin_type(result.skin_type) or _match_skin_type(text):
         return "추천"
