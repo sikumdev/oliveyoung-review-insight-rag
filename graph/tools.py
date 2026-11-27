@@ -147,6 +147,19 @@ def other_need_notices(other_needs: list[str], judged: dict | None = None) -> li
 
 # ── 추천 ─────────────────────────────────────────────────────────────────────
 
+TENDENCY_Z = 2.0   # 피부타입이 특히 자주 말하는 기준으로 볼 z 하한
+
+
+def skin_tendency_need(skin_type: str) -> str:
+    """피부타입이 다른 피부타입보다 특히 자주 말하는 기준 (z ≥ 2인 것 중 가장 큰 것, 없으면 "")"""
+    from rag.retriever import skin_type_tendency, normalize_skin_type
+    from graph.needs_lexicon import NEEDS
+    items = skin_type_tendency().get(normalize_skin_type(skin_type or ""), [])
+    if items and items[0]["z"] >= TENDENCY_Z:
+        return next((n.key for n in NEEDS if n.stat == items[0]["aspect"]), "")
+    return ""
+
+
 def recommend(
     skin_type: str = "",
     skin_tone: str = "",
@@ -253,8 +266,12 @@ def recommend(
     if needs_carried and needs:
         notices.append("앞에서 말씀하신 " + ", ".join(f"'{NEEDS_BY_KEY[n].label}'" for n in needs) + " 기준으로 봤어요.")
     notices += other_need_notices(other_needs, extra_z)
+    tendency = None
     if not needs and not extra_z:
         notices.append("따로 말씀하신 기준이 없어서 전체 평가가 좋은 순으로 골랐어요.")
+        tendency = skin_tendency_need(skin_type)
+        if tendency:
+            notices.append(f"{skin_type} 사용자들은 리뷰에서 '{NEEDS_BY_KEY[tendency].label}'을 특히 자주 말해요.")
     if excl:
         notices.append(f"앞에서 추천한 {len(excl)}개는 빼고 골랐어요.")
     notices += extra_notices or []
@@ -288,8 +305,16 @@ def recommend(
         lines += ["---", f"> 💡 {closing}"]
 
     suggest = []
+    if not needs and not extra_z:
+        # 기준 버튼 (누르면 그 기준으로 다시 추천). 피부타입이 특히 자주 말하는 기준이 있으면 첫 번째로
+        order = ["백탁없음", "끈적임없음", "보습"]
+        if tendency:
+            order = [tendency] + [n for n in order if n != tendency]
+        suggest += [NEEDS_BY_KEY[n].button + (" 다시 보기" if n == tendency else "") for n in order[:3]]
+    if needs_carried and needs:
+        suggest.append("기준 없이 다시 보기")
     if len(items) >= 2:
-        suggest += [f"1위 {items[0]['name']}와 2위 {items[1]['name']} 비교해줘", f"{items[0]['name']} 리뷰 요약해줘"]
+        suggest += ["1위랑 2위 비교해줘", "1위 제품 리뷰 요약해줘"]
     data_items = [{k: v for k, v in it.items() if k != "docs"} for it in items]
     return {
         "status": "ok",

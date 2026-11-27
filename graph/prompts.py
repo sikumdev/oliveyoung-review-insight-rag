@@ -48,7 +48,7 @@ class NeedsBreakdown(BaseModel):
 
 
 class IntakeResult(BaseModel):
-    query_type: Literal["추천", "비교", "필터해석", "follow_up", "refine"]
+    query_type: Literal["추천", "비교", "필터해석", "follow_up", "refine", "기타"]
     needs_skin_type: bool
     skin_type: str = Field(default="")
     skin_tone: str = Field(default="")
@@ -65,6 +65,18 @@ class IntakeResult(BaseModel):
         description="8개 기준 각각의 요청 여부와 근거 문구 (이번 사용자 말 기준)"
     )
 
+
+
+class NeedsOnlyResult(BaseModel):
+    """되묻기 답에서 원하는 기준만 뽑을 때 (intake와 같은 필드 구조)"""
+    other_needs: list[str] = Field(default_factory=list, description="8개 기준 밖의 원하는 기준 (표현 그대로)")
+    needs: NeedsBreakdown = Field(default_factory=NeedsBreakdown)
+
+
+NEEDS_ONLY_SYSTEM = """유저가 선크림에서 중요하게 보는 점을 답했습니다. 8개 기준마다 직접 말했는지 판단하세요.
+- requested: 그 기준의 사용감을 직접 말했을 때만 true (피부타입에서 추론하지 말 것)
+- quote: 그 기준을 말한 부분을 짧게 그대로 인용
+- 8개 밖 기준(향 · 톤업 · 피지 조절 · 가격 등)은 other_needs에 표현 그대로"""
 
 
 # ── ReviewInsightResult ───────────────────────────────────────────────────────
@@ -153,7 +165,10 @@ INTAKE_SYSTEM = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드�
     "필터해석"  → 특정 조건(피부타입/피부톤 등)의 리뷰를 해석해달라는 요청
     "follow_up" → 이전 답변에 대한 후속 질문 (단, 비교/추천 의도가 명확하면 해당 타입으로 분류)
     "refine"    → 이전 결과를 조건 변경으로 재필터링
-    위에 해당 없으면 가장 가까운 타입으로 분류 (보통 "필터해석" 또는 "follow_up")
+    "기타"      → 추천 · 비교 · 제품 평가 요약 어디에도 해당하지 않는 질문
+                  (무관한 질문 "오늘 날씨 어때?", 선크림 일반 지식 "SPF가 뭐야?" "언제 발라야 해?",
+                   선크림이 아닌 제품 "로션 추천해줘", 인사 · 사용법 "안녕" "뭘 할 수 있어?")
+                  단, 제품 이름이나 사용감 기준(백탁 · 끈적임 · 보습 등) · 피부타입이 들어 있으면 기타가 아님
 
 - needs_skin_type 규칙:
     추천 / 필터해석 → 피부타입 AND 피부톤 둘 다 언급 없으면 true, 둘 중 하나라도 있으면 false
@@ -433,27 +448,6 @@ GENERATE_HUMAN = """질문 유형: {query_type}
 참고 내용:
 {docs}"""
 
-
-# ── rewrite_query_node 프롬프트 ──────────────────────────────────────────────
-
-REWRITE_SYSTEM = """당신은 검색 쿼리 개선 전문가입니다.
-벡터 DB 검색에서 관련 문서를 찾지 못했습니다.
-같은 의도를 다른 표현으로 재작성해서 검색 성능을 높이세요.
-재작성된 질문만 출력하세요."""
-
-REWRITE_HUMAN = """원래 질문: {question}
-
-다른 표현으로 재작성해주세요."""
-
-
-# ── generate_fallback_node 프롬프트 ──────────────────────────────────────────
-
-FALLBACK_SYSTEM = """당신은 올리브영 선크림 뷰티 어드바이저입니다.
-관련 리뷰 데이터를 찾지 못했습니다.
-반드시 "관련 리뷰를 찾지 못했어요. 일반적인 정보를 바탕으로 답변드릴게요 😊"로 시작하고
-일반적인 뷰티 지식으로 답변하세요."""
-
-FALLBACK_HUMAN = """질문: {question}"""
 
 # ── 추천 설명 (2단계) — 순위 · 숫자는 코드, LLM은 제품별 설명 문장만 ──────────────
 

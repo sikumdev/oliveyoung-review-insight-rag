@@ -11,7 +11,6 @@ from langgraph.checkpoint.memory import MemorySaver
 from graph.state import GraphState
 from graph.routers import (
     route_question_router,
-    validate_router,
     after_ask_skin_type_router,
     after_resolve_router,
 )
@@ -28,8 +27,7 @@ from graph.nodes import (
     sum_node,
     fil_subgraph_node,
     finish_node,
-    rewrite_query_node,
-    generate_fallback_node,
+    out_of_scope_node,
 )
 
 
@@ -50,8 +48,7 @@ def build_graph(checkpointer=None):
     builder.add_node("sum_sub",     sum_node)
     builder.add_node("fil_sub",     fil_subgraph_node)
     builder.add_node("finish",      finish_node)
-    builder.add_node("rewrite",     rewrite_query_node)
-    builder.add_node("fallback",    generate_fallback_node)
+    builder.add_node("out_of_scope", out_of_scope_node)
 
     builder.add_edge(START, "intake")
     builder.add_conditional_edges("intake", route_question_router, {
@@ -59,6 +56,7 @@ def build_graph(checkpointer=None):
         "rec_subgraph":  "rec_sub",
         "resolve":       "resolve",
         "fil_subgraph":  "fil_sub",
+        "out_of_scope":  "out_of_scope",
     })
     builder.add_conditional_edges("ask_skin", after_ask_skin_type_router, {"rec_subgraph": "rec_sub"})
     builder.add_conditional_edges("resolve", after_resolve_router, {
@@ -72,16 +70,14 @@ def build_graph(checkpointer=None):
     builder.add_edge("ask_product", "resolve")
     builder.add_edge("ask_compare", "resolve")
 
+    # "근거 충분?"(리뷰 개수) 확인과 질문 재작성 루프 · fallback(LLM 일반 지식 답변)은 없앰 (5단계)
+    # 충분 여부는 도구 안에서: 추천 = 5개 골랐으면 통과(언급 적은 제품은 "언급 적음" 표시),
+    # 비교 = 제품 2개 이상 확정(아니면 되묻기), 요약 = 조건을 다 넓혀도 3건 미만이면 그렇게 밝히고 답
     for sub_node in ("rec_sub", "cmp_sub", "sum_sub", "fil_sub"):
-        builder.add_conditional_edges(sub_node, validate_router, {
-            "finish":   "finish",
-            "rewrite":  "rewrite",
-            "fallback": "fallback",
-        })
+        builder.add_edge(sub_node, "finish")
 
-    builder.add_edge("rewrite",   "intake")
     builder.add_edge("finish",    END)
-    builder.add_edge("fallback",  END)
+    builder.add_edge("out_of_scope", END)
     builder.add_edge("not_found", END)
     builder.add_edge("stale",     END)
 

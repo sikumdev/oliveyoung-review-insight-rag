@@ -23,6 +23,18 @@ from collections import Counter
 
 from graph.needs_lexicon import NEEDS_BY_KEY, find_hits
 
+# 피부타입 · 피부톤 말 — 이것만으로 된 근거는 "피부타입에서 추론"이라 기준으로 쓰지 않음
+SKIN_WORDS = ("지성", "건성", "복합", "민감", "중성", "수부지", "여드름", "트러블성", "쿨톤", "웜톤", "여쿨", "여름쿨",
+              "봄웜", "갈웜", "가을웜", "뉴트럴", "노란끼", "파란끼", "피부타입", "피부톤", "모름")
+
+
+def is_skin_word_only(text: str) -> bool:
+    """'민감성', '지성 피부인데'처럼 피부타입 · 피부톤 말만 있고 기준 표현(사전 ①)은 없는지"""
+    c = compact(text)
+    if not c or not any(w in c for w in SKIN_WORDS):
+        return False
+    return not any(h.kind == "need" for h in find_hits(text))
+
 
 def compact(text: str) -> str:
     """근거 문구 대조용: 공백·문장부호 제거 ("화장 안 밀리는" == "화장안밀리는")"""
@@ -62,6 +74,8 @@ def check_need_claims(claims: list[tuple[str, str]], user_texts: list[str]) -> t
             rejected.append({"기준": need, "근거": raw, "이유": "근거 문구가 사용자 말에 없음"})
         elif q in whole:
             rejected.append({"기준": need, "근거": raw, "이유": "질문 전체를 근거로 씀"})
+        elif is_skin_word_only(raw):
+            rejected.append({"기준": need, "근거": raw, "이유": "피부타입 · 피부톤에서 추론함"})
         else:
             ok.append((need, q, raw))
     used = Counter(q for _, q, _ in ok)
@@ -145,7 +159,7 @@ def refine_needs(
     final_others = []
     for o in others:
         c = compact(o.replace("선크림", ""))
-        if not c:
+        if not c or is_skin_word_only(o) or c in ("모름", "몰라", "없음", "상관없음"):
             continue
         if any(c in compact(q) or compact(q) in c for q in accepted_quotes):
             continue

@@ -5,11 +5,10 @@ from langchain_core.documents import Document
 
 class GraphState(MessagesState):
     # 항상 존재 (기본값 보장)
-    rewrite_count: int = 0
     needs_skin_type: bool = False
 
     # 없을 수도 있는 필드
-    query_type: NotRequired[Literal["추천", "비교", "필터해석", "follow_up", "refine"] | None]
+    query_type: NotRequired[Literal["추천", "비교", "필터해석", "follow_up", "refine", "기타"] | None]
     skin_type: NotRequired[str]
     skin_tone: NotRequired[str]
     products_mentioned: NotRequired[list[str]] # intake_node에서 추출 -> 유저가 언급한 제품명 목록 
@@ -22,7 +21,7 @@ class GraphState(MessagesState):
     structured_compare_result: NotRequired[dict] # 비교 서브그래프 축별 winner/draw 결과
     compare_axes: NotRequired[list[str]] # 비교 서브 그래프 LLM이 질문에서 추출한 비교 기준 목록
     user_needs: NotRequired[list[str]]  # UserNeeds.primary → aspects 목록
-    rewritten_question: NotRequired[str]  # intake/rewrite가 만든 검색용 질문 (대화 기록에는 넣지 않음)
+    rewritten_question: NotRequired[str]  # intake가 대화 이력을 반영해 만든 검색용 질문 (대화 기록에는 넣지 않음)
     skin_asked: NotRequired[bool]  # 피부타입을 이미 한 번 물었음 → 다시 묻지 않음. skin_type이 비어 있으면 "모름"으로 기억 (대화 끝까지)
     skin_type_note: NotRequired[str]  # 되묻기 답을 해석했을 때 답변에 밝힐 문장 (예: "'건조하고 잘 당겨요'라고 하셔서 건성 기준으로 봤어요")
     need_quotes: NotRequired[list[str]]  # user_needs와 같은 순서의 근거 문구 (사용자 말 그대로)

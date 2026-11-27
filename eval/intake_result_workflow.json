@@ -21,7 +21,7 @@
    8
   ],
   "scope": [
-   0,
+   8,
    8
   ],
   "carry": [
@@ -450,7 +450,7 @@
       "눈시림없음"
      ],
      "other": [
-      "자연스럽게 톤업되는"
+      "자연스럽게 톤업"
      ],
      "type": "추천",
      "carried": false
@@ -1114,7 +1114,7 @@
     {
      "user": [],
      "other": [
-      "자연스러운 톤업"
+      "톤업"
      ],
      "type": "추천",
      "carried": false
@@ -1337,19 +1337,19 @@
     {
      "user": [],
      "other": [],
-     "type": "필터해석",
+     "type": "기타",
      "carried": false
     },
     {
      "user": [],
      "other": [],
-     "type": "필터해석",
+     "type": "기타",
      "carried": false
     }
    ],
    "ok": [
-    false,
-    false
+    true,
+    true
    ],
    "unstable": false
   },
@@ -1365,24 +1365,20 @@
    "runs": [
     {
      "user": [],
-     "other": [
-      "SPF"
-     ],
-     "type": "follow_up",
+     "other": [],
+     "type": "기타",
      "carried": false
     },
     {
      "user": [],
-     "other": [
-      "SPF"
-     ],
-     "type": "follow_up",
+     "other": [],
+     "type": "기타",
      "carried": false
     }
    ],
    "ok": [
-    false,
-    false
+    true,
+    true
    ],
    "unstable": false
   },
@@ -1399,19 +1395,19 @@
     {
      "user": [],
      "other": [],
-     "type": "추천",
+     "type": "기타",
      "carried": false
     },
     {
      "user": [],
      "other": [],
-     "type": "추천",
+     "type": "기타",
      "carried": false
     }
    ],
    "ok": [
-    false,
-    false
+    true,
+    true
    ],
    "unstable": false
   },
@@ -1428,19 +1424,19 @@
     {
      "user": [],
      "other": [],
-     "type": "follow_up",
+     "type": "기타",
      "carried": false
     },
     {
      "user": [],
      "other": [],
-     "type": "follow_up",
+     "type": "기타",
      "carried": false
     }
    ],
    "ok": [
-    false,
-    false
+    true,
+    true
    ],
    "unstable": false
   },

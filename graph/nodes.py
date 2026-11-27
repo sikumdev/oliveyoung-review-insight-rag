@@ -17,8 +17,6 @@ from graph.prompts import (
     GenerateResult,
     INTAKE_SYSTEM, INTAKE_HUMAN_CONTEXT,
     GENERATE_SYSTEM, GENERATE_GUIDE, GENERATE_HUMAN,
-    REWRITE_SYSTEM, REWRITE_HUMAN,
-    FALLBACK_SYSTEM, FALLBACK_HUMAN,
     REVIEW_INSIGHT_SYSTEM, REVIEW_INSIGHT_HUMAN,
     SKIN_TYPE_EXTRACT_SYSTEM,
     PRODUCTS_EXTRACT_SYSTEM,
@@ -58,22 +56,13 @@ def intake_node(state: GraphState) -> dict:
         last_query_type=state.get("last_query_type", "") or "없음",
     )
 
-    # rewrite 루프로 재진입한 경우: 재작성된 질문을 이번 호출에만 덧붙임 (state에는 저장 안 함)
-    rewrite_hint = []
-    if state.get("rewrite_count", 0) > 0 and state.get("rewritten_question"):
-        rewrite_hint = [HumanMessage(content=state["rewritten_question"])]
 
     result: IntakeResult = structured_llm.invoke([
         SystemMessage(content=INTAKE_SYSTEM),
         SystemMessage(content=context_msg),  # 컨텍스트 주입
         *history,                            # 대화 이력 그대로 언패킹 (최근 5턴)
-        *rewrite_hint,
     ])
 
-    # rewrite 루프 여부 판단:
-    # rewrite_query_node를 타고 온 경우 rewrite_count 유지 (리셋 금지)
-    # 새 질문(rewrite_count == 0)이면 0 유지
-    is_rewrite = state.get("rewrite_count", 0) > 0
 
     # 피부타입·피부톤은 대화가 끝날 때까지 기억 (질문 유형과 무관)
     # - 이번 질문에서 새로 말했으면 덮어쓰기
@@ -96,7 +85,7 @@ def intake_node(state: GraphState) -> dict:
     # 8개 기준 필드 → user_needs 목록 (다음 노드가 쓰는 형태 그대로)
     # 근거 문구가 사용자 말에 실제로 없으면 그 기준은 버림
     user_texts = [
-        m.content for m in [*history, *rewrite_hint]
+        m.content for m in history
         if getattr(m, "type", "") == "human" and isinstance(m.content, str)
     ]
     user_needs, quotes = needs_from_breakdown(result.needs, user_texts)
@@ -104,11 +93,21 @@ def intake_node(state: GraphState) -> dict:
     user_needs, quotes, other_needs = refine_needs(
         user_needs, quotes, result.other_needs, current_text, result.products_mentioned,
     )
-    needs_state = carry_needs(state, current_text, user_needs, quotes, other_needs, result.query_type)
+    query_type = result.query_type
+    if query_type == "기타":
+        # 억지로 기타로 보내지 않게: 제품 이름 · 8개 기준 · 피부타입이 들어 있으면 기타가 아님 (코드 규칙)
+        query_type = _not_out_of_scope(result, user_needs, current_text)
+    if query_type == "기타":
+        needs_state = {"needs_carried": False}   # 기억한 기준은 그대로 두고 이번 답에는 쓰지 않음
+        needs_skin_type = False
+    else:
+        needs_state = carry_needs(state, current_text, user_needs, quotes, other_needs, query_type)
+        if needs_skin_type is False and query_type in ("추천", "refine"):
+            needs_skin_type = not skin_type and "skin_type" not in asked and not state.get("skin_asked", False)
 
     return {
         **needs_state,
-        "query_type":         result.query_type,
+        "query_type":         query_type,
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,
         "skin_tone":          skin_tone,
@@ -116,10 +115,34 @@ def intake_node(state: GraphState) -> dict:
         "resolved_map":       {},
         "resolve_notices":    [],
         "last_query_type":    state.get("query_type", ""),
-        "turn":               state.get("turn", 0) + (0 if is_rewrite else 1),
-        "rewrite_count":      state.get("rewrite_count", 0) if is_rewrite else 0,
+        "turn":               state.get("turn", 0) + 1,
         "review_insights":    {},
         "rewritten_question": result.rewritten_question,
+    }
+
+
+def _not_out_of_scope(result, user_needs: list[str], text: str) -> str:
+    """intake가 '기타'라고 해도 제품 이름 · 8개 기준 · 피부타입이 있으면 범위 안으로 되돌림"""
+    from rag.products import resolve_product
+    names = [p for p in result.products_mentioned if not is_reference_name(p)]
+    if any(resolve_product(n)["status"] in ("ok", "ambiguous") for n in names):
+        return "필터해석"
+    if user_needs or _valid_skin_type(result.skin_type) or _match_skin_type(text):
+        return "추천"
+    return "기타"
+
+
+OUT_OF_SCOPE_MESSAGE = "저는 올리브영 선크림 30개의 리뷰를 바탕으로 추천 · 제품 평가 요약 · 비교만 도와드려요."
+OUT_OF_SCOPE_EXAMPLES = ["지성인데 백탁 없는 거 추천해줘", "라운드랩 수분 선크림 어때?", "닥터지랑 구달 비교해줘"]
+
+
+def out_of_scope_node(state: GraphState) -> dict:
+    """범위 밖 질문 · 인사 · 사용법 → 검색도 LLM 답변도 하지 않고 정해진 안내 문구"""
+    md = OUT_OF_SCOPE_MESSAGE + "\n\n이렇게 물어보세요:\n" + "\n".join(f"- {e}" for e in OUT_OF_SCOPE_EXAMPLES)
+    return {
+        "messages": [AIMessage(content=md)],
+        "tool_result": {"status": "ok", "data": {"tool": "notool", "suggest": OUT_OF_SCOPE_EXAMPLES},
+                        "markdown": md, "notices": []},
     }
 
 
@@ -128,6 +151,11 @@ def intake_node(state: GraphState) -> dict:
 ASK_SKIN_PROMPT = (
     "피부타입을 알려주세요 (예: 지성, 건성, 복합성). 피부톤도 알면 같이 적어 주세요.\n"
     "모르면 '모름'이라고 해도 괜찮아요."
+)
+# 피부타입 · 원하는 기준 둘 다 없을 때: 묻는 김에 같이 (5단계)
+ASK_SKIN_AND_NEEDS_PROMPT = (
+    "피부타입과 중요하게 보는 점(백탁 · 끈적임 · 보습 · 자극 · 밀림 · 지속력 · 눈시림)을 알려주세요. "
+    "피부톤도 알면 같이 적어 주세요.\n모르면 '모름'이라고 해도 괜찮아요."
 )
 
 # LLM이 돌려줄 수 있는 피부타입 (그 밖의 값, "모름" 포함은 피부타입 없음으로 처리)
@@ -184,10 +212,15 @@ def ask_skin_type_node(state: GraphState) -> dict:
     답에서 피부타입을 정하지 못하면 다시 묻지 않고 "모름"(skin_type="")으로 진행
     → 아래 단계는 전체 사용자 기준으로 답하고, 답변에 그 사실을 밝힘
     """
-    text = _answer_text(interrupt({"kind": "skin_type", "question": ASK_SKIN_PROMPT, "choices": []}))
+    with_needs = not state.get("user_needs") and not state.get("other_needs")
+    prompt = ASK_SKIN_AND_NEEDS_PROMPT if with_needs else ASK_SKIN_PROMPT
+    text = _answer_text(interrupt({"kind": "skin_type", "question": prompt, "choices": []}))
 
     skin_type, note = _skin_type_from_answer(text)
     skin_tone = _match_skin_tone(text) or state.get("skin_tone", "")
+    needs_update = {}
+    if with_needs and text and not any(w in text for w in _UNKNOWN_WORDS + ("상관없",)):
+        needs_update = _needs_from_answer(text)
 
     update = {
         "skin_type":       skin_type,
@@ -197,9 +230,28 @@ def ask_skin_type_node(state: GraphState) -> dict:
         "asked":           list(dict.fromkeys(list(state.get("asked") or []) + ["skin_type"])),
         "needs_skin_type": False,
     }
+    update.update(needs_update)
     if text:  # 빈 답은 대화 기록에 빈 말풍선으로 남기지 않음
         update["messages"] = [HumanMessage(content=text)]
     return update
+
+
+def _needs_from_answer(text: str) -> dict:
+    """되묻기 답에서 원하는 기준: intake와 같은 필드별 판별 + 근거 문구 검사 + 표현 사전"""
+    from graph.prompts import NeedsOnlyResult, NEEDS_ONLY_SYSTEM
+    try:
+        r: NeedsOnlyResult = get_llm().with_structured_output(NeedsOnlyResult).invoke([
+            {"role": "system", "content": NEEDS_ONLY_SYSTEM},
+            {"role": "human", "content": text},
+        ])
+        needs, quotes = needs_from_breakdown(r.needs, [text])
+        other = r.other_needs
+    except Exception:
+        needs, quotes, other = [], [], []
+    needs, quotes, other = refine_needs(needs, quotes, other, text)
+    if not needs and not other:
+        return {}
+    return {"user_needs": needs, "need_quotes": quotes, "other_needs": other, "needs_carried": False}
 
 
 # ── 노드 3: 제품 확정 · 되묻기 (3단계) ────────────────────────────────────────
@@ -431,7 +483,7 @@ def finish_node(state: GraphState) -> dict:
     """도구가 만든 블록 + 안내 문구를 대화에 넣음. 추천 결과는 제품 코드로 기억"""
     r = state.get("tool_result") or {}
     data = r.get("data", {})
-    answer = r.get("markdown", "")
+    answer = r.get("markdown", "") or "답변할 결과를 만들지 못했어요."
     if r.get("notices"):
         answer = "\n".join(f"> ℹ️ {n}" for n in r["notices"]) + "\n\n" + answer
     update = {"messages": [AIMessage(content=answer)], "skin_type_note": ""}
@@ -624,37 +676,6 @@ def _answer_notices(state: GraphState) -> list[str]:
         quoted = ", ".join(f"'{n}'" for n in other)
         notices.append(f"{quoted} 기준은 집계 데이터가 없어 리뷰 일부로만 답했어요.")
     return notices
-
-
-# ── 노드 9: rewrite_query_node ───────────────────────────────────────────────
-
-def rewrite_query_node(state: GraphState) -> dict:
-    llm      = get_llm()
-    question = _get_last_human_message(state)
-    response = llm.invoke([
-        {"role": "system", "content": REWRITE_SYSTEM},
-        {"role": "human",  "content": REWRITE_HUMAN.format(question=question)},
-    ])
-    # rewrite → intake 재진입 시 skin_type/skin_tone/user_needs 보존
-    return {
-        "rewritten_question": response.text.strip(),
-        "rewrite_count": state.get("rewrite_count", 0) + 1,
-        "skin_type":     state.get("skin_type", ""),
-        "skin_tone":     state.get("skin_tone", ""),
-        "user_needs":    state.get("user_needs", []),
-    }
-
-
-# ── 노드 10: generate_fallback_node ──────────────────────────────────────────
-
-def generate_fallback_node(state: GraphState) -> dict:
-    llm      = get_llm()
-    question = _get_last_human_message(state)
-    response = llm.invoke([
-        {"role": "system", "content": FALLBACK_SYSTEM},
-        {"role": "human",  "content": FALLBACK_HUMAN.format(question=question)},
-    ])
-    return {"messages": [AIMessage(content=response.text)]}
 
 
 # ── 헬퍼 함수 ────────────────────────────────────────────────────────────────

@@ -38,7 +38,7 @@ CASES_PATH = ROOT / "eval" / "intake_cases.json"
 
 def run_workflow_case(case: dict) -> dict:
     from graph.nodes import intake_node
-    state: dict = {"messages": [], "rewrite_count": 0}
+    state: dict = {"messages": []}
     out = {}
     for i, turn in enumerate(case["turns"]):
         if i:

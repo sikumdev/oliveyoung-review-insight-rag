@@ -1,0 +1,48 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	intake(intake)
+	ask_skin(ask_skin)
+	resolve(resolve)
+	ask_product(ask_product)
+	ask_compare(ask_compare)
+	not_found(not_found)
+	stale(stale)
+	rec_sub(rec_sub)
+	cmp_sub(cmp_sub)
+	sum_sub(sum_sub)
+	fil_sub(fil_sub)
+	finish(finish)
+	out_of_scope(out_of_scope)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> intake;
+	ask_compare --> resolve;
+	ask_product --> resolve;
+	ask_skin -. &nbsp;rec_subgraph&nbsp; .-> rec_sub;
+	cmp_sub --> finish;
+	fil_sub --> finish;
+	intake -. &nbsp;ask_skin_type&nbsp; .-> ask_skin;
+	intake -. &nbsp;fil_subgraph&nbsp; .-> fil_sub;
+	intake -.-> out_of_scope;
+	intake -. &nbsp;rec_subgraph&nbsp; .-> rec_sub;
+	intake -.-> resolve;
+	rec_sub --> finish;
+	resolve -.-> ask_compare;
+	resolve -.-> ask_product;
+	resolve -. &nbsp;cmp_subgraph&nbsp; .-> cmp_sub;
+	resolve -.-> not_found;
+	resolve -.-> stale;
+	resolve -. &nbsp;summarize&nbsp; .-> sum_sub;
+	sum_sub --> finish;
+	finish --> __end__;
+	not_found --> __end__;
+	out_of_scope --> __end__;
+	stale --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+

@@ -557,6 +557,51 @@ def count_reviews(goods_no: str, skin_type_code: str = "", skin_tone_code: str =
     return out
 
 
+_TENDENCY_CACHE: dict | None = None
+
+
+def skin_type_tendency() -> dict[str, list[dict]]:
+    """
+    피부타입마다 "다른 피부타입보다 특히 더 자주 말하는 기준" (데이터에서 계산, 손으로 적지 않음)
+      그 피부타입 리뷰의 긍정 언급 중 기준별 비중 p1 vs 나머지 피부타입의 비중 p2
+      z = (p1 − p2) ÷ sqrt(p(1−p)(1/n1 + 1/n2))  (p = 합친 비중, n = 긍정 언급 수)
+    반환: {피부타입: [{aspect, share, share_others, z}] (z 큰 순)}
+    순위는 바꾸지 않고 안내 줄 · 버튼 순서에만 쓴다 (차이가 작아 '맞춤 추천'이라고 하지 않음)
+    """
+    import math
+    global _TENDENCY_CACHE
+    if _TENDENCY_CACHE is None:
+        aspects = list(_VALID_ASPECTS)
+        sql = "SELECT skin_type, " + ", ".join(
+            f"SUM(CASE WHEN {a}='positive' THEN 1 ELSE 0 END) AS {a}" for a in aspects
+        ) + " FROM reviews WHERE skin_type = ANY(%s) GROUP BY skin_type"
+        conn = get_conn()
+        try:
+            with conn.cursor() as cur:
+                cur.execute(sql, (list(SKIN_TYPE_NAME_5),))
+                rows = {r[0]: dict(zip(aspects, map(int, r[1:]))) for r in cur.fetchall()}
+        finally:
+            conn.close()
+        out = {}
+        for code, counts in rows.items():
+            n1 = sum(counts.values())
+            others = {a: sum(rows[c][a] for c in rows if c != code) for a in aspects}
+            n2 = sum(others.values())
+            items = []
+            for a in aspects:
+                p1, p2 = counts[a] / n1, others[a] / n2
+                p = (counts[a] + others[a]) / (n1 + n2)
+                se = math.sqrt(p * (1 - p) * (1 / n1 + 1 / n2)) or 1
+                items.append({"aspect": a, "share": round(p1, 4), "share_others": round(p2, 4), "z": round((p1 - p2) / se, 2)})
+            items.sort(key=lambda x: -x["z"])
+            out[SKIN_TYPE_NAME_5[code]] = items
+        _TENDENCY_CACHE = out
+    return _TENDENCY_CACHE
+
+
+SKIN_TYPE_NAME_5 = {"A01": "지성", "A02": "건성", "A03": "복합성", "A04": "민감성", "A05": "중성"}
+
+
 def vec_str(query: str) -> str:
     return "[" + ",".join(map(str, get_query_embedding(query))) + "]"
 
