@@ -27,7 +27,8 @@ class GraphState(MessagesState):
     skin_type_note: NotRequired[str]  # 되묻기 답을 해석했을 때 답변에 밝힐 문장 (예: "'건조하고 잘 당겨요'라고 하셔서 건성 기준으로 봤어요")
     need_quotes: NotRequired[list[str]]  # user_needs와 같은 순서의 근거 문구 (사용자 말 그대로)
     needs_carried: NotRequired[bool]  # 이번 질문에 기준이 없어 앞 기준을 이어 썼음 → 답변에서 밝힘
-    other_needs: NotRequired[list[str]]  # 8개 기준(user_needs) 밖의 기준 원문 (예: ["향 없는"]) → 답변에서 집계 데이터 없음을 밝힘
+    other_needs: NotRequired[list[str]]
+    tool_result: NotRequired[dict]  # 이번 턴 도구 결과 {status, data, markdown, notices}  # 8개 기준(user_needs) 밖의 기준 원문 (예: ["향 없는"]) → 답변에서 집계 데이터 없음을 밝힘
 
 
 

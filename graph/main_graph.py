@@ -22,8 +22,7 @@ from graph.nodes import (
     rec_subgraph_node,
     cmp_subgraph_node,
     fil_subgraph_node,
-    review_insight_node,
-    generate_answer_node,
+    finish_node,
     rewrite_query_node,
     generate_fallback_node,
 )
@@ -40,8 +39,7 @@ def build_graph(checkpointer=None):
     builder.add_node("rec_sub",     rec_subgraph_node)
     builder.add_node("cmp_sub",     cmp_subgraph_node)
     builder.add_node("fil_sub",     fil_subgraph_node)
-    builder.add_node("review_ins",  review_insight_node)
-    builder.add_node("generate",    generate_answer_node)
+    builder.add_node("finish",      finish_node)
     builder.add_node("rewrite",     rewrite_query_node)
     builder.add_node("fallback",    generate_fallback_node)
 
@@ -84,16 +82,14 @@ def build_graph(checkpointer=None):
             sub_node,
             validate_router,
             {
-                "review_insight": "review_ins",
-                "generate":       "generate",   # 비교: review_insight 스킵
-                "rewrite":        "rewrite",
-                "fallback":       "fallback",
+                "finish":   "finish",
+                "rewrite":  "rewrite",
+                "fallback": "fallback",
             },
         )
 
     builder.add_edge("rewrite",    "intake")
-    builder.add_edge("review_ins", "generate")
-    builder.add_edge("generate",   END)
+    builder.add_edge("finish",     END)
     builder.add_edge("fallback",   END)
 
     return builder.compile(checkpointer=checkpointer)

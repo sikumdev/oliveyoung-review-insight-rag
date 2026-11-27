@@ -70,45 +70,15 @@ def route_question_router(state: GraphState) -> str:
 
 def validate_router(state: GraphState) -> str:
     """
-    서브그래프 실행 후 결과 충분 여부 확인
-
-    충분 기준:
-    - 비교:           product_summaries 있음
-                      → generate 직행 (cmp_subgraph에서 요약 완료, review_insight 중복 방지)
-    - 추천 / refine:  docs >= 3
-    - 필터해석:       docs >= 3  (피부타입/피부톤 조건의 리뷰 충분히 필요)
-    - follow_up:      docs >= 1  (이전 맥락 기반이라 적은 수로도 답변 가능)
-
-    부족 처리:
-    - rewrite_count < 3  → rewrite (질문 재작성 후 intake 재진입)
-    - rewrite_count >= 3 → fallback (LLM 자체 지식으로 답변)
+    도구 실행 후 결과 충분 여부 확인 (도구가 status로 알려줌)
+    - ok             → finish (블록을 대화에 넣음)
+    - 부족 & rewrite < 3  → rewrite (질문 재작성 후 intake 재진입)
+    - 부족 & rewrite >= 3 → fallback
     """
-    query_type        = state.get("query_type", "필터해석")
-    docs              = state.get("retrieved_docs", [])
-    product_summaries = state.get("product_summaries", [])
-    rewrite_count     = state.get("rewrite_count", 0)
-
-    # ── 비교: product_summaries 기준 ─────────────────────────────────────────
-    if query_type == "비교":
-        if bool(product_summaries):
-            return "generate"      # review_insight 스킵
-        if rewrite_count >= 3:
-            return "fallback"
-        return "rewrite"
-
-    # ── 나머지: docs 수 기준 ──────────────────────────────────────────────────
-    if query_type in ("추천", "refine", "필터해석"):
-        sufficient = len(docs) >= 3
-    else:
-        # follow_up
-        sufficient = len(docs) >= 1
-
-    if sufficient:
-        return "review_insight"
-
-    if rewrite_count >= 3:
+    if (state.get("tool_result") or {}).get("status") == "ok":
+        return "finish"
+    if state.get("rewrite_count", 0) >= 3:
         return "fallback"
-
     return "rewrite"
 
 

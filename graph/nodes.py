@@ -25,9 +25,6 @@ from graph.prompts import (
 )
 from graph.needs import needs_from_breakdown, refine_needs, carry_needs
 from graph.needs_lexicon import NEEDS_BY_KEY
-from graph.subgraphs.recommend import run_recommend_subgraph
-from graph.subgraphs.compare import run_compare_subgraph
-from graph.subgraphs.filter import run_filter_subgraph
 from rag.retriever import (
     SKIN_TYPE_MAP, SKIN_TONE_MAP, AXES_TO_ASPECT, NEEDS_TO_STAT,
     normalize_skin_type, load_review_summary, load_product_stats, recent_review_note,
@@ -223,16 +220,61 @@ def ask_compare_product_node(state: GraphState) -> dict:
     }
 
 
-# ── 노드 4~6: 서브그래프 노드 ────────────────────────────────────────────────
+# ── 노드 4~6: 도구 노드 (state에서 값을 꺼내 도구 함수를 부르고 결과를 state에 넣는 얇은 층) ──
 
 def rec_subgraph_node(state: GraphState) -> dict:
-    return run_recommend_subgraph(state)
+    from graph import tools
+    r = tools.recommend(
+        skin_type=state.get("skin_type", ""), skin_tone=state.get("skin_tone", ""),
+        needs=state.get("user_needs", []), other_needs=state.get("other_needs", []),
+        exclude=state.get("recommended_products", []), question=_get_last_human_message(state),
+        query_type=state.get("query_type", "추천"), skin_type_note=state.get("skin_type_note", ""),
+        needs_carried=state.get("needs_carried", False),
+    )
+    return {"tool_result": r, "retrieved_docs": r["data"].get("docs", [])}
+
 
 def cmp_subgraph_node(state: GraphState) -> dict:
-    return run_compare_subgraph(state)
+    from graph import tools
+    r = tools.compare(
+        products=state.get("products_mentioned", []), needs=state.get("user_needs", []),
+        other_needs=state.get("other_needs", []), skin_type=state.get("skin_type", ""),
+        skin_tone=state.get("skin_tone", ""), question=_get_last_human_message(state),
+        skin_type_note=state.get("skin_type_note", ""),
+    )
+    d = r["data"]
+    return {
+        "tool_result": r, "retrieved_docs": d.get("docs", []),
+        "product_summaries": d.get("product_summaries", []),
+        "structured_compare_result": d.get("compare", {}), "compare_axes": d.get("compare_axes", []),
+    }
+
 
 def fil_subgraph_node(state: GraphState) -> dict:
-    return run_filter_subgraph(state)
+    from graph import tools
+    r = tools.summarize(
+        products=state.get("products_mentioned", []), skin_type=state.get("skin_type", ""),
+        skin_tone=state.get("skin_tone", ""), needs=state.get("user_needs", []),
+        other_needs=state.get("other_needs", []), question=_get_last_human_message(state),
+        query_type=state.get("query_type", "필터해석"),
+        previous=state.get("selected_products", []) + state.get("recommended_products", []),
+        skin_type_note=state.get("skin_type_note", ""), needs_carried=state.get("needs_carried", False),
+    )
+    return {"tool_result": r, "retrieved_docs": r["data"].get("docs", [])}
+
+
+def finish_node(state: GraphState) -> dict:
+    """도구가 만든 블록 + 안내 문구를 대화에 넣음"""
+    r = state.get("tool_result") or {}
+    answer = r.get("markdown", "")
+    if r.get("notices"):
+        answer = "\n".join(f"> ℹ️ {n}" for n in r["notices"]) + "\n\n" + answer
+    recommended = r.get("data", {}).get("recommended_names", [])
+    return {
+        "messages":             [AIMessage(content=answer)],
+        "recommended_products": list(dict.fromkeys(state.get("recommended_products", []) + recommended)),
+        "skin_type_note":       "",
+    }
 
 
 # ── 노드 7: review_insight_node ──────────────────────────────────────────────
@@ -285,8 +327,24 @@ def review_insight_node(state: GraphState) -> dict:
 # ── 노드 8: generate_answer_node ─────────────────────────────────────────────
 
 def generate_answer_node(state: GraphState) -> dict:
+    """그래프 노드: compose_answer 결과에 안내 문구를 붙여 대화에 넣음"""
+    body, recommended = compose_answer(state)
+    notices = _answer_notices(state)
+    answer = body
+    if notices:
+        answer = "\n".join(f"> ℹ️ {n}" for n in notices) + "\n\n" + body
+    merged = list(dict.fromkeys(state.get("recommended_products", []) + recommended))
+    return {
+        "messages":             [AIMessage(content=answer)],
+        "recommended_products": merged,
+        "skin_type_note":       "",  # 해석 안내는 되묻기 직후 답변에서 한 번만
+    }
+
+
+def compose_answer(state: dict) -> tuple[str, list[str]]:
     """
-    최종 답변 생성 — with_structured_output(GenerateResult) 사용
+    답변 본문 생성 — with_structured_output(GenerateResult) 사용 (안내 문구는 붙이지 않음)
+    반환: (마크다운 본문, LLM이 추천한 제품명 목록)
     - 비교: structured_compare_result + product_summaries (review_insight 스킵됨)
     - 추천/필터: review_insights + retrieved_docs
     """
@@ -336,9 +394,6 @@ def generate_answer_node(state: GraphState) -> dict:
         )},
     ])
 
-    existing = state.get("recommended_products", [])
-    merged   = list(dict.fromkeys(existing + result.recommended))
-
     # 질문한 기준의 숫자를 먼저 보여주기 위한 우선순위
     #   비교: 질문에서 뽑은 비교 기준 / 추천·필터: 사용자가 말한 니즈
     if query_type == "비교":
@@ -364,15 +419,7 @@ def generate_answer_node(state: GraphState) -> dict:
     else:
         answer = _inject_mention_stats(result.answer, review_insights, priority)
 
-    notices = _answer_notices(state)
-    if notices:
-        answer = "\n".join(f"> ℹ️ {n}" for n in notices) + "\n\n" + answer
-
-    return {
-        "messages":             [AIMessage(content=answer)],
-        "recommended_products": merged,
-        "skin_type_note":       "",  # 해석 안내는 되묻기 직후 답변에서 한 번만
-    }
+    return answer, list(result.recommended)
 
 
 def _answer_notices(state: GraphState) -> list[str]:
