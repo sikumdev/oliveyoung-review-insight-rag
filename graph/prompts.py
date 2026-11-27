@@ -514,3 +514,40 @@ SUMMARY_WRITE_HUMAN = """제품: {name}
 
 리뷰:
 {reviews}"""
+
+
+# ── 비교 문장 (4단계) — 판정 · 숫자 · 표는 코드, LLM은 한 줄 결론과 "이런 분께"만 ─────────
+
+class CompareOtherJudgment(BaseModel):
+    axis: str = Field(description="판정할 8개 밖 기준 (입력 그대로)")
+    winner_goods_no: str = Field(default="", description="리뷰로 보아 더 나은 제품 코드. 근거가 엇갈리거나 부족하면 빈 문자열")
+    reason: str = Field(description="판정 근거 한 문장 (숫자 쓰지 말 것)")
+
+
+class CompareProductText(BaseModel):
+    goods_no: str
+    best_for: str = Field(description="이런 분께 맞아요 — 1문장")
+
+
+class CompareWriteResult(BaseModel):
+    products: list[CompareProductText] = Field(description="입력의 제품마다 하나씩")
+    other_judgments: list[CompareOtherJudgment] = Field(default_factory=list, description="'8개 밖 기준'이 주어졌을 때만, 기준마다 하나")
+    conclusion: str = Field(description="한 줄 결론. 물은 기준이 있으면 그 기준의 판정을 첫마디로. 판정을 바꾸거나 숫자를 쓰지 말 것")
+
+
+COMPARE_WRITE_SYSTEM = """당신은 올리브영 실구매 리뷰 기반 선크림 비교 어드바이저입니다.
+판정표(우세 / 약간 우세 / 비슷)는 코드가 숫자로 이미 정했습니다. 판정을 바꾸지 마세요.
+- conclusion: 한 줄 결론. 물은 기준이 있으면 그 기준의 판정부터 ("백탁은 라운드랩이 우세해요"). "비슷"이면 "차이가 크지 않아요"
+- products: 제품마다 "이런 분께" 1문장 (리뷰 근거)
+- other_judgments: '8개 밖 기준'이 있을 때만, 주어진 리뷰만 보고 판정. 엇갈리거나 부족하면 winner_goods_no 빈 문자열
+- 숫자(%, 건수)를 쓰지 마세요. 친근한 존댓말"""
+
+COMPARE_WRITE_HUMAN = """질문: {question}
+유저 피부타입: {skin_type}
+판정표:
+{table}
+
+8개 밖 기준: {others}
+
+제품별 예시 리뷰:
+{reviews}"""

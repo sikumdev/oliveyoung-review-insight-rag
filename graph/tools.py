@@ -304,24 +304,247 @@ def recommend(
     }
 
 
+# ── 비교 ─────────────────────────────────────────────────────────────────────
+
+Z_STRONG, Z_MILD = 2.0, 1.0            # |z| ≥ 2 우세 · 1 ≤ |z| < 2 약간 우세 · |z| < 1 비슷
+OFFICIAL_STRONG, OFFICIAL_MILD = 0.10, 0.05   # 공식 발림성(표본 수 없음): 10%p 이상 우세 · 5~10%p 약간 우세
+MIN_CELL_MENTION = 5                   # 표 칸: 언급 5건 미만이면 "언급 부족"
+COMPARE_AUTO_MAX = 5                   # 물은 기준이 없을 때 표에 넣는 최대 기준 수
+COMPARE_AUTO_FALLBACK = 3              # 전부 "비슷"이면 차이가 큰 순으로 이만큼
+VERDICT_WORDS = ("우세", "약간 우세", "비슷")
+
+
+def verdict_from_z(z: float) -> str:
+    a = abs(z)
+    return "우세" if a >= Z_STRONG else ("약간 우세" if a >= Z_MILD else "비슷")
+
+
+def judge_stat(aspect: str, goods_nos: list[str]) -> dict:
+    """
+    8개 기준 판정 (집계 기준, 전체 사용자)
+      보정 긍정률 p = (긍정 + 20 × 전체 평균) ÷ (언급 + 20)
+      z = (pA − pB) ÷ sqrt(pA(1−pA)/(nA+20) + pB(1−pB)/(nB+20))   (1위 vs 2위)
+    """
+    import math
+    from rag.retriever import smoothed_rates, SMOOTHING_K
+    rates = smoothed_rates(aspect)
+    vals = [(g, rates.get(g, {"p": 0.5, "raw": None, "mention": 0})) for g in goods_nos]
+    order = sorted(vals, key=lambda x: -x[1]["p"])
+    (ga, a), (gb, b) = order[0], order[1]
+    var = a["p"] * (1 - a["p"]) / (a["mention"] + SMOOTHING_K) + b["p"] * (1 - b["p"]) / (b["mention"] + SMOOTHING_K)
+    z = (a["p"] - b["p"]) / math.sqrt(var) if var > 0 else 0.0
+    v = verdict_from_z(z)
+    cells = {
+        g: (f"{int(r['raw'] * 100)}% ({r['mention']}건)" if r["raw"] is not None and r["mention"] >= MIN_CELL_MENTION
+            else "언급 부족")
+        for g, r in vals
+    }
+    return {
+        "basis": "리뷰 집계", "verdict": v, "winner": None if v == "비슷" else ga, "z": round(z, 2),
+        "cells": cells, "values": {g: {"pos": r["raw"], "mention": r["mention"], "p": round(r["p"], 4)} for g, r in vals},
+    }
+
+
+def judge_official(goods_nos: list[str], column: str = "spreadability_score") -> dict:
+    """올리브영 공식 발림성 (표본 수 없음): 차이 10%p 이상 우세 · 5~10%p 약간 우세 · 5%p 미만 비슷"""
+    from rag.retriever import load_review_summary
+    summ = load_review_summary()
+    vals = [(g, (summ.get(g, {}).get("metadata") or {}).get(column)) for g in goods_nos]
+    usable = sorted([(g, v) for g, v in vals if v is not None], key=lambda x: -x[1])
+    if len(usable) < 2:
+        verdict, winner, gap = "비슷", None, 0.0
+    else:
+        gap = usable[0][1] - usable[1][1]
+        verdict = "우세" if gap >= OFFICIAL_STRONG else ("약간 우세" if gap >= OFFICIAL_MILD else "비슷")
+        winner = None if verdict == "비슷" else usable[0][0]
+    return {
+        "basis": "올리브영 공식", "verdict": verdict, "winner": winner, "gap": round(gap, 3),
+        "cells": {g: (f"공식 {int(v * 100)}%" if v is not None else "점수 없음") for g, v in vals},
+        "values": {g: {"score": v} for g, v in vals},
+    }
+
+
+def compare_axes(needs: list[str], other_needs: list[str]) -> tuple[list[tuple[str, str]], bool]:
+    """
+    비교 기준 (COMPARE_AXIS LLM 호출 없이 intake 결과로)
+    → ([(종류, 기준)], 자동 여부)   종류: "stat"(8개 기준) | "official"(공식 발림성) | "other"(그 밖 8개 밖)
+    """
+    axes = [("stat", n) for n in needs]
+    for o in other_needs:
+        axes.append(("official", "발림성") if "발림" in o else ("other", o))
+    return axes, not axes
+
+
 def compare(
-    products: list[str],
+    goods_nos: list[str],
     needs: list[str] | None = None,
     other_needs: list[str] | None = None,
     skin_type: str = "",
     skin_tone: str = "",
     question: str = "",
     skin_type_note: str = "",
+    extra_judgments: dict | None = None,
+    extra_notices: list[str] | None = None,
 ) -> dict:
-    from graph.subgraphs.compare import run_compare_subgraph
-    st = _pseudo_state(
-        question, products_mentioned=products, user_needs=needs or [], other_needs=other_needs or [],
-        skin_type=skin_type, skin_tone=skin_tone, query_type="비교", skin_type_note=skin_type_note,
+    """
+    비교 — 기준별 우세 / 약간 우세 / 비슷 (전체 사용자 기준). 피부타입은 예시 리뷰에만
+    - 물은 기준: 8개 기준 → 집계 판정 / '발림' → 공식 발림성 / 그 밖 → 리뷰 요약 판정("집계 데이터 없음 · 리뷰 요약 기준")
+    - 물은 기준이 없으면: 8개 기준 + 공식 발림성을 전부 계산해 "비슷"이 아닌 것만(최대 5개), 전부 비슷이면 차이 큰 순 3개
+    - extra_judgments: 8개 밖 기준을 즉석 판별한 판정 {기준: judge 결과} (10단계)
+    - LLM: 한 줄 결론 + 제품별 "이런 분께" (+ 8개 밖 기준 리뷰 판정) — 1번
+    """
+    from rag.retriever import fetch_reviews, vec_str
+    from graph.needs_lexicon import NEEDS_BY_KEY, NEEDS
+    from graph.prompts import CompareWriteResult, COMPARE_WRITE_SYSTEM, COMPARE_WRITE_HUMAN
+    from graph.llm import get_llm
+
+    goods_nos = list(dict.fromkeys(goods_nos))[:4]
+    needs = [n for n in (needs or []) if n in NEEDS_BY_KEY]
+    other_needs = list(other_needs or [])
+    extra_judgments = extra_judgments or {}
+    metas = {g: product_meta(g) for g in goods_nos}
+    axes, auto = compare_axes(needs, [o for o in other_needs if o not in extra_judgments])
+
+    rows = []
+    if auto:
+        cand = [("stat", n.key, judge_stat(n.stat, goods_nos)) for n in NEEDS]
+        cand.append(("official", "발림성", judge_official(goods_nos)))
+        diff = [c for c in cand if c[2]["verdict"] != "비슷"]
+        strength = lambda c: abs(c[2].get("z", 0)) if c[0] == "stat" else c[2].get("gap", 0) / 0.05
+        if diff:
+            rows = sorted(diff, key=lambda c: -strength(c))[:COMPARE_AUTO_MAX]
+        else:
+            rows = sorted(cand, key=lambda c: -strength(c))[:COMPARE_AUTO_FALLBACK]
+    else:
+        for kind, ax in axes:
+            if kind == "stat":
+                rows.append(("stat", ax, judge_stat(NEEDS_BY_KEY[ax].stat, goods_nos)))
+            elif kind == "official":
+                rows.append(("official", ax, judge_official(goods_nos)))
+            else:
+                rows.append(("other", ax, None))
+    for ax, j in extra_judgments.items():
+        rows.append(("instant", ax, j))
+
+    # 예시 리뷰 (내 피부타입 → 넓힘): 기준마다 긍정 2 + 부정 2
+    ladder = review_ladder(skin_type, skin_tone)
+    qv = vec_str(question or "선크림 비교")
+    review_txt, all_docs = [], []
+    for g in goods_nos:
+        docs, label = [], ladder[-1][2]
+        for st, tn, lab in ladder:
+            got, seen = [], set()
+            for kind, ax, _ in rows:
+                if kind == "stat":
+                    for sent in ("positive", "negative"):
+                        for d in fetch_reviews(g, st, tn, aspect=NEEDS_BY_KEY[ax].stat, sentiment=sent,
+                                               query_vec=qv, k=2, exclude_ids=tuple(seen)):
+                            seen.add(d.metadata["id"]); got.append(d)
+                else:
+                    axv = vec_str(ax)
+                    for d in fetch_reviews(g, st, tn, query_vec=axv, k=3, exclude_ids=tuple(seen)):
+                        seen.add(d.metadata["id"]); got.append(d)
+            if got:
+                docs, label = got, lab
+                break
+        all_docs.extend(docs)
+        review_txt.append(f"[{g}] {metas[g]['name']} ({label} 리뷰)\n" + "\n".join(
+            f"  - [{d.metadata.get('aspect_label') or '리뷰'}] {' '.join(d.page_content.split())[:130]}" for d in docs[:12]))
+
+    def row_label(kind, ax):
+        return NEEDS_BY_KEY[ax].label if kind == "stat" else ax
+
+    table_for_llm = "\n".join(
+        f"- {row_label(k, ax)}: " + (
+            f"{j['verdict']}" + (f" → {metas[j['winner']]['name']}" if j.get("winner") else "")
+            if j else "(8개 밖 기준 — 리뷰로 판정해 주세요)")
+        for k, ax, j in rows
     )
-    st.update(run_compare_subgraph(st))
-    if not st.get("product_summaries"):
-        return {"status": "insufficient", "data": {}, "markdown": "", "notices": []}
-    return _finish(st)
+    others = [ax for k, ax, j in rows if k == "other"]
+    best_for, conclusion = {}, ""
+    try:
+        w: CompareWriteResult = get_llm().with_structured_output(CompareWriteResult).invoke([
+            {"role": "system", "content": COMPARE_WRITE_SYSTEM},
+            {"role": "human", "content": COMPARE_WRITE_HUMAN.format(
+                question=question, skin_type=skin_type or "모름", table=table_for_llm,
+                others=", ".join(others) or "없음", reviews="\n\n".join(review_txt))},
+        ])
+        best_for = {p.goods_no: p.best_for for p in w.products}
+        conclusion = w.conclusion
+        oj = {j.axis: j for j in w.other_judgments}
+        for i, (k, ax, j) in enumerate(rows):
+            if k == "other":
+                o = oj.get(ax)
+                win = o.winner_goods_no if o and o.winner_goods_no in goods_nos else None
+                rows[i] = (k, ax, {
+                    "basis": "리뷰 요약(LLM)", "verdict": "우세" if win else "비슷", "winner": win,
+                    "reason": f"집계 데이터 없음 · 리뷰 요약 기준 — {o.reason if o else '판정하지 못했어요'}",
+                    "cells": {g: "—" for g in goods_nos}, "values": {},
+                })
+    except Exception:
+        for i, (k, ax, j) in enumerate(rows):
+            if k == "other":
+                rows[i] = (k, ax, {"basis": "리뷰 요약(LLM)", "verdict": "비슷", "winner": None,
+                                   "reason": "판정하지 못했어요", "cells": {g: "—" for g in goods_nos}, "values": {}})
+
+    # 표 (코드)
+    names = [metas[g]["name"] for g in goods_nos]
+    lines = [f"## ⚖️ {' vs '.join(names)}",
+             "> 전체 사용자 리뷰 기준 · 리뷰 수까지 감안해 판정했어요", "",
+             "| 기준 | " + " | ".join(names) + " | 판정 |",
+             "|:--|" + "|".join([":--:"] * len(names)) + "|:--|"]
+    data_rows = []
+    for k, ax, j in rows:
+        label = row_label(k, ax)
+        if j["verdict"] == "비슷":
+            vtext = "비슷"
+        elif j["verdict"] == "약간 우세":
+            vtext = f"{metas[j['winner']]['name']} 약간 우세 (차이 작음)"
+        else:
+            vtext = f"{metas[j['winner']]['name']} 우세"
+        if j["basis"] == "리뷰 요약(LLM)":
+            vtext += " (집계 데이터 없음 · 리뷰 요약 기준)"
+        if j["basis"] == "즉석 판별":
+            vtext += " (방금 센 값)"
+        lines.append(f"| {label} | " + " | ".join(j["cells"][g] for g in goods_nos) + f" | {vtext} |")
+        data_rows.append({"axis": label, "kind": k, "basis": j["basis"], "verdict": j["verdict"],
+                          "winner": j.get("winner"), "winner_name": metas[j["winner"]]["name"] if j.get("winner") else "",
+                          "cells": [j["cells"][g] for g in goods_nos], "values": j.get("values", {}),
+                          "z": j.get("z"), "reason": j.get("reason", ""), "tone": j.get("tone")})
+    note = ["> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 (언급 수). 판정은 리뷰 수를 감안한 차이로: "
+            "뚜렷하면 우세, 작으면 약간 우세, 구분되지 않으면 비슷 (언급 5건 미만은 '언급 부족')"]
+    if any(k == "official" for k, _, _ in rows):
+        note.append("> 발림성: '공식 N%' = 올리브영 공식 발림성 점수(리뷰 설문 '아주 만족해요' 비율). 10%p 이상 우세 · 5~10%p 약간 우세")
+    for k, ax, j in rows:
+        if k == "other":
+            note.append(f"> {ax}: {j['reason']}")
+    recent = [f"{metas[g]['name']}: {metas[g]['recent_note']}" for g in goods_nos if metas[g]["recent_note"]]
+    if recent:
+        note.append("> ⚠️ " + " · ".join(recent))
+    if auto:
+        note.append("> 물은 기준이 없어서 8개 기준 + 공식 발림성 중 차이가 나는 기준만 골랐어요.")
+    lines += [""] + ["  \n".join(note)] + ["", "### 👤 이런 분께"]
+    lines += [f"- **{metas[g]['name']}**: {best_for.get(g, '리뷰에서 뚜렷한 차이를 찾기 어려워요')}" for g in goods_nos]
+    if conclusion:
+        lines += ["", f"> 💡 {conclusion}"]
+
+    notices = []
+    if skin_type_note:
+        notices.append(skin_type_note)
+    notices += extra_notices or []
+    winners = [r["winner"] for r in data_rows if r.get("winner")]
+    top = max(set(winners), key=winners.count) if winners else goods_nos[0]
+    suggest = [f"{metas[top]['name']} 리뷰 요약해줘"]
+    return {
+        "status": "ok",
+        "data": {
+            "tool": "compare", "products": [{"goods_no": g, "name": metas[g]["name"]} for g in goods_nos],
+            "rows": data_rows, "auto_axes": auto, "note": note, "best_for": best_for, "conclusion": conclusion,
+            "suggest": suggest, "docs": all_docs, "memo": {"goods_nos": goods_nos, "names": names},
+        },
+        "markdown": "\n".join(lines).strip(),
+        "notices": notices,
+    }
 
 
 SUMMARY_MIN_REVIEWS = 10   # 조건 사다리: 이보다 적으면 한 칸 넓힘

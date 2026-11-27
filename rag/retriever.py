@@ -337,6 +337,28 @@ ASPECT_POS_COLS = [
 SMOOTHING_K = 20
 
 
+def smoothed_rates(aspect: str, rows: list[dict] | None = None) -> dict[str, dict]:
+    """
+    보정 긍정률 (추천 점수와 비교 판정이 같이 쓰는 공용 함수)
+      p = (긍정 + SMOOTHING_K × 전체 평균) ÷ (언급 + SMOOTHING_K)
+      전체 평균 = 30개 제품의 긍정 합 ÷ 언급 합 (언급 수 가중)
+    반환: {goods_no: {"p": 보정 긍정률, "raw": 원래 긍정률(없으면 None), "mention": 언급 수, "pos": 긍정 수}}
+    """
+    rows = rows if rows is not None else list(load_product_stats().values())
+    col, mcol = f"{aspect}_pos", f"{aspect}_mention"
+    vals = [(r[col], r.get(mcol) or 0) for r in rows if r.get(col) is not None]
+    if not vals:
+        return {}
+    prior = sum(p * m for p, m in vals) / max(sum(m for _, m in vals), 1)
+    out = {}
+    for r in rows:
+        p, m = r.get(col), r.get(mcol) or 0
+        pos = round(p * m) if p is not None else 0
+        sp = prior if p is None else (pos + prior * SMOOTHING_K) / (m + SMOOTHING_K)
+        out[r["goods_no"]] = {"p": sp, "raw": p, "mention": m, "pos": pos, "prior": prior}
+    return out
+
+
 def _aspect_scores(rows: list[dict], weights: dict) -> dict[str, float]:
     """
     제품별 aspect 점수 = Σ weight × z(평활화된 긍정률)
@@ -353,15 +375,9 @@ def _aspect_scores(rows: list[dict], weights: dict) -> dict[str, float]:
     for col in ASPECT_POS_COLS:
         if weights.get(col, 0) <= 0:
             continue
-        mention_col = col.replace("_pos", "_mention")
-        vals = [(r[col], r.get(mention_col) or 0) for r in rows if r.get(col) is not None]
-        if not vals:
+        per = {g: v["p"] for g, v in smoothed_rates(col.replace("_pos", ""), rows).items()}
+        if not per:
             continue
-        prior = sum(p * m for p, m in vals) / max(sum(m for _, m in vals), 1)
-        per = {}
-        for r in rows:
-            p, m = r.get(col), r.get(mention_col) or 0
-            per[r["goods_no"]] = prior if p is None else (p * m + prior * SMOOTHING_K) / (m + SMOOTHING_K)
         mu = statistics.mean(per.values())
         sd = statistics.pstdev(per.values()) or 1.0
         smoothed[col] = {g: (v - mu) / sd for g, v in per.items()}

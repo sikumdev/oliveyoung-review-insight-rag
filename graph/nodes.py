@@ -371,20 +371,13 @@ def cmp_subgraph_node(state: GraphState) -> dict:
     from graph import tools
     goods = state.get("resolved_goods", [])
     r = tools.compare(
-        products=[_product_name(g) for g in goods], needs=state.get("user_needs", []),
+        goods_nos=goods, needs=state.get("user_needs", []),
         other_needs=state.get("other_needs", []), skin_type=state.get("skin_type", ""),
         skin_tone=state.get("skin_tone", ""), question=_get_last_human_message(state),
         skin_type_note=state.get("skin_type_note", ""),
+        extra_notices=list(state.get("resolve_notices") or []),
     )
-    r["notices"] = list(state.get("resolve_notices") or []) + r.get("notices", [])
-    d = r["data"]
-    d.setdefault("tool", "compare")
-    d.setdefault("memo", {"goods_nos": goods})
-    return {
-        "tool_result": r, "retrieved_docs": d.get("docs", []),
-        "product_summaries": d.get("product_summaries", []),
-        "structured_compare_result": d.get("compare", {}), "compare_axes": d.get("compare_axes", []),
-    }
+    return {"tool_result": r, "retrieved_docs": r["data"].get("docs", [])}
 
 
 def sum_node(state: GraphState) -> dict:
