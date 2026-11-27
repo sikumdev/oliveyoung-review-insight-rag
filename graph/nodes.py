@@ -25,6 +25,7 @@ from graph.prompts import (
 )
 from graph.needs import needs_from_breakdown, refine_needs, carry_needs
 from graph.needs_lexicon import NEEDS_BY_KEY
+from graph.memory import recent_turns, is_reference_name, resolve_references, MEMORY_TURNS
 from rag.retriever import (
     SKIN_TYPE_MAP, SKIN_TONE_MAP, AXES_TO_ASPECT, NEEDS_TO_STAT,
     normalize_skin_type, load_review_summary, load_product_stats, recent_review_note,
@@ -46,11 +47,13 @@ def intake_node(state: GraphState) -> dict:
     """
     llm            = get_llm()
     structured_llm = llm.with_structured_output(IntakeResult)
-    recommended    = state.get("recommended_products", [])
+    rec_last       = (state.get("last_results") or {}).get("recommend") or {}
+    recommended    = rec_last.get("names", [])
+    history        = recent_turns(state["messages"])   # 최근 MEMORY_TURNS턴 (턴 단위)
 
     # 컨텍스트 정보는 system 프롬프트 뒤 별도 SystemMessage로 주입
     context_msg = INTAKE_HUMAN_CONTEXT.format(
-        recommended_products=", ".join(recommended) if recommended else "없음",
+        recommended_products=", ".join(f"{i}위 {n}" for i, n in enumerate(recommended, 1)) if recommended else "없음",
         selected_products=", ".join(state.get("selected_products", [])) or "없음",
         last_query_type=state.get("last_query_type", "") or "없음",
     )
@@ -63,7 +66,7 @@ def intake_node(state: GraphState) -> dict:
     result: IntakeResult = structured_llm.invoke([
         SystemMessage(content=INTAKE_SYSTEM),
         SystemMessage(content=context_msg),  # 컨텍스트 주입
-        *state["messages"][-6:],             # 대화 이력 그대로 언패킹
+        *history,                            # 대화 이력 그대로 언패킹 (최근 5턴)
         *rewrite_hint,
     ])
 
@@ -80,18 +83,20 @@ def intake_node(state: GraphState) -> dict:
     skin_tone = result.skin_tone if result.skin_tone in SKIN_TONE_MAP else ""
     skin_tone = skin_tone or state.get("skin_tone", "")
 
-    # 되묻기는 대화에서 1번만: 이미 물었으면(skin_asked) 답이 "모름"이었어도 다시 묻지 않음
+    # 되묻기는 코드가 정함: 추천인데 피부타입이 없을 때만, 대화에서 1번 (이미 물었으면 "모름"으로 진행)
+    # 비교 · 요약은 묻지 않음. 피부톤만 있어도 추천이면 피부타입을 물음
+    asked = list(state.get("asked") or [])
     needs_skin_type = (
-        result.needs_skin_type
+        result.query_type in ("추천", "refine")
         and not skin_type
-        and not skin_tone
+        and "skin_type" not in asked
         and not state.get("skin_asked", False)
     )
 
     # 8개 기준 필드 → user_needs 목록 (다음 노드가 쓰는 형태 그대로)
     # 근거 문구가 사용자 말에 실제로 없으면 그 기준은 버림
     user_texts = [
-        m.content for m in [*state["messages"][-6:], *rewrite_hint]
+        m.content for m in [*history, *rewrite_hint]
         if getattr(m, "type", "") == "human" and isinstance(m.content, str)
     ]
     user_needs, quotes = needs_from_breakdown(result.needs, user_texts)
@@ -107,8 +112,11 @@ def intake_node(state: GraphState) -> dict:
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,
         "skin_tone":          skin_tone,
-        "products_mentioned": result.products_mentioned,
+        "products_mentioned": [p for p in result.products_mentioned if not is_reference_name(p)],
+        "resolved_map":       {},
+        "resolve_notices":    [],
         "last_query_type":    state.get("query_type", ""),
+        "turn":               state.get("turn", 0) + (0 if is_rewrite else 1),
         "rewrite_count":      state.get("rewrite_count", 0) if is_rewrite else 0,
         "review_insights":    {},
         "rewritten_question": result.rewritten_question,
@@ -176,7 +184,7 @@ def ask_skin_type_node(state: GraphState) -> dict:
     답에서 피부타입을 정하지 못하면 다시 묻지 않고 "모름"(skin_type="")으로 진행
     → 아래 단계는 전체 사용자 기준으로 답하고, 답변에 그 사실을 밝힘
     """
-    text = str(interrupt(ASK_SKIN_PROMPT) or "").strip()
+    text = _answer_text(interrupt({"kind": "skin_type", "question": ASK_SKIN_PROMPT, "choices": []}))
 
     skin_type, note = _skin_type_from_answer(text)
     skin_tone = _match_skin_tone(text) or state.get("skin_tone", "")
@@ -186,6 +194,7 @@ def ask_skin_type_node(state: GraphState) -> dict:
         "skin_tone":       skin_tone,
         "skin_type_note":  note,
         "skin_asked":      True,
+        "asked":           list(dict.fromkeys(list(state.get("asked") or []) + ["skin_type"])),
         "needs_skin_type": False,
     }
     if text:  # 빈 답은 대화 기록에 빈 말풍선으로 남기지 않음
@@ -193,31 +202,153 @@ def ask_skin_type_node(state: GraphState) -> dict:
     return update
 
 
-# ── 노드 3: ask_compare_product_node ────────────────────────────────────────
+# ── 노드 3: 제품 확정 · 되묻기 (3단계) ────────────────────────────────────────
+
+def _answer_text(value) -> str:
+    """interrupt 답 → 문자열 (Studio는 문자열, 화면은 {"answer": ...}로 보낼 수 있음)"""
+    if isinstance(value, dict):
+        value = value.get("answer") or value.get("text") or ""
+    return str(value or "").strip()
+
+
+def resolve_products_node(state: GraphState) -> dict:
+    """
+    언급한 이름 · 지칭('그중 1위', '아까 그 제품') → 제품 코드
+    - 이름이 여러 제품에 걸리면 ambiguous로 남김 (아직 안 물었으면 되묻기, 이미 물었으면 리뷰 수 최다 제품)
+    - 30개에 없으면 not_found
+    - 지칭이 기억 범위(최근 결과 · MEMORY_TURNS) 밖이면 stale_reference (지어내지 않고 다시 묻는다)
+    """
+    from rag.products import resolve_product, most_reviewed
+    rmap = dict(state.get("resolved_map") or {})
+    asked = list(state.get("asked") or [])
+    refs, stale = resolve_references(_last_user_text(state), state.get("last_results") or {}, state.get("turn", 0))
+    resolved = list(refs)
+    ambiguous, not_found, notices = [], [], []
+    for name in state.get("products_mentioned", []):
+        if name in rmap:
+            resolved.append(rmap[name]); continue
+        r = resolve_product(name)
+        if r["status"] == "ok":
+            resolved.append(r["goods_no"])
+        elif r["status"] == "ambiguous":
+            if "ambiguous" in asked:
+                g = most_reviewed([c["goods_no"] for c in r["candidates"]])
+                rmap[name] = g; resolved.append(g)
+                notices.append(f"'{name}'은(는) 리뷰가 가장 많은 {_product_name(g)}(으)로 봤어요.")
+            else:
+                ambiguous.append(r)
+        else:
+            not_found.append(r)
+    resolved = list(dict.fromkeys(resolved))
+    return {
+        "resolved_goods": resolved, "ambiguous": ambiguous, "not_found": not_found,
+        "stale_reference": stale and not resolved, "resolved_map": rmap,
+        "resolve_notices": list(dict.fromkeys(list(state.get("resolve_notices") or []) + notices)),
+    }
+
+
+def _product_name(goods_no: str) -> str:
+    from graph.tools import product_meta
+    return product_meta(goods_no)["name"]
+
+
+def ask_product_node(state: GraphState) -> dict:
+    """모호한 이름 → 후보를 보여 주고 한 번 되묻기 (비교에서 둘 다 모호하면 한 질문에 같이)"""
+    from rag.products import ask_ambiguous_question, resolve_product, most_reviewed, _compact
+    items = state.get("ambiguous", [])
+    question = ask_ambiguous_question(items)
+    choices = [c["label"] for it in items for c in it["candidates"]]
+    text = _answer_text(interrupt({"kind": "ambiguous", "question": question, "choices": choices}))
+    rmap = dict(state.get("resolved_map") or {})
+    notices = list(state.get("resolve_notices") or [])
+    ct = _compact(text)
+    for it in items:
+        cands = it["candidates"]
+        hit = pick_candidate(text, cands)
+        if hit is None and text:
+            r = resolve_product(text, within=[c["goods_no"] for c in cands])
+            hit = next((c for c in cands if r["status"] == "ok" and c["goods_no"] == r["goods_no"]), None)
+        if hit is not None:
+            rmap[it["query"]] = hit["goods_no"]
+        else:
+            g = most_reviewed([c["goods_no"] for c in cands])
+            rmap[it["query"]] = g
+            notices.append(f"'{it['query']}'은(는) 리뷰가 가장 많은 {_product_name(g)}(으)로 봤어요.")
+    update = {
+        "resolved_map": rmap, "resolve_notices": notices,
+        "asked": list(dict.fromkeys(list(state.get("asked") or []) + ["ambiguous"])),
+    }
+    if text:
+        update["messages"] = [HumanMessage(content=text)]
+    return update
+
+
+def pick_candidate(text: str, cands: list[dict]) -> dict | None:
+    """
+    되묻기 답에서 후보 하나 고르기 (코드)
+    - 후보끼리 서로 다른 단어(핑크/퍼플/그린, 톤업)가 답에 있으면 그 후보
+    - 다른 단어가 하나도 없는 기본 후보('자작나무 수분')는 답에 공통 단어만 있고 다른 후보의 단어가 없을 때
+    """
+    from rag.products import _compact
+    ct = _compact(text)
+    if not ct:
+        return None
+    toks = {c["goods_no"]: set(c["label"].split()) for c in cands}
+    common = set.intersection(*toks.values()) if toks else set()
+    distinct = {g: t - common for g, t in toks.items()}
+    hits = [c for c in cands if any(_compact(w) in ct for w in distinct[c["goods_no"]])]
+    if len(hits) == 1:
+        return hits[0]
+    if not hits:
+        base = [c for c in cands if not distinct[c["goods_no"]]]
+        if len(base) == 1 and any(_compact(w) in ct for w in common):
+            return base[0]
+    return None
+
+
+ASK_COMPARE_PROMPT = "어떤 제품과 비교할까요? 제품 이름을 알려주세요."
+
 
 def ask_compare_product_node(state: GraphState) -> dict:
-    current = state.get("products_mentioned", [])
-    prompt_msg = (
-        "비교할 제품을 알려주세요! (예: 달바 vs 라운드랩, 최대 4개)"
-        if len(current) == 0
-        else f"'{current[0]}'와 비교할 다른 제품을 알려주세요!"
-    )
-    user_answer = interrupt(prompt_msg)
-
-    # LLM으로 자연어 제품명 추출
-    structured_llm = get_llm().with_structured_output(ProductsExtractResult)
-    result: ProductsExtractResult = structured_llm.invoke([
-        {"role": "system", "content": PRODUCTS_EXTRACT_SYSTEM},
-        {"role": "human",  "content": str(user_answer)},
-    ])
-
-    # 기존 제품 + 새로 추출된 제품 합치기 (중복 제거, 최대 2개)
-    merged = list(dict.fromkeys(current + result.products))[:4]
-
-    return {
-        "products_mentioned": merged,
-        "messages":           [HumanMessage(content=str(user_answer))],
+    """비교인데 제품이 2개 미만 → 한 번만 되묻기 (그래도 1개면 그 제품 요약으로)"""
+    have = state.get("resolved_goods", [])
+    q = (f"{_product_name(have[0])}와(과) 비교할 제품을 알려주세요." if have else ASK_COMPARE_PROMPT)
+    text = _answer_text(interrupt({"kind": "compare_products", "question": q, "choices": []}))
+    names = list(state.get("products_mentioned", []))
+    if text and not any(w in text for w in ("모름", "몰라", "없어", "상관없")):
+        structured_llm = get_llm().with_structured_output(ProductsExtractResult)
+        result: ProductsExtractResult = structured_llm.invoke([
+            {"role": "system", "content": PRODUCTS_EXTRACT_SYSTEM},
+            {"role": "human",  "content": text},
+        ])
+        names = list(dict.fromkeys(names + [p for p in result.products if not is_reference_name(p)]))[:4]
+    update = {
+        "products_mentioned": names,
+        "asked": list(dict.fromkeys(list(state.get("asked") or []) + ["compare_products"])),
     }
+    if text:
+        update["messages"] = [HumanMessage(content=text)]
+    return update
+
+
+def not_found_node(state: GraphState) -> dict:
+    """30개에 없는 제품 → LLM 일반 지식으로 답하지 않고 코드가 안내"""
+    lines = []
+    for r in state.get("not_found", []):
+        line = f"'{r['query']}'은(는) 수집한 올리브영 선크림 30개 제품에 없어요."
+        if r.get("similar"):
+            line += " 비슷한 이름: " + ", ".join(r["similar"])
+        lines.append(line)
+    if not lines:
+        lines.append("말씀하신 제품을 찾지 못했어요. 제품 이름을 다시 알려주세요.")
+    return {"messages": [AIMessage(content="\n".join(f"> ℹ️ {l}" for l in lines))], "tool_result": {}}
+
+
+def stale_reference_node(state: GraphState) -> dict:
+    """가리킨 결과가 기억 범위 밖 → 지어내지 않고 다시 알려 달라고 함"""
+    msg = ("말씀하신 제품이 최근 대화에서 찾을 수 없어요 (최근 "
+           f"{MEMORY_TURNS}턴까지만 기억해요). 제품 이름을 다시 알려주세요.")
+    return {"messages": [AIMessage(content=f"> ℹ️ {msg}")], "tool_result": {}}
 
 
 # ── 노드 4~6: 도구 노드 (state에서 값을 꺼내 도구 함수를 부르고 결과를 state에 넣는 얇은 층) ──
@@ -238,13 +369,17 @@ def rec_subgraph_node(state: GraphState) -> dict:
 
 def cmp_subgraph_node(state: GraphState) -> dict:
     from graph import tools
+    goods = state.get("resolved_goods", [])
     r = tools.compare(
-        products=state.get("products_mentioned", []), needs=state.get("user_needs", []),
+        products=[_product_name(g) for g in goods], needs=state.get("user_needs", []),
         other_needs=state.get("other_needs", []), skin_type=state.get("skin_type", ""),
         skin_tone=state.get("skin_tone", ""), question=_get_last_human_message(state),
         skin_type_note=state.get("skin_type_note", ""),
     )
+    r["notices"] = list(state.get("resolve_notices") or []) + r.get("notices", [])
     d = r["data"]
+    d.setdefault("tool", "compare")
+    d.setdefault("memo", {"goods_nos": goods})
     return {
         "tool_result": r, "retrieved_docs": d.get("docs", []),
         "product_summaries": d.get("product_summaries", []),
@@ -252,14 +387,32 @@ def cmp_subgraph_node(state: GraphState) -> dict:
     }
 
 
-def fil_subgraph_node(state: GraphState) -> dict:
+def sum_node(state: GraphState) -> dict:
+    """제품 평가 요약 — 확정된 제품의 리뷰만 (여러 개면 첫 제품, 그렇게 밝힘)"""
     from graph import tools
+    goods = state.get("resolved_goods", [])
+    extra = list(state.get("resolve_notices") or [])
+    if state.get("query_type") == "비교" and len(goods) == 1:
+        extra.append("비교할 제품이 하나뿐이라 그 제품 요약으로 답했어요.")
+    if len(goods) > 1 and state.get("query_type") != "비교":
+        extra.append(f"한 번에 한 제품씩 요약해요. 먼저 {_product_name(goods[0])}를 봤어요.")
     r = tools.summarize(
-        products=state.get("products_mentioned", []), skin_type=state.get("skin_type", ""),
+        goods_no=goods[0], skin_type=state.get("skin_type", ""), skin_tone=state.get("skin_tone", ""),
+        needs=state.get("user_needs", []), other_needs=state.get("other_needs", []),
+        question=_get_last_human_message(state), asked_now=not state.get("needs_carried", False),
+        skin_type_note=state.get("skin_type_note", ""), extra_notices=extra,
+    )
+    return {"tool_result": r, "retrieved_docs": r["data"].get("docs", [])}
+
+
+def fil_subgraph_node(state: GraphState) -> dict:
+    """제품 없이 조건만 물은 질문 ("지성 유저들은 뭘 좋아해?") — 지금 방식 유지"""
+    from graph import tools
+    r = tools.overview(
+        products=[], skin_type=state.get("skin_type", ""),
         skin_tone=state.get("skin_tone", ""), needs=state.get("user_needs", []),
         other_needs=state.get("other_needs", []), question=_get_last_human_message(state),
         query_type=state.get("query_type", "필터해석"),
-        previous=state.get("selected_products", []) + state.get("recommended_products", []),
         skin_type_note=state.get("skin_type_note", ""), needs_carried=state.get("needs_carried", False),
     )
     return {"tool_result": r, "retrieved_docs": r["data"].get("docs", [])}
@@ -298,6 +451,9 @@ def finish_node(state: GraphState) -> dict:
         }
     elif data.get("tool") in ("compare", "summarize"):
         last[data["tool"]] = data.get("memo", {})
+    for k in ("recommend", "compare", "summarize"):
+        if data.get("tool") == k and k in last:
+            last[k] = {**last[k], "turn": state.get("turn", 0)}
     update["last_results"] = last
     return update
 

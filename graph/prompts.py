@@ -487,3 +487,30 @@ RECOMMEND_WRITE_HUMAN = """질문: {question}
 
 제품 (순위 순):
 {products}"""
+
+
+# ── 제품 평가 요약 (3단계) — 숫자는 코드, LLM은 요약 문장만 ─────────────────────
+
+class SummaryWriteResult(BaseModel):
+    focus: str = Field(default="", description="물은 기준이 있으면: 그 기준에 대한 리뷰 반응 1~2문장 (긍정·부정 모두). 없으면 빈 문자열")
+    pros: list[str] = Field(description="좋은 점 2~3개 (각 1문장)")
+    cons: list[str] = Field(description="아쉬운 점 1~2개 (각 1문장). 리뷰에 없으면 '눈에 띄는 단점은 적어요'")
+    others: str = Field(default="", description="물은 기준이 있을 때만: '그 밖에' 한두 줄")
+    overall: str = Field(description="총평 1문장: 어떤 분께 맞는지")
+
+
+SUMMARY_WRITE_SYSTEM = """당신은 올리브영 실구매 리뷰 기반 선크림 어드바이저입니다.
+한 제품의 리뷰만 보고 요약합니다. 숫자(긍정률·건수·평점)는 코드가 붙이니 쓰지 마세요.
+- 주어진 리뷰에 있는 내용만. 추측 금지
+- 물은 기준이 있으면 focus에 그 기준부터 쓰고, 나머지는 others에 짧게
+- 리뷰가 긍정·부정으로 섞여 있으면 둘 다 반영 (긍정만 모으지 말 것)
+- 물은 기준이 "없음"이면 focus와 others는 빈 문자열
+- 친근한 존댓말 (~요 체)"""
+
+SUMMARY_WRITE_HUMAN = """제품: {name}
+질문: {question}
+물은 기준: {focus}
+리뷰 조건: {condition}
+
+리뷰:
+{reviews}"""

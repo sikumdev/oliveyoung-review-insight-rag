@@ -56,9 +56,19 @@ def get_recommendation(case: dict) -> list[str]:
     skin_type_normalized = normalize_skin_type(skin_type)
     skin_tone_code       = SKIN_TONE_MAP.get(skin_tone, "")
 
-    # 비교/필터 케이스: 순위가 아니라 제품명 → 제품 코드 인식 결과를 반환
+    # 비교/필터 케이스: 순위가 아니라 제품명 → 제품 확정 결과 (코드 또는 되묻기 + 후보 목록)
     if is_name_case(case):
-        return [resolve_goods_no(name) for name in case.get("products_mentioned", [])]
+        from rag.products import resolve_product
+        out = []
+        for name in case.get("products_mentioned", []):
+            r = resolve_product(name)
+            if r["status"] == "ok":
+                out.append(r["goods_no"])
+            elif r["status"] == "ambiguous":
+                out.append({"ask": sorted(c["goods_no"] for c in r["candidates"])})
+            else:
+                out.append({"not_found": name})
+        return out
 
     # 추천 순위는 한 경로 (rag.retriever.rank_products): 원하는 기준 점수, 전체 사용자 기준
     # 피부타입 · 피부톤은 순위에 쓰지 않음 (2단계 — 피부톤만 있을 때의 별도 경로도 없앰)
@@ -99,7 +109,7 @@ def run_eval(cases: list[dict], verbose: bool = True) -> dict:
             predicted = []
 
         if is_name_case(case):
-            ok = int(predicted == case["expected_goods_nos"])
+            ok = int(predicted == case.get("expected_resolution", case["expected_goods_nos"]))
             results.append({
                 "id":        case["id"],
                 "category":  case["category"],
@@ -108,13 +118,13 @@ def run_eval(cases: list[dict], verbose: bool = True) -> dict:
                 "name_ok":   ok,
                 "input":     case.get("products_mentioned", []),
                 "predicted": predicted,
-                "expected":  case["expected_goods_nos"],
+                "expected":  case.get("expected_resolution", case["expected_goods_nos"]),
                 "desc":      case.get("description", ""),
             })
             if verbose:
                 print(f"  {'✅' if ok else '❌'} [{case['id']}] 제품명 인식={ok} | {case['query'][:35]}")
                 if not ok:
-                    print(f"       예상: {case['expected_goods_nos']}")
+                    print(f"       예상: {case.get('expected_resolution', case['expected_goods_nos'])}")
                     print(f"       실제: {predicted}")
             continue
 

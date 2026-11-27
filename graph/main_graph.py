@@ -13,14 +13,19 @@ from graph.routers import (
     route_question_router,
     validate_router,
     after_ask_skin_type_router,
-    after_ask_compare_router,
+    after_resolve_router,
 )
 from graph.nodes import (
     intake_node,
     ask_skin_type_node,
+    resolve_products_node,
+    ask_product_node,
     ask_compare_product_node,
+    not_found_node,
+    stale_reference_node,
     rec_subgraph_node,
     cmp_subgraph_node,
+    sum_node,
     fil_subgraph_node,
     finish_node,
     rewrite_query_node,
@@ -35,62 +40,50 @@ def build_graph(checkpointer=None):
 
     builder.add_node("intake",      intake_node)
     builder.add_node("ask_skin",    ask_skin_type_node)
+    builder.add_node("resolve",     resolve_products_node)
+    builder.add_node("ask_product", ask_product_node)
     builder.add_node("ask_compare", ask_compare_product_node)
+    builder.add_node("not_found",   not_found_node)
+    builder.add_node("stale",       stale_reference_node)
     builder.add_node("rec_sub",     rec_subgraph_node)
     builder.add_node("cmp_sub",     cmp_subgraph_node)
+    builder.add_node("sum_sub",     sum_node)
     builder.add_node("fil_sub",     fil_subgraph_node)
     builder.add_node("finish",      finish_node)
     builder.add_node("rewrite",     rewrite_query_node)
     builder.add_node("fallback",    generate_fallback_node)
 
     builder.add_edge(START, "intake")
+    builder.add_conditional_edges("intake", route_question_router, {
+        "ask_skin_type": "ask_skin",
+        "rec_subgraph":  "rec_sub",
+        "resolve":       "resolve",
+        "fil_subgraph":  "fil_sub",
+    })
+    builder.add_conditional_edges("ask_skin", after_ask_skin_type_router, {"rec_subgraph": "rec_sub"})
+    builder.add_conditional_edges("resolve", after_resolve_router, {
+        "stale":        "stale",
+        "ask_product":  "ask_product",
+        "ask_compare":  "ask_compare",
+        "cmp_subgraph": "cmp_sub",
+        "summarize":    "sum_sub",
+        "not_found":    "not_found",
+    })
+    builder.add_edge("ask_product", "resolve")
+    builder.add_edge("ask_compare", "resolve")
 
-    builder.add_conditional_edges(
-        "intake",
-        route_question_router,
-        {
-            "ask_skin_type": "ask_skin",
-            "rec_subgraph":  "rec_sub",
-            "cmp_subgraph":  "cmp_sub",
-            "ask_compare":   "ask_compare",
-            "fil_subgraph":  "fil_sub",
-        },
-    )
+    for sub_node in ("rec_sub", "cmp_sub", "sum_sub", "fil_sub"):
+        builder.add_conditional_edges(sub_node, validate_router, {
+            "finish":   "finish",
+            "rewrite":  "rewrite",
+            "fallback": "fallback",
+        })
 
-    builder.add_conditional_edges(
-        "ask_skin",
-        after_ask_skin_type_router,
-        {
-            "rec_subgraph": "rec_sub",
-            "cmp_subgraph": "cmp_sub",
-            "ask_compare":  "ask_compare",
-            "fil_subgraph": "fil_sub",
-        },
-    )
-
-    builder.add_conditional_edges(
-        "ask_compare",
-        after_ask_compare_router,
-        {
-            "cmp_subgraph": "cmp_sub",
-            "ask_compare":  "ask_compare",
-        },
-    )
-
-    for sub_node in ("rec_sub", "cmp_sub", "fil_sub"):
-        builder.add_conditional_edges(
-            sub_node,
-            validate_router,
-            {
-                "finish":   "finish",
-                "rewrite":  "rewrite",
-                "fallback": "fallback",
-            },
-        )
-
-    builder.add_edge("rewrite",    "intake")
-    builder.add_edge("finish",     END)
-    builder.add_edge("fallback",   END)
+    builder.add_edge("rewrite",   "intake")
+    builder.add_edge("finish",    END)
+    builder.add_edge("fallback",  END)
+    builder.add_edge("not_found", END)
+    builder.add_edge("stale",     END)
 
     return builder.compile(checkpointer=checkpointer)
 

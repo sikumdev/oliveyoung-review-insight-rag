@@ -22,6 +22,8 @@ eval/test_cases.py
         비교·필터 5개는 원래 products_mentioned에 정답 제품 코드를 그대로 넣어
         평가 스크립트가 입력을 그대로 돌려주는 구조였음 → 무조건 정답(검사 효과 없음).
         입력을 실제 사용자 표현(제품명)으로 바꾸고, 순위 지표와 분리함.
+        3단계: 이름이 여러 제품에 걸리면("달바", "라운드랩") 첫 번째 것을 쓰지 않고 되묻는다
+        → expected_resolution에 이름마다 제품 코드 또는 ASK(후보들)를 적음
 """
 
 # ── 제품 코드 상수 ──────────────────────────────────────────────────────────
@@ -42,6 +44,12 @@ ANUA          = "A000000207901"   # 아누아 어성초 실키 모이스처 선�
 UUIIK         = "A000000227070"   # 유이크 톤업 선크림 보라
 MEDIHEAL2     = "A000000202359"   # 메이크프렘 수딩 핑크 톤업 선크림
 ZEROED        = "A000000209917"   # 제로이드 데일리 선크림
+DALBA_GREEN   = "A000000218862"   # 달바 그린 톤업 선크림
+
+
+def ASK(*codes):
+    """제품명 인식 정답: 이름이 여러 제품에 걸림 → 되묻기 + 이 후보 목록 (3단계)"""
+    return {"ask": sorted(codes)}
 
 
 # ── 테스트 케이스 ───────────────────────────────────────────────────────────
@@ -175,6 +183,7 @@ TEST_CASES = [
         "user_needs": [],
         "products_mentioned": ["라운드랩"],
         "expected_goods_nos": [ROUNDLAB_MOI],
+        "expected_resolution": [ASK(ROUNDLAB_MOI, ROUNDLAB_TONE)],
         "description": "지성+특정제품 필터해석",
     },
     {
@@ -186,6 +195,7 @@ TEST_CASES = [
         "user_needs": [],
         "products_mentioned": ["달바 퍼플"],
         "expected_goods_nos": [DALBA_PURPLE],
+        "expected_resolution": [DALBA_PURPLE],
         "description": "여름쿨+특정제품 필터해석",
     },
     {
@@ -197,6 +207,7 @@ TEST_CASES = [
         "user_needs": [],
         "products_mentioned": ["구달"],
         "expected_goods_nos": [GUDAL],
+        "expected_resolution": [GUDAL],
         "description": "건성+특정제품 필터해석",
     },
 
@@ -210,6 +221,7 @@ TEST_CASES = [
         "user_needs": [],
         "products_mentioned": ["달바", "라운드랩"],
         "expected_goods_nos": [DALBA_PINK, ROUNDLAB_MOI],
+        "expected_resolution": [ASK(DALBA_PINK, DALBA_PURPLE, DALBA_GREEN), ASK(ROUNDLAB_MOI, ROUNDLAB_TONE)],
         "description": "2개 제품 비교",
     },
     {
@@ -221,6 +233,7 @@ TEST_CASES = [
         "user_needs": [],
         "products_mentioned": ["라운드랩", "구달", "닥터지"],
         "expected_goods_nos": [ROUNDLAB_MOI, GUDAL, DOCTORG],
+        "expected_resolution": [ASK(ROUNDLAB_MOI, ROUNDLAB_TONE), GUDAL, DOCTORG],
         "description": "3개 제품 비교",
     },
 

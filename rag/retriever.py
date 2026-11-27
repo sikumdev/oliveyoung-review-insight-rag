@@ -515,6 +515,32 @@ def fetch_reviews(
         conn.close()
 
 
+def count_reviews(goods_no: str, skin_type_code: str = "", skin_tone_code: str = "",
+                  aspect: str | None = None) -> dict:
+    """한 제품의 리뷰 수 (조건별). aspect가 있으면 {"total", "positive", "negative"}"""
+    where, params = ["goods_no = %s"], [goods_no]
+    if skin_type_code:
+        where.append("skin_type = %s"); params.append(skin_type_code)
+    if skin_tone_code:
+        where.append("skin_tone = %s"); params.append(skin_tone_code)
+    sel = "COUNT(*)"
+    if aspect:
+        if aspect not in _VALID_ASPECTS:
+            raise ValueError(f"허용되지 않는 aspect 컬럼: {aspect!r}")
+        sel += f", SUM(CASE WHEN {aspect}='positive' THEN 1 ELSE 0 END), SUM(CASE WHEN {aspect}='negative' THEN 1 ELSE 0 END)"
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT {sel} FROM reviews WHERE {' AND '.join(where)}", params)
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    out = {"total": int(row[0] or 0)}
+    if aspect:
+        out.update(positive=int(row[1] or 0), negative=int(row[2] or 0))
+    return out
+
+
 def vec_str(query: str) -> str:
     return "[" + ",".join(map(str, get_query_embedding(query))) + "]"
 

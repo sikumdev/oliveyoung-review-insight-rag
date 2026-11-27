@@ -40,6 +40,61 @@ from graph.state import GraphState
 
 def route_question_router(state: GraphState) -> str:
     """
+    intake 이후 분기 (3단계)
+    ① 추천인데 피부타입이 없고 아직 안 물음 → ask_skin_type
+    ② 추천 / refine                          → rec_subgraph
+    ③ 비교 · 요약(필터해석 / follow_up)        → resolve (제품 확정)
+       단, 요약인데 제품 이름도 지칭도 없으면   → fil_subgraph (조건만 물은 질문)
+    """
+    from graph.memory import find_references
+    needs_skin_type = state.get("needs_skin_type", False)
+    query_type      = state.get("query_type", "필터해석")
+    if needs_skin_type:
+        return "ask_skin_type"
+    if query_type in ("추천", "refine"):
+        return "rec_subgraph"
+    if query_type == "비교":
+        return "resolve"
+    text = ""
+    for m in reversed(state.get("messages", [])):
+        if getattr(m, "type", "") == "human":
+            text = m.content if isinstance(m.content, str) else str(m.content)
+            break
+    refs = find_references(text)
+    if state.get("products_mentioned") or refs["ranks"] or refs["that"]:
+        return "resolve"
+    return "fil_subgraph"
+
+
+def after_resolve_router(state: GraphState) -> str:
+    """
+    제품 확정 이후
+    - 지칭이 기억 범위 밖                 → stale
+    - 모호한 이름 (아직 안 물음)          → ask_product (한 번)
+    - 비교: 제품 2개 이상                 → cmp_subgraph
+            2개 미만 · 아직 안 물음        → ask_compare (한 번)
+            그래도 1개                     → summarize (그 제품 요약)
+    - 요약: 제품 1개 이상                 → summarize
+    - 확정된 제품 없음 (30개에 없음)       → not_found
+    """
+    if state.get("stale_reference"):
+        return "stale"
+    asked = state.get("asked") or []
+    if state.get("ambiguous") and "ambiguous" not in asked:
+        return "ask_product"
+    goods = state.get("resolved_goods", [])
+    if state.get("query_type") == "비교":
+        if len(goods) >= 2:
+            return "cmp_subgraph"
+        if "compare_products" not in asked:
+            return "ask_compare"
+    if goods:
+        return "summarize"
+    return "not_found"
+
+
+def _old_route_question_router(state: GraphState) -> str:
+    """
     intake_node 이후 분기 결정
 
     우선순위:
@@ -85,6 +140,11 @@ def validate_router(state: GraphState) -> str:
 # ── 라우터 3: after_ask_skin_type_router ─────────────────────────────────────
 
 def after_ask_skin_type_router(state: GraphState) -> str:
+    """피부타입 되묻기는 추천에서만 하므로 답을 받으면 추천으로"""
+    return "rec_subgraph"
+
+
+def _old_after_ask_skin_type_router(state: GraphState) -> str:
     """
     ask_skin_type_node 이후 원래 query_type으로 재분기
 

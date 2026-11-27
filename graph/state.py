@@ -29,6 +29,14 @@ class GraphState(MessagesState):
     needs_carried: NotRequired[bool]  # 이번 질문에 기준이 없어 앞 기준을 이어 썼음 → 답변에서 밝힘
     other_needs: NotRequired[list[str]]
     last_results: NotRequired[dict]  # 가장 최근 결과 종류별 1개 {"recommend": {goods_nos, names, needs}, "compare": {...}, "summarize": {...}}
+    turn: NotRequired[int]  # 사용자 질문 번호 (last_results의 기억 범위 판단)
+    asked: NotRequired[list[str]]  # 이미 한 되묻기 종류 ("skin_type" | "ambiguous" | "compare_products") — 대화에서 종류별 1번
+    resolved_goods: NotRequired[list[str]]  # 이번 질문에서 확정된 제품 코드
+    resolved_map: NotRequired[dict]  # 이름 → 제품 코드 (되묻기 답으로 고른 것)
+    ambiguous: NotRequired[list[dict]]  # 여러 제품에 걸린 이름과 후보
+    not_found: NotRequired[list[dict]]  # 30개에 없는 이름과 비슷한 후보
+    stale_reference: NotRequired[bool]  # 기억 범위 밖 결과를 가리킴
+    resolve_notices: NotRequired[list[str]]  # 제품 확정 과정에서 밝힐 안내
     tool_result: NotRequired[dict]  # 이번 턴 도구 결과 {status, data, markdown, notices}  # 8개 기준(user_needs) 밖의 기준 원문 (예: ["향 없는"]) → 답변에서 집계 데이터 없음을 밝힘
 
 

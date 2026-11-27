@@ -93,7 +93,8 @@ def run_turns(graph, turns: list[str], thread_id: str | None = None) -> list[dic
         ask = ""
         for t in snap.tasks:
             for it in t.interrupts:
-                ask = it.value if isinstance(it.value, str) else str(it.value)
+                v = it.value
+                ask = v.get("question", "") if isinstance(v, dict) else str(v)
         values = snap.values
         ais = [m for m in values.get("messages", []) if getattr(m, "type", "") == "ai"]
         answer = last_ai_text(values) if len(ais) > n_ai_before else ""
