@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>선크림 리뷰 봇</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="chat.css">
+<style>
+/* 시안(선크림-채팅화면-시안.html) 디자인 그대로 + 실제 입력창 · 안내 줄 · 새 대화 버튼만 추가 */
+.inputbar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 15.5px; color: var(--ink); }
+.inputbar input::placeholder { color: #b0b8c1; }
+.notice { align-self: flex-start; max-width: 92%; font-size: 13px; color: var(--body); background: var(--card); border-radius: 12px; padding: 8px 12px; }
+.notice + .notice { margin-top: -4px; }
+.err { color: #c2410c; }
+.metric small { display: block; font-size: 11px; color: var(--orange); }
+.md { white-space: pre-wrap; font-size: 14px; color: var(--body); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">🧴</div>
+      <div><h1>선크림 리뷰 봇</h1><p>올리브영 선크림 30개 · 리뷰 5,999건</p></div>
+    </div>
+    <div class="seg" role="group" aria-label="구조 선택">
+      <button data-a="oliveyoung_chatbot" aria-pressed="true">워크플로</button>
+      <button data-a="oliveyoung_agent" aria-pressed="false">에이전트</button>
+    </div>
+    <button class="replay" id="newchat">새 대화</button>
+  </header>
+
+  <main class="chat" id="chat" aria-live="polite"></main>
+
+  <div class="composer">
+    <form class="inputbar" id="form">
+      <input id="field" autocomplete="off" placeholder="선크림에 대해 물어보세요">
+      <button class="send" id="send" aria-label="보내기" type="submit">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+      </button>
+    </form>
+  </div>
+  <p class="foot" id="foot">숫자 · 순위 · 판정은 코드가 리뷰 데이터로 계산하고, 설명 문장은 LLM이 써요</p>
+</div>
+
+<script>
+/* 시안의 재생 스크립트(SCENES) 대신 langgraph dev 서버 API의 실제 스트림을 그린다
+   - POST /threads → thread_id 하나만 들고 있음 ("새 대화" = 새 thread)
+   - POST /threads/{id}/runs/stream  stream_mode: custom(상태 · 블록 · 안내) + messages(마무리 문장 글자 스트림) + updates(되묻기 멈춤)
+   - 워크플로 되묻기(interrupt) 뒤의 답은 command: {resume}, 에이전트는 되묻기도 보통 턴이라 input으로 */
+const $ = (s, el = document) => el.querySelector(s);
+const chat = $('#chat'), field = $('#field'), sendBtn = $('#send');
+const API = location.origin;
+const MIN_STATUS_MS = 300;           // 순식간에 끝나는 단계도 읽을 수 있게 (그 이상 일부러 늦추지 않음)
+let assistant = 'oliveyoung_chatbot', thread = null, waiting = false, busy = false;
+const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const bottom = () => { chat.scrollTop = chat.scrollHeight; };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let queue = Promise.resolve();
+const later = (fn) => { queue = queue.then(fn).catch(e => console.error(e)); return queue; };
+const log = [];   // 상태 문구 순서 확인용 (window.__statusLog)
+window.__statusLog = log;
+
+async function newThread() {
+  const r = await fetch(`${API}/threads`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  thread = (await r.json()).thread_id; waiting = false; chat.innerHTML = ''; log.length = 0;
+}
+
+function userBubble(text) {
+  const row = el('div', 'row user enter'); row.append(el('div', 'bubble', esc(text))); chat.append(row); bottom();
+}
+function botStart() {
+  const row = el('div', 'row enter'), bot = el('div', 'bot'), stack = el('div', 'stack');
+  bot.append(el('div', 'avatar', '🧴'), stack); stack.append(el('div', 'who', '선크림 리뷰 봇'));
+  row.append(bot); chat.append(row); bottom();
+  return stack;
+}
+
+/* ── 진행 상태 묶음: 대화 흐름 안에 순서대로 · 끝나면 2단계 이상은 한 줄로 접힘 ── */
+function newCard(ctx) {
+  const card = el('div', 'status enter'), fold = el('button', 'fold'), ol = el('ol');
+  card.append(fold, ol); ctx.stack.append(card); bottom();
+  fold.addEventListener('click', () => card.classList.toggle('folded'));
+  ctx.card = { card, fold, ol, items: {}, n: 0, labels: [] };
+}
+function closeCard(ctx) {
+  const c = ctx.card; if (!c) return;
+  if (c.n < 2) c.card.classList.add('single');
+  else {
+    c.fold.innerHTML = `<span class="check"></span><span>${esc(c.labels.slice(0, 3).join(' · '))}</span><small>${c.n}단계 · 과정 보기</small>`;
+    c.card.classList.add('done', 'folded');
+  }
+  ctx.card = null;
+}
+function statusEvent(ctx, ev) {
+  later(async () => {
+    if (!ctx.card) newCard(ctx);
+    const c = ctx.card;
+    let it = c.items[ev.id];
+    if (ev.state === 'start' || !it) {
+      const li = el('li', 'run enter', `<span class="ico">${esc(ev.icon || '•')}</span><span class="txt">${esc(ev.text)}</span><span class="state"><span class="spin"></span></span>`);
+      c.ol.append(li); c.n++; it = c.items[ev.id] = { li, t: performance.now() }; bottom();
+      log.push({ t: Date.now(), state: 'start', text: ev.text });
+    }
+    if (ev.state === 'done') {
+      const wait = MIN_STATUS_MS - (performance.now() - it.t);
+      if (wait > 0) await sleep(wait);
+      it.li.classList.remove('run'); $('.state', it.li).innerHTML = '<span class="check"></span>';
+      $('.txt', it.li).textContent = ev.text; c.labels.push(ev.text.split('·')[0].trim());
+      log.push({ t: Date.now(), state: 'done', text: ev.text });
+    }
+  });
+}
+
+/* ── 답변 조각: markdown이 아니라 구조화된 data로 카드를 그림 ── */
+const pct = (p) => (p == null ? '–' : `${Math.round(p * 100)}%`);
+function recCard(d) {
+  const items = d.items.map((it, i) => {
+    const m = it.metrics && it.metrics[0];
+    const metric = m ? `<div class="metric"><b>${pct(m.pos)}</b><span>${esc(m.label)} · ${m.mention}건</span>${m.few ? '<small>언급 적음</small>' : ''}<i class="bar"><em data-w="${m.pos == null ? 0 : Math.round(m.pos * 100)}%"></em></i></div>` : '';
+    const more = (it.metrics || []).slice(1).map(x => `${esc(x.label)} ${pct(x.pos)} · ${x.mention}건`).join(' · ');
+    return `<li class="rec"><span class="rank">${i + 1}</span><div class="rec-main">
+      <div class="rec-name">${esc(it.name)}${it.recent_note ? ` <span class="badge">${esc(it.recent_note)}</span>` : ''}</div>
+      <div class="rec-meta">⭐ ${esc(it.rating ?? '–')} · 리뷰 ${(it.review_count || 0).toLocaleString()}개${more ? ' · ' + more : ''}</div>
+      <p class="rec-desc">${esc(it.one_line || '')}</p></div>${metric}</li>`;
+  }).join('');
+  const top = d.items[0];
+  const quote = top && top.quote ? `<blockquote class="quote">“${esc(top.quote)}”<cite>${esc(top.name)} · ${esc(top.review_label)} 리뷰</cite></blockquote>` : '';
+  return `<div class="bhead"><h2>${esc(d.title)}</h2><span class="tooltag">도구 · 추천</span></div>
+    <p class="sub">${esc(d.subtitle)}</p><ol class="recs">${items}</ol>${quote}`;
+}
+function cmpCard(d) {
+  const n = d.products.length;
+  const cols = `grid-template-columns: 1.1fr ${'1fr '.repeat(n)}1.05fr`;
+  let cells = `<div class="h">기준</div>` + d.products.map(p => `<div class="h">${esc(p.name)}</div>`).join('') + `<div class="h">판정</div>`;
+  for (const r of d.rows) {
+    cells += `<div class="k">${esc(r.axis)}</div>`;
+    r.cells.forEach((c, i) => {
+      const win = r.winner && d.products[i].goods_no === r.winner;
+      const mm = /^(.*?)\s*\((.*)\)$/.exec(c);
+      cells += `<div class="v${win ? ' win' : ''}">${mm ? `<b>${esc(mm[1])}</b><small>${esc(mm[2])}</small>` : `<b>${esc(c)}</b>`}</div>`;
+    });
+    const cls = r.verdict === '우세' ? 'strong' : r.verdict === '약간 우세' ? 'mild' : 'same';
+    const short = (s) => s.split(' ').slice(0, 2).join(' ');
+    const label = r.verdict === '비슷' ? '비슷' : `${esc(short(r.winner_name))} ${r.verdict}`;
+    cells += `<div><span class="verdict ${cls}">${label}</span></div>`;
+  }
+  const note = (d.note || []).map(x => esc(x.replace(/^>\s*/, ''))).join('<br>');
+  return `<div class="bhead"><h2>${esc(d.products.map(p => p.name).join(' vs '))}</h2><span class="tooltag">도구 · 비교</span></div>
+    <p class="sub">전체 리뷰 기준 · 리뷰 수까지 감안해 판정했어요</p>
+    <div class="cmp" style="${cols}">${cells}</div><p class="note">${note}</p>`;
+}
+function sumCard(d) {
+  const stats = (d.stats || []).slice(0, 3).map(m => `<div class="stat"><b>${pct(m.pos)}</b><span>${esc(m.label)} · ${m.mention}건</span></div>`).join('');
+  const lines = [...(d.pros || []).map(p => ['👍', p]), ...(d.cons || []).map(c => ['👎', c]), ['💬', d.overall]]
+    .filter(x => x[1]).map(([i, t]) => `<li><span>${i}</span><span>${esc(t)}</span></li>`).join('');
+  return `<div class="bhead"><h2>${esc(d.name)}</h2><span class="tooltag">도구 · 제품 평가 요약</span></div>
+    <p class="sub">⭐ ${esc(d.rating ?? '–')} · 리뷰 ${(d.review_count || 0).toLocaleString()}개 · ${esc(d.condition || '')}</p>
+    <div class="stats">${stats}</div><ul class="lines">${lines}</ul>`;
+}
+function blockEvent(ctx, ev) {
+  later(async () => {
+    closeCard(ctx);
+    const d = ev.data || {};
+    if (d.say && !ctx.said) { ctx.stack.append(el('div', 'say enter', esc(d.say))); ctx.said = true; }
+    for (const n of ev.notices || []) ctx.stack.append(el('div', 'notice enter', 'ℹ️ ' + esc(n)));
+    let html;
+    if (d.tool === 'recommend') html = recCard(d);
+    else if (d.tool === 'compare') html = cmpCard(d);
+    else if (d.tool === 'summarize') html = sumCard(d);
+    else html = `<div class="md">${esc((ev.markdown || '').replace(/^>\s*ℹ️\s*/gm, ''))}</div>`;
+    const b = el('section', 'block enter', html); ctx.stack.append(b); bottom();
+    await sleep(60); b.querySelectorAll('.bar em').forEach(e => { e.style.width = e.dataset.w; });
+    ctx.blocks++;
+  });
+}
+function chips(stack, label, items, onPick) {
+  if (!items || !items.length) return;
+  if (label) stack.append(el('div', 'hint enter', label));
+  const wrap = el('div', 'chips enter');
+  items.forEach(t => { const b = el('button', 'chip', esc(t)); b.addEventListener('click', () => { b.classList.add('picked'); onPick(t); }); wrap.append(b); });
+  stack.append(wrap); bottom();
+}
+function finalEvent(ctx, ev) {
+  later(async () => {
+    closeCard(ctx);
+    if (ev.kind === 'notool') {
+      ctx.stack.append(el('div', 'notool enter', '도구를 쓰지 않았어요'));
+      ctx.stack.append(el('div', 'say enter', esc(ev.text).replace('추천 · 제품 평가 요약 · 비교', '<b>추천 · 제품 평가 요약 · 비교</b>')));
+      chips(ctx.stack, '이렇게 물어보세요', ev.suggest, send);
+    } else if (ev.kind === 'ask') {
+      ctx.stack.append(el('div', 'say enter', esc(ev.question)));
+      chips(ctx.stack, null, ev.choices, send);
+      if (assistant === 'oliveyoung_chatbot') waiting = true;
+    } else {
+      if (ev.text) {
+        if (ctx.stream) { ctx.stream.textContent = ev.text; ctx.stream.classList.remove('caret'); }
+        else ctx.stack.append(el('div', 'say enter', esc(ev.text)));
+      } else if (ctx.stream) { ctx.stream.remove(); }
+      chips(ctx.stack, '이어서 해볼 수 있어요', (ev.suggest || []).slice(0, 2), send);
+    }
+    ctx.finished = true; bottom();
+  });
+}
+function streamText(ctx, text) {
+  // 에이전트 마무리 문장 (messages 스트림). 자리표시 · 범위 밖 표시는 화면에 내지 않음
+  const clean = text.replace(/\[\[\s*블록\s*:\s*\d+\s*\]\]/g, '').replace('[범위 밖]', '').replace(/\n{2,}/g, '\n').trim();
+  if (!clean) return;
+  later(() => {
+    closeCard(ctx);
+    if (!ctx.stream) { ctx.stream = el('div', 'say enter caret'); ctx.stack.append(ctx.stream); }
+    ctx.stream.textContent = clean; bottom();
+  });
+}
+
+async function send(text) {
+  text = (text || '').trim();
+  if (busy || !thread) return;
+  busy = true; sendBtn.classList.remove('ready');
+  if (text) userBubble(text);
+  const ctx = { stack: botStart(), card: null, blocks: 0, said: false, stream: null, finished: false };
+  const body = { assistant_id: assistant, stream_mode: ['custom', 'messages', 'updates'] };
+  if (waiting) body.command = { resume: text }; else body.input = { messages: [{ role: 'user', content: text }] };
+  waiting = false;
+  try {
+    const res = await fetch(`${API}/threads/${thread}/runs/stream`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const raw = buf.slice(0, i); buf = buf.slice(i + 2);
+        let event = 'message', data = '';
+        for (const line of raw.split('\n')) {
+          if (line.startsWith('event:')) event = line.slice(6).trim();
+          else if (line.startsWith('data:')) data += line.slice(5).trim();
+        }
+        if (!data) continue;
+        let payload; try { payload = JSON.parse(data); } catch { continue; }
+        handle(ctx, event, payload);
+      }
+    }
+  } catch (e) {
+    later(() => ctx.stack.append(el('div', 'say err', '오류: ' + esc(e.message))));
+  }
+  await later(() => { closeCard(ctx); if (!ctx.finished && !ctx.blocks) ctx.stack.append(el('div', 'say', '(답변 없음)')); });
+  busy = false;
+}
+
+function handle(ctx, event, p) {
+  if (event === 'custom' || event.startsWith('custom')) {
+    if (p.type === 'status') statusEvent(ctx, p);
+    else if (p.type === 'block') blockEvent(ctx, p);
+    else if (p.type === 'final') finalEvent(ctx, p);
+    else if (p.type === 'say') later(() => { closeCard(ctx); ctx.stack.append(el('div', 'say enter', esc(p.text))); });
+  } else if (event === 'updates') {
+    const intr = p.__interrupt__;
+    if (intr && intr.length) {
+      const v = intr[0].value || {};
+      finalEvent(ctx, { kind: 'ask', question: v.question || String(v), choices: v.choices || [] });
+    }
+  } else if (event === 'messages/partial' && assistant === 'oliveyoung_agent') {
+    const m = Array.isArray(p) ? p[p.length - 1] : p;
+    if (m && m.type && m.type.startsWith('AI') || m && m.type === 'ai') {
+      if (!(m.tool_calls && m.tool_calls.length) && typeof m.content === 'string') streamText(ctx, m.content);
+    }
+  } else if (event === 'error') {
+    later(() => ctx.stack.append(el('div', 'say err', '오류: ' + esc(p.message || JSON.stringify(p)))));
+  }
+}
+
+$('#form').addEventListener('submit', (e) => { e.preventDefault(); const t = field.value; field.value = ''; send(t); });
+field.addEventListener('input', () => sendBtn.classList.toggle('ready', !!field.value.trim()));
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', async () => {
+  if (busy) return;
+  assistant = b.dataset.a;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  await newThread();
+}));
+$('#newchat').addEventListener('click', () => { if (!busy) newThread(); });
+newThread().then(() => {
+  const s = botStart();
+  s.append(el('div', 'say enter', '선크림 추천 · 제품 평가 요약 · 비교를 도와드려요.'));
+  chips(s, '이렇게 물어보세요', ['지성인데 백탁 없는 거 추천해줘', '라운드랩 수분 선크림 어때?', '닥터지랑 구달 비교해줘'], send);
+});
+</script>
+</body>
+</html>

@@ -56,8 +56,10 @@ def _texts(state: dict) -> list[str]:
 
 
 def _current_text(state: dict) -> str:
+    """이번 사용자 말 (시스템 되돌림 메시지는 건너뜀)"""
     for m in reversed(state.get("messages", [])):
-        if getattr(m, "type", "") == "human":
+        if getattr(m, "type", "") == "human" and getattr(m, "id", "") != "nudge" \
+                and not str(m.content).startswith("(시스템)"):
             return m.content if isinstance(m.content, str) else str(m.content)
     return ""
 
@@ -233,6 +235,7 @@ def _ask(runtime: ToolRuntime, kind: str, question: str, candidates: list | None
         summary["rejected"] = cond["rejected"]
     return Command(update={
         "asked": [kind], "pending_ask": kind, "ask_question": question,
+        "pending_tool": {"skin_type": "recommend_sunscreen", "compare_products": "compare_products"}.get(kind, ""),
         "ask_choices": [c.get("label", "") if isinstance(c, dict) else c for c in candidates or []],
         "skin_type": cond["skin_type"], "skin_tone": cond["skin_tone"], **cond["needs_state"],
         **(extra or {}),
@@ -260,9 +263,20 @@ def _resolve_names(names: list[str], state: dict) -> dict:
     refs, st = resolve_references(_current_text(state), state.get("last_results") or {}, state.get("turn", 0))
     asked = state.get("asked") or []
     pending = state.get("pending_candidates") or []
+    # 쓰기 전 검사: 사용자가 말한 이름이거나 앞 결과의 제품 코드여야 함 (에이전트가 지어낸 제품 거절)
+    said = compact(" ".join(_texts(state)))
+    known = set(state.get("recommended_products") or []) | set(state.get("pending_goods") or [])
+    for v in (state.get("last_results") or {}).values():
+        known |= set(v.get("goods_nos", []) or []) | ({v["goods_no"]} if v.get("goods_no") else set())
+    rejected_names = []
     for name in names:
         name = (name or "").strip()
         if not name:
+            continue
+        c = compact(name)
+        toks = [compact(t) for t in name.split() if len(compact(t)) >= 2]
+        if name not in known and not (c and c in said) and not any(t in said for t in toks):
+            rejected_names.append({"필드": "products", "값": name, "이유": "사용자가 말하지 않은 제품"})
             continue
         if refs and any(w in name for w in ("위", "그 제품", "그거", "아까")):
             continue
@@ -289,7 +303,8 @@ def _resolve_names(names: list[str], state: dict) -> dict:
     resolved = list(dict.fromkeys(refs + resolved))
     if st and not refs and not resolved:
         stale = True
-    return {"resolved": resolved, "ambiguous": ambiguous, "not_found": not_found, "notices": notices, "stale": stale}
+    return {"resolved": resolved, "ambiguous": ambiguous, "not_found": not_found, "notices": notices, "stale": stale,
+            "rejected": rejected_names}
 
 
 NEEDS_DESC = "원하는 기준 [{기준, 근거}]. 이번 질문에 기준이 없으면 생략(앞 기준을 코드가 이어 씀). 근거는 사용자 말 그대로"
@@ -310,6 +325,11 @@ def recommend_sunscreen(
     """올리브영 선크림 30개 중 5개 추천. 순위 · 숫자는 코드가 정한다 (전체 사용자 리뷰 긍정률 기준)."""
     from graph.nodes import wants_other_products, ASK_SKIN_PROMPT, ASK_SKIN_AND_NEEDS_PROMPT
     st = runtime.state
+    from graph.nodes import is_non_sunscreen_request
+    if is_non_sunscreen_request(_current_text(st)):
+        return Command(update={"messages": [ToolMessage(content=json.dumps(
+            {"status": "out_of_scope", "지시": "선크림이 아닌 제품입니다. [범위 밖]만 출력하세요."}, ensure_ascii=False),
+            tool_call_id=runtime.tool_call_id)]})
     _status("조건을 확인하는 중…", "🔎", sid="cond")
     cond = check_conditions(st, _dump(needs), other_needs, _dump(skin_type), _dump(skin_tone))
     ns = cond["needs_state"]
@@ -366,6 +386,7 @@ def compare_products(
     st = runtime.state
     cond = check_conditions(st, _dump(needs), other_needs, _dump(skin_type), _dump(skin_tone))
     r = _resolve_names(products, st)
+    cond["rejected"] = cond["rejected"] + r["rejected"]
     if r["stale"]:
         return _plain(runtime, cond, "stale", "말씀하신 제품이 최근 대화에서 찾을 수 없어요. 제품 이름을 다시 알려주세요.")
     if r["ambiguous"]:
@@ -432,6 +453,7 @@ def summarize_product(
     st = runtime.state
     cond = check_conditions(st, _dump(needs), other_needs, _dump(skin_type), _dump(skin_tone))
     r = _resolve_names([product], st)
+    cond["rejected"] = cond["rejected"] + r["rejected"]
     if r["stale"]:
         return _plain(runtime, cond, "stale", "말씀하신 제품이 최근 대화에서 찾을 수 없어요. 제품 이름을 다시 알려주세요.")
     if r["ambiguous"]:

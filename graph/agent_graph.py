@@ -73,6 +73,7 @@ class AgentGraphState(AgentState):
     needs_carried: NotRequired[Annotated[bool, _last]]
     asked: NotRequired[Annotated[list[str], _union]]
     pending_ask: NotRequired[Annotated[str, _last]]
+    pending_tool: NotRequired[Annotated[str, _last]]
     ask_question: NotRequired[Annotated[str, _last]]
     ask_choices: NotRequired[Annotated[list[str], _last]]
     pending_candidates: NotRequired[Annotated[list[dict], _last]]
@@ -125,6 +126,7 @@ AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 �
 범위 밖
 - 추천 · 요약 · 비교가 아닌 질문(날씨, "SPF가 뭐야?", "언제 발라야 해?", 선크림이 아닌 제품 추천, 인사 "안녕", "뭘 할 수 있어?")에는
   도구를 부르지 말고 정확히 {OUT_MARK} 한 단어만 출력하세요. 안내 문구는 코드가 붙입니다.
+- 선크림이 아닌 제품(세럼, 로션, 토너, 쿠션 등) 추천 · 선크림 사용법 · 바르는 시기도 범위 밖입니다.
 - 단, 제품 이름이나 사용감 기준(백탁 · 끈적임 · 보습 등) · 피부타입이 들어 있으면 범위 안입니다."""
 
 
@@ -168,7 +170,16 @@ class MemoryMiddleware(AgentMiddleware):
                 "skin_type_note": "", "answer_meta": {}}
 
     def wrap_model_call(self, request, handler):
-        request = request.override(messages=recent_turns(request.messages, MEMORY_TURNS))
+        msgs = recent_turns(request.messages, MEMORY_TURNS)
+        st = request.state
+        if st.get("pending_ask") and not _tool_calls_this_turn(st):
+            # 직전 턴에 도구가 되물었음 → 이번 말은 그 답. 같은 도구를 다시 부르게 알려 줌 (빈 답 · "모름"이어도)
+            tool = st.get("pending_tool") or ("summarize_product" if st.get("pending_ask") == "ambiguous" else "")
+            hint = (f"(시스템) 직전에 도구가 '{st.get('ask_question', '')}'라고 물었고, 방금 사용자 말은 그 답입니다. "
+                    f"답이 비었거나 '모름'이어도 같은 요청을 이어서 처리하세요"
+                    + (f": {tool}를 다시 부르세요." if tool else "."))
+            msgs = msgs + [HumanMessage(content=hint)]
+        request = request.override(messages=msgs)
         return handler(request)
 
     async def awrap_model_call(self, request, handler):
@@ -225,7 +236,8 @@ class ScopeGuardMiddleware(AgentMiddleware):
         from rag.products import resolve_product
         names_hit = any(resolve_product(w)["status"] in ("ok", "ambiguous") for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", str(user))[:6])
         # [범위 밖]이라고 했어도 제품 이름이 있으면 범위 안 (예: "닥터지 백탁 긍정률 몇 %야?" → 도구로 숫자를 가져와야 함)
-        if OUT_MARK in text and not names_hit:
+        from graph.nodes import is_non_sunscreen_request
+        if OUT_MARK in text and (not names_hit or is_non_sunscreen_request(str(user))):
             return None
         if IN_SCOPE_HINT.search(str(user)) or names_hit:
             from langchain_core.messages import RemoveMessage
@@ -296,7 +308,7 @@ class AssembleMiddleware(AgentMiddleware):
                     status_of[m.tool_call_id] = json.loads(m.content).get("status")
                 except Exception:
                     pass
-        calls = [c for c in calls if status_of.get(c["id"]) not in ("wrong_tool", "duplicate")]
+        calls = [c for c in calls if status_of.get(c["id"]) not in ("wrong_tool", "duplicate", "out_of_scope")]
         meta = {"tool_calls": [c["name"] for c in calls], "kind": "answer"}
         closing = ""
 

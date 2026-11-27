@@ -99,6 +99,8 @@ def intake_node(state: GraphState) -> dict:
         user_needs, quotes, result.other_needs, current_text, result.products_mentioned,
     )
     query_type = result.query_type
+    if query_type in ("추천", "refine") and is_non_sunscreen_request(current_text) and not result.products_mentioned:
+        query_type = "기타"      # 선크림이 아닌 제품 추천은 범위 밖
     if query_type == "기타":
         # 억지로 기타로 보내지 않게: 제품 이름 · 8개 기준 · 피부타입이 들어 있으면 기타가 아님 (코드 규칙)
         query_type = _not_out_of_scope(result, user_needs, current_text)
@@ -143,9 +145,19 @@ def _not_out_of_scope(result, user_needs: list[str], text: str) -> str:
     generic = {"선크림", "선세럼", "선스틱", "썬크림", "로션", "크림", "스킨", "토너", "에센스", "파운데이션"}
     if any(compact_name(n) not in generic for n in names) and re.search(r"선크림|선세럼|선스틱|썬크림|썬스크린", text):
         return "필터해석"
+    if any(resolve_product(w)["status"] in ("ok", "ambiguous") for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", text)[:8]):
+        return "필터해석"
     if user_needs or _valid_skin_type(result.skin_type) or _match_skin_type(text):
         return "추천"
     return "기타"
+
+
+NON_SUNSCREEN = re.compile(r"(?<!선)(세럼|로션|토너|스킨|에센스|앰플|쿠션|파운데이션|클렌저|폼클렌징|립)(?!.*선)")
+
+
+def is_non_sunscreen_request(text: str) -> bool:
+    """'비타민C 세럼 추천해줘'처럼 선크림이 아닌 제품을 묻는지 (선세럼 · 선크림은 제외)"""
+    return bool(NON_SUNSCREEN.search(text or "")) and not re.search(r"선크림|선세럼|선스틱|썬|자외선", text or "")
 
 
 OUT_OF_SCOPE_MESSAGE = "저는 올리브영 선크림 30개의 리뷰를 바탕으로 추천 · 제품 평가 요약 · 비교만 도와드려요."

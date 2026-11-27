@@ -96,9 +96,13 @@ def top_metrics(goods_no: str, k: int = 3) -> list[dict]:
 
 
 def metric_text(m: dict) -> str:
+    if m.get("instant") and m.get("rare"):
+        return f"**{m['label']}** 리뷰에서 거의 언급되지 않아요"
     if m["pos"] is None:
         return f"**{m['label']}** 언급 부족 ({m['mention']}건)"
     t = f"**{m['label']}** {int(m['pos'] * 100)}% · {m['mention']}건"
+    if m.get("instant"):
+        t += " (방금 센 값)" + m.get("tone_text", "")
     return t + (" · 언급 적음" if m["few"] else "")
 
 
@@ -143,6 +147,50 @@ def other_need_notices(other_needs: list[str], judged: dict | None = None) -> li
         else:
             out.append(f"'{o}'은 미리 집계한 기준이 아니라서 숫자로 반영하지 못했어요.")
     return out
+
+
+# ── 8개 밖 기준 즉석 판별 (10단계) ───────────────────────────────────────────
+
+def judgeable_others(other_needs: list[str]) -> list[tuple[str, str]]:
+    """other_needs 중 리뷰로 판별할 수 있는 것 → [(사용자 표현, 사전 ② 범주)]"""
+    from graph.needs_lexicon import other_category, OTHER_BY_KEY
+    out, seen = [], set()
+    for o in other_needs or []:
+        cat = other_category(o)
+        if cat and OTHER_BY_KEY[cat].judgeable and cat not in seen:
+            out.append((o, cat)); seen.add(cat)
+    return out
+
+
+def run_instant(cat: str, goods_nos: list[str]) -> dict:
+    """즉석 판별 + 진행 상태 (처음에는 LLM 판별, 저장된 뒤에는 바로)"""
+    from rag.instant import judge
+    from graph.events import start, done
+    sid = start("🔬", f"'{cat}'을 말한 리뷰를 찾는 중…")
+    box = {}
+
+    def prog(total, todo):
+        box["total"], box["todo"] = total, todo
+        if todo:
+            done(sid, "🔬", f"'{cat}'을 말한 리뷰 {total}건 확인 · {todo}건 판별 중…")
+    res = judge(cat, goods_nos, on_progress=prog)
+    done(sid, "🔬", f"'{cat}' 리뷰 {res['reviews']}건 판별 완료" + (f" (새로 {res['judged_now']}건)" if res["judged_now"] else " (저장된 결과)"))
+    return res
+
+
+def instant_notice(raw: str, cat: str, res: dict) -> str:
+    return f"'{raw}'은 미리 집계한 기준이 아니라 리뷰 {res['reviews']:,}건을 방금 판별한 결과예요."
+
+
+def tone_text(per_goods: dict, goods_no: str, skin_tone: str) -> tuple[str, str]:
+    """톤업 줄에 붙일 내 피부톤 묶음 숫자 → (붙일 글, 안내)"""
+    from rag.instant import tone_metric
+    t = tone_metric(per_goods, goods_no, skin_tone)
+    if not t:
+        return "", ""
+    if not t["enough"]:
+        return "", f"{t['group']}톤 사용자 리뷰가 {t['mention']}건뿐이라 전체 기준으로 봤어요"
+    return f" (내 피부톤 {t['group']} {int(t['pos'] * 100)}% · {t['mention']}건)", ""
 
 
 # ── 추천 ─────────────────────────────────────────────────────────────────────
@@ -203,6 +251,16 @@ def recommend(
     needs = [n for n in (needs or []) if n in NEEDS_BY_KEY]
     other_needs = list(other_needs or [])
     excl = set(exclude or [])
+    # 8개 밖 기준 → 30개 제품 전부 즉석 판별 → 원하는 기준처럼 점수에 포함
+    instant = {}
+    if extra_z is None:
+        from rag.retriever import load_product_stats
+        from rag.instant import z_scores
+        all_goods = list(load_product_stats())
+        for raw, cat in judgeable_others(other_needs):
+            res = run_instant(cat, all_goods)
+            instant[raw] = {"cat": cat, "res": res}
+        extra_z = {raw: z_scores(v["res"]["per_goods"]) for raw, v in instant.items()} or None
     from graph.events import start, done
     sid = start("📊", "30개 제품에 점수를 매기는 중…")
     ranked = [(g, sc) for g, sc in rank_products(needs, extra_z=extra_z) if g not in excl]
@@ -218,7 +276,13 @@ def recommend(
     all_docs = []
     for rank, (g, sc) in enumerate(top, 1):
         meta = product_meta(g)
-        metrics = [metric(g, n) for n in needs] if needs else top_metrics(g)
+        metrics = [metric(g, n) for n in needs] if (needs or instant) else top_metrics(g)
+        for raw, v in instant.items():
+            from rag.instant import metric_of
+            m = metric_of(v["res"]["per_goods"], g, v["cat"])
+            if v["cat"] == "톤업" and skin_tone:
+                m["tone_text"], m["tone_note"] = tone_text(v["res"]["per_goods"], g, skin_tone)
+            metrics.append(m)
         docs, used_label = [], ladder[-1][2]
         for st, tn, label in ladder:
             got = []
@@ -230,7 +294,16 @@ def recommend(
                                                query_vec=qv, k=k, exclude_ids=tuple(seen)):
                             d.metadata["need"] = n
                             seen.add(d.metadata["id"]); got.append(d)
-            else:
+            if instant:
+                # 8개 밖 기준: 즉석 판별 결과에서 긍정 2 + 부정 1 (톤업은 내 피부톤 묶음 사용자 것)
+                from rag.instant import fetch_judged, TONE_GROUPS, TONE_TO_GROUP
+                seen = {d.metadata["id"] for d in got}
+                for v in instant.values():
+                    tones = TONE_GROUPS.get(TONE_TO_GROUP.get(skin_tone, ""), ()) if (v["cat"] == "톤업" and tn) else ()
+                    for sent, k in (("positive", 2), ("negative", 1)):
+                        for d in fetch_judged(g, v["cat"], sent, st, tones, k=k, exclude_ids=tuple(seen)):
+                            seen.add(d.metadata["id"]); got.append(d)
+            if not needs and not instant:
                 got = fetch_reviews(g, st, tn, query_vec=qv, k=3)
             if got:
                 docs, used_label = got, label
@@ -286,6 +359,10 @@ def recommend(
         notices.append("피부타입을 몰라서 전체 사용자 리뷰 기준으로 골랐어요.")
     if needs_carried and needs:
         notices.append("앞에서 말씀하신 " + ", ".join(f"'{NEEDS_BY_KEY[n].label}'" for n in needs) + " 기준으로 봤어요.")
+    for raw, v in instant.items():
+        notices.append(instant_notice(raw, v["cat"], v["res"]))
+    tone_notes = sorted({m.get("tone_note") for it in items for m in it["metrics"] if m.get("tone_note")})
+    notices += tone_notes[:2]
     notices += other_need_notices(other_needs, extra_z)
     tendency = None
     if not needs and not extra_z:
@@ -299,7 +376,8 @@ def recommend(
 
     labels = {it["review_label"] for it in items}
     review_who = items[0]["review_label"] if len(labels) == 1 else f"{ladder[0][2]} 리뷰 우선(없으면 넓힘)"
-    title_need = ", ".join(NEEDS_BY_KEY[n].label for n in needs) + (" · " + ", ".join(extra_z) if extra_z else "")
+    title_need = ", ".join([NEEDS_BY_KEY[n].label for n in needs] + [v["cat"] for v in instant.values()] +
+                           ([k for k in (extra_z or {}) if k not in instant]))
     title = f"{title_need} 기준 선크림 {len(items)}개" if title_need else f"전체 평가가 좋은 선크림 {len(items)}개"
     subtitle = f"순위는 전체 사용자 리뷰 긍정률 기준이에요. 아래 리뷰는 {review_who} 리뷰예요."
 
@@ -334,6 +412,8 @@ def recommend(
         suggest += [NEEDS_BY_KEY[n].button + (" 다시 보기" if n == tendency else "") for n in order[:3]]
     if needs_carried and needs:
         suggest.append("기준 없이 다시 보기")
+    if any(v["cat"] == "톤업" for v in instant.values()) and not skin_tone:
+        suggest += ["쿨톤 기준으로 보기", "웜톤 기준으로 보기"]
     if len(items) >= 2:
         suggest += ["1위랑 2위 비교해줘", "1위 제품 리뷰 요약해줘"]
     data_items = [{k: v for k, v in it.items() if k != "docs"} for it in items]
@@ -344,6 +424,8 @@ def recommend(
             "needs": needs, "other_needs": other_needs, "skin_type": skin_type, "skin_tone": skin_tone,
             "goods_nos": [it["goods_no"] for it in items], "closing": closing, "suggest": suggest,
             "say": say_recommend(skin_type, skin_tone, needs, other_needs),
+            "instant": {raw: {"cat": v["cat"], "reviews": v["res"]["reviews"], "judged_now": v["res"]["judged_now"],
+                              "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "docs": all_docs,
         },
         "markdown": "\n".join(lines).strip(),
@@ -416,8 +498,12 @@ def compare_axes(needs: list[str], other_needs: list[str]) -> tuple[list[tuple[s
     비교 기준 (COMPARE_AXIS LLM 호출 없이 intake 결과로)
     → ([(종류, 기준)], 자동 여부)   종류: "stat"(8개 기준) | "official"(공식 발림성) | "other"(그 밖 8개 밖)
     """
+    from graph.needs_lexicon import other_category, OTHER_BY_KEY
     axes = [("stat", n) for n in needs]
     for o in other_needs:
+        cat = other_category(o)
+        if cat and not OTHER_BY_KEY[cat].judgeable:
+            continue     # 가격 · 자차 종류 등 제품 정보 → 판정하지 않고 안내만
         axes.append(("official", "발림성") if "발림" in o else ("other", o))
     return axes, not axes
 
@@ -448,9 +534,30 @@ def compare(
     goods_nos = list(dict.fromkeys(goods_nos))[:4]
     needs = [n for n in (needs or []) if n in NEEDS_BY_KEY]
     other_needs = list(other_needs or [])
-    extra_judgments = extra_judgments or {}
     metas = {g: product_meta(g) for g in goods_nos}
+    instant_notes = []
+    if extra_judgments is None:
+        # 8개 밖 기준(리뷰로 판별 가능) → 두 제품만 즉석 판별 → 4단계와 같은 3단계 판정
+        from rag.instant import judge_pair
+        extra_judgments = {}
+        for raw, cat in judgeable_others(other_needs):
+            res = run_instant(cat, goods_nos)
+            j = judge_pair(res["per_goods"], goods_nos)
+            if cat == "톤업" and skin_tone:
+                notes = []
+                for g in goods_nos:
+                    t, nt = tone_text(res["per_goods"], g, skin_tone)
+                    if t and j["cells"][g] != "언급 거의 없음":
+                        j["cells"][g] += t.replace(" (내 피부톤 ", " · ").replace(")", "")
+                    if nt:
+                        notes.append(nt)
+                instant_notes += sorted(set(notes))[:1]
+            j["reason"] = j.get("reason") or instant_notice(raw, cat, res)
+            extra_judgments[raw] = j
+            instant_notes.append(instant_notice(raw, cat, res))
+    extra_judgments = extra_judgments or {}
     axes, auto = compare_axes(needs, [o for o in other_needs if o not in extra_judgments])
+    auto = auto and not extra_judgments
     from graph.events import start, done
     pair = " · ".join(metas[g]["name"].split()[0] for g in goods_nos)
     sid = start("⚖️", f"{pair}를 비교하는 중…")
@@ -474,7 +581,8 @@ def compare(
             else:
                 rows.append(("other", ax, None))
     for ax, j in extra_judgments.items():
-        rows.append(("instant", ax, j))
+        from graph.needs_lexicon import other_category
+        rows.append(("instant", other_category(ax) or ax, j))
 
     done(sid, "⚖️", f"{pair} 판정 완료 ({len(rows)}개 기준)")
     sid = start("✍️", "결론을 정리하는 중…")
@@ -569,7 +677,7 @@ def compare(
     if any(k == "official" for k, _, _ in rows):
         note.append("> 발림성: '공식 N%' = 올리브영 공식 발림성 점수(리뷰 설문 '아주 만족해요' 비율). 10%p 이상 우세 · 5~10%p 약간 우세")
     for k, ax, j in rows:
-        if k == "other":
+        if k in ("other", "instant"):
             note.append(f"> {ax}: {j['reason']}")
     recent = [f"{metas[g]['name']}: {metas[g]['recent_note']}" for g in goods_nos if metas[g]["recent_note"]]
     if recent:
@@ -585,6 +693,9 @@ def compare(
     if skin_type_note:
         notices.append(skin_type_note)
     notices += extra_notices or []
+    notices += [n for n in instant_notes if n not in notices]
+    notices += other_need_notices([o for o in other_needs if o not in extra_judgments
+                                   and not any(k == "other" and ax == o for k, ax, _ in rows)])
     winners = [r["winner"] for r in data_rows if r.get("winner")]
     top = max(set(winners), key=winners.count) if winners else goods_nos[0]
     suggest = [f"{metas[top]['name']} 리뷰 요약해줘"]
@@ -658,6 +769,11 @@ def summarize(
         condition = (f"{widened[0]} 리뷰가 {dict(counts)[widened[0]]}건뿐이라 "
                      f"{cond_label} 리뷰 {n_level}건으로 넓혀서 요약했어요")
 
+    # 8개 밖 기준을 이번에 물었으면: 그 제품 리뷰만 즉석 판별 (10단계)
+    instant = {}
+    if asked_now:
+        for raw, cat in judgeable_others(other_needs):
+            instant[raw] = {"cat": cat, "res": run_instant(cat, [goods_no])}
     # 리뷰 고르기
     focus_needs = needs if asked_now else []
     docs, seen = [], set()
@@ -679,6 +795,21 @@ def summarize(
                 add(fetch_reviews(goods_no, st, tn, aspect=col, sentiment="positive", query_vec=qv, k=n_pos))
                 add(fetch_reviews(goods_no, st, tn, aspect=col, sentiment="negative", query_vec=qv, k=n_neg))
         add(fetch_reviews(goods_no, st, tn, query_vec=qv, k=SUMMARY_LABELED_SIM, exclude_ids=tuple(seen)))
+    elif instant:
+        from rag.instant import fetch_judged, TONE_GROUPS, TONE_TO_GROUP
+        per_need = max(SUMMARY_LABELED_K // len(instant), 4)
+        for v in instant.values():
+            pg = v["res"]["per_goods"][goods_no]
+            tot = pg["mention"]
+            tones = TONE_GROUPS.get(TONE_TO_GROUP.get(skin_tone, ""), ()) if v["cat"] == "톤업" else ()
+            if tot:
+                n_pos = min(round(per_need * pg["pos"] / tot), pg["pos"]); n_neg = min(per_need - n_pos, tot - pg["pos"])
+                for sent, k in (("positive", n_pos), ("negative", n_neg)):
+                    got = fetch_judged(goods_no, v["cat"], sent, st, tones, k=k, exclude_ids=tuple(seen)) if k else []
+                    if not got and (st or tones) and k:
+                        got = fetch_judged(goods_no, v["cat"], sent, "", (), k=k, exclude_ids=tuple(seen))
+                    add(got)
+        add(fetch_reviews(goods_no, st, tn, query_vec=qv, k=SUMMARY_LABELED_SIM, exclude_ids=tuple(seen)))
     else:
         add(fetch_reviews(goods_no, st, tn, query_vec=qv, k=SUMMARY_SIMILAR_K))
         add(fetch_reviews(goods_no, st, tn, query_vec=qv, k=SUMMARY_LOW_K, max_score=3, exclude_ids=tuple(seen)))
@@ -687,6 +818,12 @@ def summarize(
     rest = [m for m in (metric(goods_no, x.key) for x in NEEDS) if x_not_in(m, needs) and m["pos"] is not None]
     rest.sort(key=lambda m: -m["mention"])
     focus_metrics = [metric(goods_no, n) for n in needs]
+    for raw, v in instant.items():
+        from rag.instant import metric_of
+        m = metric_of(v["res"]["per_goods"], goods_no, v["cat"])
+        if v["cat"] == "톤업" and skin_tone:
+            m["tone_text"], m["tone_note"] = tone_text(v["res"]["per_goods"], goods_no, skin_tone)
+        focus_metrics.append(m)
     stats = focus_metrics + rest
 
     done(sid, "🔎", f"{meta['name']} · {cond_label} 리뷰 {len(docs)}건 확인")
@@ -696,7 +833,8 @@ def summarize(
         f"- [{d.metadata.get('aspect_label') or ('평점 ' + str(d.metadata.get('score')))}] {' '.join(d.page_content.split())[:160]}"
         for d in docs
     )
-    focus_txt = ", ".join(NEEDS_BY_KEY[n].label for n in focus_needs) or ", ".join(other_needs if asked_now else []) or "없음"
+    focus_txt = ", ".join([NEEDS_BY_KEY[n].label for n in focus_needs] + [v["cat"] for v in instant.values()]) \
+        or ", ".join(other_needs if asked_now else []) or "없음"
     try:
         w: SummaryWriteResult = get_llm().with_structured_output(SummaryWriteResult).invoke([
             {"role": "system", "content": SUMMARY_WRITE_SYSTEM},
@@ -715,10 +853,18 @@ def summarize(
     if needs and not asked_now:
         notices.append("앞에서 말씀하신 " + ", ".join(f"'{NEEDS_BY_KEY[n].label}'" for n in needs)
                        + " 기준 숫자를 먼저 보여 드려요. 리뷰는 그 기준으로 거르지 않았어요.")
-    if other_needs and asked_now and not focus_needs:
-        notices.append(f"'{', '.join(other_needs)}'은 집계 데이터 없음 · 리뷰 요약 기준이에요.")
-    elif other_needs:
-        notices += other_need_notices(other_needs)
+    for raw, v in instant.items():
+        notices.append(instant_notice(raw, v["cat"], v["res"]))
+        if v["res"]["per_goods"][goods_no]["word_reviews"] < 5:
+            notices.append(f"'{v['cat']}'은 이 제품 리뷰에서 거의 언급되지 않는 기준이라 판정하지 않았어요.")
+        for m in focus_metrics:
+            if m.get("tone_note"):
+                notices.append(m["tone_note"])
+    rest_other = [o for o in other_needs if o not in instant]
+    if rest_other and asked_now and not focus_needs and not instant:
+        notices += other_need_notices(rest_other)
+    elif rest_other:
+        notices += other_need_notices(rest_other)
     if len(docs) < 3:
         notices.append(f"이 조건의 리뷰가 {len(docs)}건뿐이에요.")
     notices += extra_notices or []
@@ -732,7 +878,7 @@ def summarize(
     if meta["recent_note"]:
         head_meta.append(f"⚠️ {meta['recent_note']}")
     lines = [f"## 📊 {meta['name']} 리뷰 요약", f"> {' · '.join(head_meta)}  \n> {condition}", ""]
-    if focus_metrics and asked_now:
+    if focus_metrics and (asked_now or instant):
         for m in focus_metrics:
             lines.append(f"### {metric_text(m)}")
         if rest:
@@ -761,6 +907,8 @@ def summarize(
             "tool": "summarize", "goods_no": goods_no, "name": meta["name"], "rating": meta["rating"],
             "review_count": meta["review_count"], "recent_note": meta["recent_note"], "condition": condition,
             "stats": stats, "focus": [m["need"] for m in focus_metrics] if asked_now else [],
+            "instant": {raw: {"cat": v["cat"], "reviews": v["res"]["reviews"], "judged_now": v["res"]["judged_now"],
+                              "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
             "suggest": suggest, "docs": docs,
             "memo": {"goods_no": goods_no, "name": meta["name"]},
