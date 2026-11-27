@@ -44,6 +44,8 @@ def intake_node(state: GraphState) -> dict:
     메시지 이력을 문자열 변환 없이 객체 그대로 언패킹해서 전달
     → role 구조 보존, 토큰 효율 향상
     """
+    from graph.events import start, done
+    sid            = start("🧭", "질문을 이해하는 중…")
     llm            = get_llm()
     structured_llm = llm.with_structured_output(IntakeResult)
     rec_last       = (state.get("last_results") or {}).get("recommend") or {}
@@ -108,6 +110,9 @@ def intake_node(state: GraphState) -> dict:
         if needs_skin_type is False and query_type in ("추천", "refine"):
             needs_skin_type = not skin_type and "skin_type" not in asked and not state.get("skin_asked", False)
 
+    cond = [x for x in (skin_type, skin_tone) if x] + [NEEDS_BY_KEY[n].label for n in needs_state.get("user_needs", []) if n in NEEDS_BY_KEY] \
+        + list(needs_state.get("other_needs", []))
+    done(sid, "🧭", "추천 · 요약 · 비교에 해당하지 않아요" if query_type == "기타" else "조건 확인 · " + (" · ".join(cond) or "조건 없음"))
     return {
         **needs_state,
         "query_type":         query_type,
@@ -149,7 +154,9 @@ OUT_OF_SCOPE_EXAMPLES = ["지성인데 백탁 없는 거 추천해줘", "라운�
 
 def out_of_scope_node(state: GraphState) -> dict:
     """범위 밖 질문 · 인사 · 사용법 → 검색도 LLM 답변도 하지 않고 정해진 안내 문구"""
+    from graph.events import emit
     md = OUT_OF_SCOPE_MESSAGE + "\n\n이렇게 물어보세요:\n" + "\n".join(f"- {e}" for e in OUT_OF_SCOPE_EXAMPLES)
+    emit({"type": "final", "kind": "notool", "text": OUT_OF_SCOPE_MESSAGE, "suggest": OUT_OF_SCOPE_EXAMPLES})
     return {
         "messages": [AIMessage(content=md)],
         "tool_result": {"status": "ok", "data": {"tool": "notool", "suggest": OUT_OF_SCOPE_EXAMPLES},
@@ -408,6 +415,8 @@ def not_found_node(state: GraphState) -> dict:
         lines.append(line)
     if not lines:
         lines.append("말씀하신 제품을 찾지 못했어요. 제품 이름을 다시 알려주세요.")
+    from graph.events import emit
+    emit({"type": "final", "kind": "answer", "text": " ".join(lines), "suggest": []})
     return {"messages": [AIMessage(content="\n".join(f"> ℹ️ {l}" for l in lines))], "tool_result": {}}
 
 
@@ -415,6 +424,8 @@ def stale_reference_node(state: GraphState) -> dict:
     """가리킨 결과가 기억 범위 밖 → 지어내지 않고 다시 알려 달라고 함"""
     msg = ("말씀하신 제품이 최근 대화에서 찾을 수 없어요 (최근 "
            f"{MEMORY_TURNS}턴까지만 기억해요). 제품 이름을 다시 알려주세요.")
+    from graph.events import emit
+    emit({"type": "final", "kind": "answer", "text": msg, "suggest": []})
     return {"messages": [AIMessage(content=f"> ℹ️ {msg}")], "tool_result": {}}
 
 
@@ -501,6 +512,13 @@ def finish_node(state: GraphState) -> dict:
     answer = r.get("markdown", "") or "답변할 결과를 만들지 못했어요."
     if r.get("notices"):
         answer = "\n".join(f"> ℹ️ {n}" for n in r["notices"]) + "\n\n" + answer
+    if data.get("say"):
+        answer = data["say"] + "\n\n" + answer     # 첫 줄: 코드 템플릿 (이해한 조건 한 문장)
+    from graph.events import emit
+    emit({"type": "block", "id": 1, "tool": data.get("tool"), "markdown": r.get("markdown", ""),
+          "data": {k: v for k, v in data.items() if k != "docs"}, "notices": r.get("notices", [])})
+    emit({"type": "final", "kind": "answer", "text": data.get("closing") or data.get("conclusion") or "",
+          "suggest": data.get("suggest", [])})
     update = {"messages": [AIMessage(content=answer)], "skin_type_note": ""}
     last = dict(state.get("last_results") or {})
     if data.get("tool") == "recommend":

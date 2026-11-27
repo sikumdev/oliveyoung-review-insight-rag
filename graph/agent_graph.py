@@ -1,0 +1,363 @@
+"""
+graph/agent_graph.py
+에이전트 그래프 (7단계) — langchain create_agent + 미들웨어. 워크플로(main_graph)는 그대로 둔다
+
+  사용자 질문 → 에이전트(LLM): 어떤 도구를, 어떤 순서로(또는 동시에), 어떤 제품에 대해 부를지 + 조건(근거 문구와 함께)
+             → 도구(코드): 쓰기 전 검사 → 필수 필드 확인(없으면 되묻기) → 계산 → 블록을 state에 저장
+             → 답변 조립(코드): [[블록:N]] 자리표시를 저장된 블록으로 바꿈 → 숫자 · 순위 · 표가 LLM을 거치지 않음
+
+미들웨어
+  - before_agent: 턴 번호 +1, 블록은 이번 턴 + 직전 턴만 보관
+  - wrap_model_call: LLM에 넣는 대화 문맥을 최근 MEMORY_TURNS턴으로 (턴 단위)
+  - ToolCallLimitMiddleware: 한 턴에 도구 호출 최대 6번
+  - wrap_tool_call: 같은 도구를 같은 인자로 다시 부르지 않기 · 도구 오류는 숨기지 않고 알림
+  - after_model: 범위 안 질문인데 도구 없이 답하거나 스스로 되물으려 하면 한 번 되돌려 도구를 먼저 부르게 함
+  - after_agent: 답변 조립 + 안전망 (도구 없이 제품 이름 · 숫자를 말하면 버리고 안내 문구)
+"""
+
+import json
+import re
+from typing import Annotated, Any, NotRequired
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    AgentState,
+    ToolCallLimitMiddleware,
+    hook_config,
+)
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_openai import ChatOpenAI
+
+from graph.agent_tools import AGENT_TOOLS
+from graph.memory import MEMORY_TURNS, recent_turns
+
+MAX_TOOL_CALLS = 6
+OUT_MARK = "[범위 밖]"
+
+
+# ── 공유 state (병렬 도구 호출이 같은 칸에 동시에 써도 되게 reducer를 둠) ──────────────
+
+def _last(a, b):
+    return b if b is not None else a
+
+
+def _union(a, b):
+    return list(dict.fromkeys(list(a or []) + list(b or [])))
+
+
+def _merge_dict(a, b):
+    out = dict(a or {})
+    out.update(b or {})
+    return out
+
+
+def _blocks(a, b):
+    """블록 목록: 도구가 [블록]을 보내면 더하고, before_agent가 {"keep": [...]}를 보내면 그것으로 바꿈"""
+    if isinstance(b, dict) and "keep" in b:
+        return list(b["keep"])
+    return list(a or []) + list(b or [])
+
+
+class AgentGraphState(AgentState):
+    skin_type: NotRequired[Annotated[str, _last]]
+    skin_tone: NotRequired[Annotated[str, _last]]
+    skin_type_note: NotRequired[Annotated[str, _last]]
+    user_needs: NotRequired[Annotated[list[str], _last]]
+    need_quotes: NotRequired[Annotated[list[str], _last]]
+    other_needs: NotRequired[Annotated[list[str], _last]]
+    needs_carried: NotRequired[Annotated[bool, _last]]
+    asked: NotRequired[Annotated[list[str], _union]]
+    pending_ask: NotRequired[Annotated[str, _last]]
+    ask_question: NotRequired[Annotated[str, _last]]
+    ask_choices: NotRequired[Annotated[list[str], _last]]
+    pending_candidates: NotRequired[Annotated[list[dict], _last]]
+    pending_goods: NotRequired[Annotated[list[str], _last]]
+    recommended_products: NotRequired[Annotated[list[str], _union]]
+    last_results: NotRequired[Annotated[dict, _merge_dict]]
+    blocks: NotRequired[Annotated[list[dict], _blocks]]
+    retrieved_docs: NotRequired[Annotated[list, _last]]
+    turn: NotRequired[Annotated[int, _last]]
+    turn_start: NotRequired[Annotated[int, _last]]
+    nudged: NotRequired[Annotated[bool, _last]]
+    answer_meta: NotRequired[Annotated[dict, _last]]
+
+
+# ── 시스템 프롬프트 ─────────────────────────────────────────────────────────
+
+AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 리뷰 데이터로 답하는 어드바이저입니다.
+할 수 있는 일은 세 가지뿐입니다: 추천(recommend_sunscreen) · 제품 평가 요약(summarize_product) · 비교(compare_products).
+
+도구 사용
+- 범위 안 질문이면 반드시 도구를 먼저 부르세요. 도구 없이 제품 · 리뷰 · 숫자에 대해 말하지 마세요 (기억으로 숫자를 말하면 지어낸 숫자입니다).
+- "A랑 B 비교해줘", "A랑 B 중 뭐가 나아?"는 compare_products 한 번 (요약을 먼저 부르지 마세요).
+- 제품에 대한 숫자를 묻는 질문("닥터지 백탁 긍정률 몇 %야?")은 범위 안 → summarize_product.
+- 단일 질문은 도구 1번. 여러 일을 한 번에 물으면 필요한 도구를 차례로, 서로 독립이면 한 번에 같이 부르세요.
+  예: "추천해주고 그중 1위랑 라운드랩 비교" → recommend_sunscreen → (결과의 1위 제품 코드로) compare_products
+      "닥터지랑 구달 각각 어때" → summarize_product 2개를 한 번에
+      "달바 퍼플 어때? 그것 말고 순한 것도 추천" → summarize_product + recommend_sunscreen(exclude=[달바 퍼플])
+- 같은 도구를 같은 인자로 다시 부르지 마세요.
+- 조건 인자: needs는 [{{"기준": 8개 중 하나, "근거": 사용자 말 그대로}}]. 8개 = 산뜻함, 끈적임없음, 보습, 자극없음, 백탁없음, 밀림없음, 지속력, 눈시림없음.
+  8개에 해당하지 않는 것(향, 톤업, 피지 조절, 흡수, 가격, 무기자차 등)은 other_needs에 사용자 표현 그대로. 끼워 맞추지 마세요.
+  skin_type / skin_tone은 {{"값", "근거"}}. 사용자가 이번에 말하지 않은 조건은 생략하세요 (앞에서 말한 값은 코드가 기억합니다).
+  피부타입에서 기준을 추론하지 마세요 ("지성" → 산뜻함 아님).
+- 제품은 사용자가 말한 이름 그대로, 또는 앞선 도구 결과의 제품 코드(goods_no)로 넘기세요. "그중 1위"는 최근 추천 결과의 1위 코드.
+
+도구 결과 다루기
+- status가 "ask"면: question을 그대로 사용자에게 전하고 턴을 끝내세요. 다른 도구를 부르지 마세요.
+- rejected가 있으면: 그 조건은 쓰이지 않았다는 사실을 한 문장으로 밝히세요.
+- 결과에는 block 번호가 있습니다. 최종 답변에서 표 · 순위 · 숫자는 직접 쓰지 말고 [[블록:번호]] 자리표시만 쓰세요.
+  코드가 자리표시를 완성된 블록으로 바꿉니다.
+
+최종 답변 형식
+- [[블록:N]] 자리표시를 도구를 부른 순서대로 놓고, 필요하면 블록 사이에 짧은 연결 문장 한 줄.
+- 제품 목록 · 표 · 제목을 다시 쓰지 마세요 (블록에 이미 있습니다).
+- 마지막에 마무리 1~2문장: 어떤 경우에 무엇을 고르면 좋은지. 숫자(%, 건수, 평점, 순위 숫자)는 쓰지 마세요.
+- 예: "[[블록:1]]\n\n그중 1위와 라운드랩을 비교해 봤어요.\n\n[[블록:2]]\n\n눈시림까지 신경 쓰인다면 1위 쪽이 더 안정적이에요."
+- 일부만 범위 밖이면(예: "추천해주고 가격도 알려줘") 범위 안은 도구로 처리하고, 나머지는 "가격은 제가 가진 데이터에 없어요"처럼 밝히세요.
+- 앞 답변에 대한 질문("표에서 '비슷'은 무슨 뜻이야?")은 이미 보여준 내용 안에서만 짧게 설명하세요.
+
+범위 밖
+- 추천 · 요약 · 비교가 아닌 질문(날씨, "SPF가 뭐야?", "언제 발라야 해?", 선크림이 아닌 제품 추천, 인사 "안녕", "뭘 할 수 있어?")에는
+  도구를 부르지 말고 정확히 {OUT_MARK} 한 단어만 출력하세요. 안내 문구는 코드가 붙입니다.
+- 단, 제품 이름이나 사용감 기준(백탁 · 끈적임 · 보습 등) · 피부타입이 들어 있으면 범위 안입니다."""
+
+
+# ── 미들웨어 ─────────────────────────────────────────────────────────────────
+
+def _turn_messages(state: dict) -> list:
+    msgs = state.get("messages", [])
+    start = state.get("turn_start", 0)
+    return msgs[start:]
+
+
+def _tool_calls_this_turn(state: dict) -> list[dict]:
+    out = []
+    for m in _turn_messages(state):
+        if getattr(m, "type", "") == "ai":
+            out += list(getattr(m, "tool_calls", None) or [])
+    return out
+
+
+def _tool_results_this_turn(state: dict) -> list[dict]:
+    out = []
+    for m in _turn_messages(state):
+        if getattr(m, "type", "") == "tool":
+            try:
+                out.append(json.loads(m.content))
+            except Exception:
+                out.append({"status": "error", "message": str(m.content)[:200]})
+    return out
+
+
+class MemoryMiddleware(AgentMiddleware):
+    """턴 시작: 턴 번호 +1 · 블록은 이번 턴 + 직전 턴만 · 문맥은 최근 5턴"""
+    state_schema = AgentGraphState
+
+    def before_agent(self, state, runtime):
+        turn = state.get("turn", 0) + 1
+        keep = [b for b in state.get("blocks", []) if b.get("turn", 0) >= turn - 1]
+        msgs = state.get("messages", [])
+        start = max(i for i, m in enumerate(msgs) if getattr(m, "type", "") == "human") if msgs else 0
+        return {"turn": turn, "blocks": {"keep": keep}, "turn_start": start, "nudged": False,
+                "skin_type_note": "", "answer_meta": {}}
+
+    def wrap_model_call(self, request, handler):
+        request = request.override(messages=recent_turns(request.messages, MEMORY_TURNS))
+        return handler(request)
+
+    async def awrap_model_call(self, request, handler):
+        request = request.override(messages=recent_turns(request.messages, MEMORY_TURNS))
+        return await handler(request)
+
+
+class ToolGuardMiddleware(AgentMiddleware):
+    """같은 도구 · 같은 인자 재호출 막기, 도구 오류는 숨기지 않고 결과로 돌려줌"""
+
+    def wrap_tool_call(self, request, handler):
+        state = request.state
+        call = request.tool_call
+        sig = (call["name"], json.dumps(call.get("args", {}), sort_keys=True, ensure_ascii=False))
+        earlier = [c for c in _tool_calls_this_turn(state) if c["id"] != call["id"]]
+        # 비교를 물었는데 비교 도구 없이 요약부터 부르면 되돌림 (비교는 compare_products 한 번으로)
+        user = next((m.content for m in reversed(state.get("messages", [])) if getattr(m, "type", "") == "human"), "")
+        is_cmp_q = re.search(r"비교|vs|VS|뭐가 (더 )?나아|중에 뭐", str(user))
+        asks_summary = re.search(r"어때|어떤지|요약|리뷰", str(user))
+        cmp_called = any(c["name"] == "compare_products" for c in _tool_calls_this_turn(state))
+        if call["name"] == "summarize_product" and is_cmp_q and (not cmp_called or not asks_summary):
+            return ToolMessage(content=json.dumps({"status": "wrong_tool", "지시": "비교 질문입니다. 요약 대신 compare_products를 제품들과 함께 한 번 부르세요."},
+                                                  ensure_ascii=False), tool_call_id=call["id"])
+        if any((c["name"], json.dumps(c.get("args", {}), sort_keys=True, ensure_ascii=False)) == sig for c in earlier):
+            return ToolMessage(content=json.dumps({"status": "duplicate", "지시": "같은 도구를 같은 인자로 이미 불렀어요. 앞 결과의 블록을 쓰세요."},
+                                                  ensure_ascii=False), tool_call_id=call["id"])
+        try:
+            return handler(request)
+        except Exception as e:  # 도구 오류는 숨기지 않음 → 에이전트가 사용자에게 안내
+            return ToolMessage(content=json.dumps({"status": "error", "message": f"도구 오류: {type(e).__name__}: {str(e)[:200]}"},
+                                                  ensure_ascii=False), tool_call_id=call["id"])
+
+
+IN_SCOPE_HINT = re.compile(r"추천|비교|어때|어떤|나아|좋아|백탁|끈적|촉촉|보습|순한|자극|밀림|밀리|지속|눈시림|지성|건성|복합|민감|중성|톤업|1위|2위")
+
+
+class ScopeGuardMiddleware(AgentMiddleware):
+    """범위 안 질문인데 도구 없이 끝내려 하면(스스로 되묻기 · 일반 지식 답) 한 번 되돌려 도구를 먼저 부르게 함"""
+
+    @hook_config(can_jump_to=["model"])
+    def after_model(self, state, runtime):
+        msgs = state.get("messages", [])
+        last = msgs[-1] if msgs else None
+        if not isinstance(last, AIMessage) or last.tool_calls or state.get("nudged"):
+            return None
+        if _tool_calls_this_turn(state):
+            return None
+        text = last.content if isinstance(last.content, str) else str(last.content)
+        user = next((m.content for m in reversed(msgs) if getattr(m, "type", "") == "human"), "")
+        from rag.products import resolve_product
+        names_hit = any(resolve_product(w)["status"] in ("ok", "ambiguous") for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", str(user))[:6])
+        # [범위 밖]이라고 했어도 제품 이름이 있으면 범위 안 (예: "닥터지 백탁 긍정률 몇 %야?" → 도구로 숫자를 가져와야 함)
+        if OUT_MARK in text and not names_hit:
+            return None
+        if IN_SCOPE_HINT.search(str(user)) or names_hit:
+            from langchain_core.messages import RemoveMessage
+            return {
+                "messages": [RemoveMessage(id=last.id),
+                             HumanMessage(content="(시스템) 범위 안 질문입니다. 답하거나 되묻기 전에 알맞은 도구를 먼저 부르세요. "
+                                                  "되묻기가 필요한지는 도구가 정합니다. 범위 밖이면 [범위 밖]만 출력하세요.",
+                                          id="nudge")],
+                "nudged": True, "jump_to": "model",
+            }
+        return None
+
+
+OUT_OF_SCOPE_MESSAGE = "저는 올리브영 선크림 30개의 리뷰를 바탕으로 추천 · 제품 평가 요약 · 비교만 도와드려요."
+OUT_OF_SCOPE_EXAMPLES = ["지성인데 백탁 없는 거 추천해줘", "라운드랩 수분 선크림 어때?", "닥터지랑 구달 비교해줘"]
+NUM_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:%|건|개|점)")
+
+
+def _product_names_in(text: str) -> list[str]:
+    from rag.products import catalog
+    names = []
+    for c in catalog().values():
+        brand = c["tokens"][0]
+        if len(brand) >= 2 and brand in text:
+            names.append(brand)
+    return names
+
+
+def _only_sentences(text: str) -> str:
+    """
+    블록 밖에는 연결 · 마무리 문장만 남김: 목록 · 제목 · 표 줄(제품 목록을 다시 쓴 것)과
+    숫자(%, 건, 개, 점)가 든 문장은 지움 → 숫자 · 순위 · 표는 블록에서만 나옴
+    """
+    keep = []
+    for line in text.split("\n"):
+        t = line.strip()
+        if re.search(r"\[\[\s*블록", t):
+            keep.append(line); continue
+        if re.match(r"^(\d+[.)]|[-*•]|#+|\|)", t):
+            continue
+        if NUM_RE.search(t):
+            continue
+        keep.append(line)
+    return "\n".join(keep)
+
+
+class AssembleMiddleware(AgentMiddleware):
+    """답변 조립 (코드): 자리표시 → 블록, 빠진 블록은 호출 순서대로, 되묻기는 코드 문구 그대로, 안전망"""
+
+    def after_agent(self, state, runtime):
+        msgs = state.get("messages", [])
+        last = next((m for m in reversed(msgs) if isinstance(m, AIMessage) and not m.tool_calls), None)
+        if last is None:
+            return None
+        # 시스템 되돌림 메시지는 대화 기록에서 지움
+        from langchain_core.messages import RemoveMessage
+        removes = [RemoveMessage(id=m.id) for m in msgs if getattr(m, "id", None) == "nudge"]
+        text = last.content if isinstance(last.content, str) else str(last.content)
+        turn = state.get("turn", 0)
+        blocks = sorted([b for b in state.get("blocks", []) if b.get("turn") == turn], key=lambda b: b["id"])
+        results = _tool_results_this_turn(state)
+        calls = _tool_calls_this_turn(state)
+        # 되돌린 호출(wrong_tool · duplicate)은 불린 도구로 세지 않음
+        status_of = {}
+        for m in _turn_messages(state):
+            if getattr(m, "type", "") == "tool":
+                try:
+                    status_of[m.tool_call_id] = json.loads(m.content).get("status")
+                except Exception:
+                    pass
+        calls = [c for c in calls if status_of.get(c["id"]) not in ("wrong_tool", "duplicate")]
+        meta = {"tool_calls": [c["name"] for c in calls], "kind": "answer"}
+        closing = ""
+
+        ask = next((r for r in results if r.get("status") == "ask"), None)
+        if ask:
+            # 되묻기 문구는 코드가 만든 그대로. 같은 턴에 먼저 끝난 블록이 있으면 블록 뒤에 붙임
+            final = "\n\n".join([b["markdown"] for b in blocks] + [ask["question"]])
+            meta.update(kind="ask", question=ask["question"], choices=state.get("ask_choices", []),
+                        blocks=[b["id"] for b in blocks])
+        elif not calls:
+            prev_text = "\n".join(b["markdown"] for b in state.get("blocks", []) if b.get("turn") == turn - 1)
+            leaked = [n for n in _product_names_in(text) if n not in prev_text] or \
+                     [x for x in NUM_RE.findall(text) if x.replace(" ", "") not in prev_text.replace(" ", "")]
+            if OUT_MARK in text or leaked:
+                final = OUT_OF_SCOPE_MESSAGE + "\n\n이렇게 물어보세요:\n" + "\n".join(f"- {e}" for e in OUT_OF_SCOPE_EXAMPLES)
+                meta.update(kind="notool", suggest=OUT_OF_SCOPE_EXAMPLES, filtered=bool(leaked and OUT_MARK not in text))
+            else:
+                final = text   # 앞 답변 설명 등 (숫자 · 제품 이름 없음 또는 직전 블록에 있는 것만)
+                meta.update(kind="notool_explain")
+        else:
+            used = set()
+
+            def sub(m):
+                n = int(m.group(1))
+                b = next((x for x in blocks if x["id"] == n), None)
+                if b is None:
+                    return ""
+                used.add(n)
+                return "\n\n" + b["markdown"] + "\n\n"
+            text = _only_sentences(text)
+            body = re.sub(r"\[\[\s*블록\s*:\s*(\d+)\s*\]\]", sub, text)
+            missing = [b for b in blocks if b["id"] not in used]
+            if missing:
+                body = (body.strip() + "\n\n" if used else "") + "\n\n".join(b["markdown"] for b in missing) + \
+                       ("" if used else "\n\n" + body.strip())
+            # 첫 줄: 코드 템플릿 (이해한 조건 한 문장)
+            say = next((b.get("data", {}).get("say") for b in blocks if b.get("data", {}).get("say")), "")
+            final = re.sub(r"\n{3,}", "\n\n", ((say + "\n\n") if say else "") + body).strip()
+            closing = _only_sentences(re.sub(r"\[\[\s*블록\s*:\s*\d+\s*\]\]", "", text)).strip()
+            meta.update(blocks=[b["id"] for b in blocks])
+            sugg = []
+            for b in blocks:
+                sugg += b.get("data", {}).get("suggest", []) or []
+            meta["suggest"] = list(dict.fromkeys(sugg))[:4]
+        from graph.events import emit
+        emit({"type": "final", "kind": meta["kind"] if meta["kind"] != "notool_explain" else "answer",
+              "text": OUT_OF_SCOPE_MESSAGE if meta["kind"] == "notool" else (final if meta["kind"] == "notool_explain" else (closing if meta["kind"] == "answer" else "")),
+              "question": meta.get("question", ""), "choices": meta.get("choices", []), "suggest": meta.get("suggest", [])})
+        new = AIMessage(content=final, id=last.id)
+        return {"messages": removes + [new], "answer_meta": meta}
+
+
+def build_agent_graph(checkpointer=None):
+    model = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    return create_agent(
+        model=model,
+        tools=AGENT_TOOLS,
+        system_prompt=AGENT_SYSTEM,
+        state_schema=AgentGraphState,
+        middleware=[
+            MemoryMiddleware(),
+            ToolGuardMiddleware(),
+            ToolCallLimitMiddleware(run_limit=MAX_TOOL_CALLS, exit_behavior="continue"),
+            ScopeGuardMiddleware(),
+            AssembleMiddleware(),
+        ],
+        checkpointer=checkpointer,
+        name="oliveyoung_agent",
+    )

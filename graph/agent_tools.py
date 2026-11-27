@@ -1,0 +1,427 @@
+"""
+graph/agent_tools.py
+에이전트용 도구 3개 (7단계) — 워크플로와 같은 도구 함수(graph/tools.py)를 부른다
+
+에이전트가 정하는 것: 어떤 도구를, 어떤 순서로(또는 동시에), 어떤 제품에 대해 부를지 + 조건(피부타입 · 피부톤 · 원하는 기준)
+에이전트가 정하지 못하는 것: 순위, 승패, 숫자, 표 → 전부 도구(코드) 안에서
+
+도구 안 "쓰기 전 검사" (공유 state에 쓰기 전, 코드)
+  ① 쓰려는 필드 검사: 근거 문구가 사용자 말(기억 범위 안)에 실제로 있는지 · 통째 인용 · 같은 문구 여러 기준 ·
+     표현 사전 ①로 보충 · 사전 ② 끼워 맞춤 거절 · 피부타입/피부톤은 허용 목록 + 근거 문구
+     → 통과한 값만 state에 쓰기 (새 값이면 덮어쓰기, 인자를 안 넘기면 state의 기존 값)
+     → 거절한 값은 이유와 함께 도구 결과로 돌려줌
+  ② 도구별 필수 필드: 추천 = 피부타입 / 비교 = 확정된 제품 2개 / 요약 · 비교 = 제품 이름이 한 제품으로 확정
+     → 없고 그 종류를 아직 안 물었으면: 계산하지 않고 {"status": "ask", ...} + state.asked에 기록
+     → 이미 물었으면: 다시 묻지 않고 실행 (추천 = 전체 사용자 기준, 비교 1개 = 그 제품 요약)
+
+도구가 LLM에게 돌려주는 것: 짧은 구조 요약(JSON) — 완성된 마크다운 블록은 state.blocks에 저장, 블록 번호만 알려줌
+"""
+
+import json
+from typing import Annotated, Any
+
+from langchain_core.messages import ToolMessage
+from langchain_core.tools import tool
+from langgraph.config import get_stream_writer
+from langgraph.prebuilt import ToolRuntime
+from langgraph.types import Command
+from pydantic import BaseModel, Field
+
+from graph import tools as T
+from graph.memory import MEMORY_TURNS, recent_turns, resolve_references, user_texts
+from graph.needs import carry_needs, check_need_claims, refine_needs, compact
+from graph.needs_lexicon import NEEDS_BY_KEY
+
+
+# ── 인자 모양 ────────────────────────────────────────────────────────────────
+
+class NeedArg(BaseModel):
+    기준: str = Field(description="8개 중 하나: 산뜻함, 끈적임없음, 보습, 자극없음, 백탁없음, 밀림없음, 지속력, 눈시림없음")
+    근거: str = Field(description="사용자 말에서 그대로 인용한 짧은 문구 (예: '하얗게 안 뜨는')")
+
+
+class ValueArg(BaseModel):
+    값: str = Field(description="피부타입(지성 · 건성 · 복합성 · 민감성 · 중성 · 복합건성 · 복합지성) 또는 피부톤(쿨톤 · 웜톤 · 뉴트럴 · 봄웜 · 여름쿨 · 가을웜)")
+    근거: str = Field(description="사용자 말에서 그대로 인용한 문구 (예: '건조하고 잘 당겨요')")
+
+
+SKIN_TYPES = {"지성", "건성", "복합성", "민감성", "중성", "복합건성", "복합지성"}
+SKIN_TONES = {"쿨톤", "웜톤", "뉴트럴", "봄웜", "여름쿨", "가을웜"}
+
+
+# ── 상태 도우미 ──────────────────────────────────────────────────────────────
+
+def _texts(state: dict) -> list[str]:
+    return user_texts(state.get("messages", []), MEMORY_TURNS)
+
+
+def _current_text(state: dict) -> str:
+    for m in reversed(state.get("messages", [])):
+        if getattr(m, "type", "") == "human":
+            return m.content if isinstance(m.content, str) else str(m.content)
+    return ""
+
+
+def _status(text: str, icon: str = "", done: str = "", group: int = 0, sid: str = ""):
+    """진행 상태 이벤트 (graph/events.py). 같은 sid로 start → done"""
+    from graph.events import emit
+    emit({"type": "status", "id": sid or text, "state": "done" if done else "start", "icon": icon, "text": done or text})
+
+
+def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone_arg) -> dict:
+    """
+    쓰기 전 검사 ① — 반환: {skin_type, skin_tone, skin_type_note, needs_state, rejected}
+    인자를 안 넘기면(None) state의 기존 값. 넘기면 검사 후 통과한 값으로 덮어씀
+    """
+    from graph.nodes import _skin_type_from_answer, _match_skin_tone, _match_skin_type
+    texts = _texts(state)
+    cur = _current_text(state)
+    source = compact(" ".join(texts))
+    rejected = []
+
+    # 피부타입
+    skin_type = state.get("skin_type", "")
+    note = ""
+    if skin_type_arg:
+        v, q = skin_type_arg.get("값", ""), skin_type_arg.get("근거", "")
+        if v not in SKIN_TYPES:
+            rejected.append({"필드": "skin_type", "값": v, "이유": "허용 목록에 없는 피부타입"})
+        elif not q or compact(q) not in source:
+            rejected.append({"필드": "skin_type", "값": v, "이유": "근거 문구가 사용자 말에 없음"})
+        else:
+            word = _match_skin_type(q)
+            if word and word != v:
+                rejected.append({"필드": "skin_type", "값": v, "이유": f"근거 문구는 '{word}'"})
+            else:
+                skin_type = v
+                if not word:   # 묘사형을 해석한 경우 → v1처럼 밝힘
+                    quoted = q if len(q) <= 30 else q[:30] + "…"
+                    note = f"'{quoted}'라고 하셔서 {v} 기준으로 봤어요."
+    # 피부톤
+    skin_tone = state.get("skin_tone", "")
+    if skin_tone_arg:
+        v, q = skin_tone_arg.get("값", ""), skin_tone_arg.get("근거", "")
+        if v not in SKIN_TONES:
+            rejected.append({"필드": "skin_tone", "값": v, "이유": "허용 목록에 없는 피부톤"})
+        elif not q or compact(q) not in source or not _match_skin_tone(q):
+            rejected.append({"필드": "skin_tone", "값": v, "이유": "근거 문구가 사용자 말에 없음"})
+        else:
+            skin_tone = _match_skin_tone(q) or v
+    # 되묻기 답을 에이전트가 넘기지 않았으면 코드가 직접 읽음 (직전에 피부타입을 물었을 때)
+    if not skin_type and "skin_type" in (state.get("asked") or []) and state.get("pending_ask") == "skin_type":
+        st, nt = _skin_type_from_answer(cur)
+        if st:
+            skin_type, note = st, nt
+        skin_tone = skin_tone or _match_skin_tone(cur)
+
+    # 원하는 기준 — v1 추출 함수(intake와 같은 필드별 판별 + 근거 문구 검사 + 표현 사전)를 도구 안에서 부름
+    # (7단계 측정: 에이전트가 넘긴 기준을 그대로 검사하면 intake eval 81/86, v1 추출은 86/86 → v1 추출 사용)
+    # 에이전트가 넘긴 기준은 v1 결과와 다를 때 rejected로 알려 줌
+    needs, quotes, others = extract_needs_v1(state)
+    for n in (needs_arg or []):
+        if n.get("기준") not in needs:
+            rejected.append({"필드": "needs", "기준": n.get("기준"), "근거": n.get("근거"),
+                             "이유": "질문에서 확인되지 않은 기준 (v1 판별 기준)"})
+    needs_state = carry_needs(state, cur, needs, quotes, others, "")
+    return {"skin_type": skin_type, "skin_tone": skin_tone, "skin_type_note": note,
+            "needs_state": needs_state, "rejected": rejected}
+
+
+_V1_CACHE: dict = {}
+
+
+def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
+    """
+    v1 intake와 같은 추출 (IntakeResult 필드 구조 · 같은 프롬프트 · 최근 5턴) → (needs, quotes, other_needs)
+    같은 턴에 도구를 여러 번(병렬 포함) 불러도 LLM은 한 번만 (마지막 사용자 메시지 id로 캐시)
+    """
+    from graph.llm import get_llm
+    from graph.needs import needs_from_breakdown
+    from graph.prompts import IntakeResult, INTAKE_SYSTEM, INTAKE_HUMAN_CONTEXT
+    from graph.memory import is_reference_name
+    from langchain_core.messages import SystemMessage
+    msgs = [m for m in recent_turns(state.get("messages", [])) if getattr(m, "type", "") in ("human", "ai")
+            and not getattr(m, "tool_calls", None)]
+    last = next((m for m in reversed(msgs) if m.type == "human"), None)
+    key = getattr(last, "id", None) or (last.content if last else "")
+    if key in _V1_CACHE:
+        return _V1_CACHE[key]
+    rec = (state.get("last_results") or {}).get("recommend") or {}
+    ctx = INTAKE_HUMAN_CONTEXT.format(
+        recommended_products=", ".join(f"{i}위 {n}" for i, n in enumerate(rec.get("names", []), 1)) or "없음",
+        selected_products="없음", last_query_type="없음")
+    r: IntakeResult = get_llm().with_structured_output(IntakeResult).invoke(
+        [SystemMessage(content=INTAKE_SYSTEM), SystemMessage(content=ctx), *msgs])
+    texts = _texts(state)
+    needs, quotes = needs_from_breakdown(r.needs, texts)
+    out = refine_needs(needs, quotes, r.other_needs, _current_text(state),
+                       [p for p in r.products_mentioned if not is_reference_name(p)])
+    _V1_CACHE[key] = out
+    return out
+
+
+def _block_id(runtime: ToolRuntime) -> int:
+    """이번 턴 블록 번호: 이번 턴에 이미 만든 블록 수 + 이 호출이 마지막 AI 메시지의 몇 번째 도구 호출인지"""
+    st = runtime.state
+    turn = st.get("turn", 0)
+    prev = len([b for b in st.get("blocks", []) if b.get("turn") == turn])
+    calls = []
+    for m in reversed(st.get("messages", [])):
+        if getattr(m, "type", "") == "ai" and getattr(m, "tool_calls", None):
+            calls = [c["id"] for c in m.tool_calls]
+            break
+    idx = calls.index(runtime.tool_call_id) if runtime.tool_call_id in calls else 0
+    return prev + idx + 1
+
+
+def _finish(runtime: ToolRuntime, tool_name: str, result: dict, cond: dict, summary: dict, update: dict) -> Command:
+    """블록을 state에 저장하고, LLM에게는 짧은 구조 요약만"""
+    turn = runtime.state.get("turn", 0)
+    bid = _block_id(runtime)
+    md = result.get("markdown", "")
+    if result.get("notices"):
+        md = "\n".join(f"> ℹ️ {n}" for n in result["notices"]) + "\n\n" + md
+    data = {k: v for k, v in result.get("data", {}).items() if k != "docs"}
+    block = {"id": bid, "turn": turn, "tool": tool_name, "markdown": md, "data": data, "notices": result.get("notices", [])}
+    from graph.events import emit
+    emit({"type": "block", "id": bid, "tool": tool_name, "data": data, "markdown": md, "notices": result.get("notices", [])})
+    summary = {"status": result.get("status", "ok"), "block": bid, **summary}
+    if cond.get("rejected"):
+        summary["rejected"] = cond["rejected"]
+    if result.get("notices"):
+        summary["notices"] = result["notices"]
+    upd = {
+        "blocks": [block],
+        "skin_type": cond["skin_type"], "skin_tone": cond["skin_tone"],
+        **cond["needs_state"],
+        "retrieved_docs": result.get("data", {}).get("docs", []),
+        "pending_ask": "",
+        "messages": [ToolMessage(content=json.dumps(summary, ensure_ascii=False), tool_call_id=runtime.tool_call_id)],
+        **update,
+    }
+    return Command(update=upd)
+
+
+def _ask(runtime: ToolRuntime, kind: str, question: str, candidates: list | None, cond: dict, extra: dict | None = None) -> Command:
+    """꼭 필요한 값이 없음 → 계산하지 않고 되묻기 (종류별 대화에서 1번, state.asked에 기록)"""
+    summary = {"status": "ask", "kind": kind, "question": question, "candidates": candidates or [],
+               "지시": "question을 그대로 사용자에게 전하고 턴을 끝내세요. 다른 도구를 부르지 마세요."}
+    if cond.get("rejected"):
+        summary["rejected"] = cond["rejected"]
+    return Command(update={
+        "asked": [kind], "pending_ask": kind, "ask_question": question,
+        "ask_choices": [c.get("label", "") if isinstance(c, dict) else c for c in candidates or []],
+        "skin_type": cond["skin_type"], "skin_tone": cond["skin_tone"], **cond["needs_state"],
+        **(extra or {}),
+        "messages": [ToolMessage(content=json.dumps(summary, ensure_ascii=False), tool_call_id=runtime.tool_call_id)],
+    })
+
+
+def _dump(x):
+    if x is None:
+        return None
+    if isinstance(x, list):
+        return [i.model_dump() if hasattr(i, "model_dump") else dict(i) for i in x]
+    return x.model_dump() if hasattr(x, "model_dump") else dict(x)
+
+
+def _resolve_names(names: list[str], state: dict) -> dict:
+    """
+    제품 이름 · 지칭 · 앞 결과의 제품 코드 → {resolved, ambiguous, not_found, notices, stale}
+    직전에 모호해서 물었던 후보가 있으면(pending_candidates) 그 안에서 먼저 찾음
+    """
+    from rag.products import resolve_product, most_reviewed
+    from graph.nodes import pick_candidate, _product_name
+    resolved, ambiguous, not_found, notices = [], [], [], []
+    stale = False
+    refs, st = resolve_references(_current_text(state), state.get("last_results") or {}, state.get("turn", 0))
+    asked = state.get("asked") or []
+    pending = state.get("pending_candidates") or []
+    for name in names:
+        name = (name or "").strip()
+        if not name:
+            continue
+        if refs and any(w in name for w in ("위", "그 제품", "그거", "아까")):
+            continue
+        if pending:
+            hit = None
+            for it in pending:
+                c = pick_candidate(name, it["candidates"])
+                if c:
+                    hit = c["goods_no"]; break
+            if hit:
+                resolved.append(hit); continue
+        r = resolve_product(name)
+        if r["status"] == "ok":
+            resolved.append(r["goods_no"])
+        elif r["status"] == "ambiguous":
+            if "ambiguous" in asked:
+                g = most_reviewed([c["goods_no"] for c in r["candidates"]])
+                resolved.append(g)
+                notices.append(f"'{name}'은(는) 리뷰가 가장 많은 {_product_name(g)}(으)로 봤어요.")
+            else:
+                ambiguous.append(r)
+        else:
+            not_found.append(r)
+    resolved = list(dict.fromkeys(refs + resolved))
+    if st and not refs and not resolved:
+        stale = True
+    return {"resolved": resolved, "ambiguous": ambiguous, "not_found": not_found, "notices": notices, "stale": stale}
+
+
+NEEDS_DESC = "원하는 기준 [{기준, 근거}]. 이번 질문에 기준이 없으면 생략(앞 기준을 코드가 이어 씀). 근거는 사용자 말 그대로"
+OTHER_DESC = "8개 밖 기준 (사용자 표현 그대로, 예: ['향 없는', '피지 조절'])"
+
+
+# ── 도구 1: 추천 ─────────────────────────────────────────────────────────────
+
+@tool
+def recommend_sunscreen(
+    runtime: ToolRuntime,
+    needs: Annotated[list[NeedArg] | None, NEEDS_DESC] = None,
+    other_needs: Annotated[list[str] | None, OTHER_DESC] = None,
+    skin_type: Annotated[ValueArg | None, "피부타입과 근거 문구. 이번에 말하지 않았으면 생략"] = None,
+    skin_tone: Annotated[ValueArg | None, "피부톤과 근거 문구. 말하지 않았으면 생략"] = None,
+    exclude: Annotated[list[str] | None, "빼고 추천할 제품 코드 · 이름 ('다른 거 추천해줘'면 생략 — 코드가 이미 추천한 것을 뺌)"] = None,
+) -> Command:
+    """올리브영 선크림 30개 중 5개 추천. 순위 · 숫자는 코드가 정한다 (전체 사용자 리뷰 긍정률 기준)."""
+    from graph.nodes import wants_other_products, ASK_SKIN_PROMPT, ASK_SKIN_AND_NEEDS_PROMPT
+    st = runtime.state
+    _status("조건을 확인하는 중…", "🔎", sid="cond")
+    cond = check_conditions(st, _dump(needs), other_needs, _dump(skin_type), _dump(skin_tone))
+    ns = cond["needs_state"]
+    _status("", "🔎", done="조건 확인 · " + " · ".join(
+        [x for x in [cond["skin_type"] or "피부타입 모름", cond["skin_tone"]] if x]
+        + [NEEDS_BY_KEY[n].label for n in ns.get("user_needs", [])] + ns.get("other_needs", [])), sid="cond")
+    for r in cond["rejected"]:
+        _status(f"⚠️ '{r.get('근거') or r.get('값')}'은(는) 쓰지 않았어요: {r['이유']}", "⚠️", sid=f"rej{r.get('근거')}")
+        _status("", "⚠️", done=f"'{r.get('근거') or r.get('값')}'은(는) 쓰지 않았어요: {r['이유']}", sid=f"rej{r.get('근거')}")
+    asked = st.get("asked") or []
+    if not cond["skin_type"] and "skin_type" not in asked:
+        with_needs = not ns.get("user_needs") and not ns.get("other_needs")
+        return _ask(runtime, "skin_type", ASK_SKIN_AND_NEEDS_PROMPT if with_needs else ASK_SKIN_PROMPT, [], cond)
+    excl = []
+    if wants_other_products(_current_text(st)) or exclude:
+        excl = list(st.get("recommended_products") or [])
+        from rag.products import resolve_product
+        for e in exclude or []:
+            r = resolve_product(e)
+            if r["status"] == "ok":
+                excl.append(r["goods_no"])
+    res = T.recommend(
+        skin_type=cond["skin_type"], skin_tone=cond["skin_tone"], needs=ns.get("user_needs", []),
+        other_needs=ns.get("other_needs", []), exclude=excl, question=_current_text(st),
+        skin_type_note=cond["skin_type_note"], needs_carried=ns.get("needs_carried", False),
+    )
+    d = res.get("data", {})
+    summary = {"tool": "recommend", "products": [{"rank": it["rank"], "goods_no": it["goods_no"], "name": it["name"]}
+                                                  for it in d.get("items", [])]}
+    turn = st.get("turn", 0)
+    update = {
+        "recommended_products": d.get("goods_nos", []),
+        "last_results": {"recommend": {"goods_nos": d.get("goods_nos", []),
+                                       "names": [it["name"] for it in d.get("items", [])],
+                                       "needs": d.get("needs", []), "turn": turn}},
+    }
+    return _finish(runtime, "recommend", res, cond, summary, update)
+
+
+# ── 도구 2: 비교 ─────────────────────────────────────────────────────────────
+
+@tool
+def compare_products(
+    runtime: ToolRuntime,
+    products: Annotated[list[str], "비교할 제품: 사용자가 말한 이름 그대로 또는 앞선 도구 결과의 제품 코드"],
+    needs: Annotated[list[NeedArg] | None, NEEDS_DESC] = None,
+    other_needs: Annotated[list[str] | None, OTHER_DESC] = None,
+    skin_type: Annotated[ValueArg | None, "피부타입과 근거 문구 (예시 리뷰에만 씀)"] = None,
+    skin_tone: Annotated[ValueArg | None, "피부톤과 근거 문구"] = None,
+) -> Command:
+    """두 제품 이상 비교. 기준별 우세 / 약간 우세 / 비슷 판정은 코드가 전체 사용자 리뷰 숫자로 정한다."""
+    from graph.nodes import _product_name, ASK_COMPARE_PROMPT
+    from rag.products import ask_ambiguous_question
+    st = runtime.state
+    cond = check_conditions(st, _dump(needs), other_needs, _dump(skin_type), _dump(skin_tone))
+    r = _resolve_names(products, st)
+    if r["stale"]:
+        return _plain(runtime, cond, "stale", "말씀하신 제품이 최근 대화에서 찾을 수 없어요. 제품 이름을 다시 알려주세요.")
+    if r["ambiguous"]:
+        items = r["ambiguous"]
+        return _ask(runtime, "ambiguous", ask_ambiguous_question(items),
+                    [c for it in items for c in it["candidates"]], cond, {"pending_candidates": items})
+    goods = r["resolved"]
+    if r["not_found"] and not goods:
+        return _plain(runtime, cond, "not_found", " ".join(
+            f"'{x['query']}'은(는) 수집한 올리브영 선크림 30개 제품에 없어요." for x in r["not_found"]))
+    if len(goods) < 2:
+        if "compare_products" not in (st.get("asked") or []):
+            q = f"{_product_name(goods[0])}와(과) 비교할 제품을 알려주세요." if goods else ASK_COMPARE_PROMPT
+            return _ask(runtime, "compare_products", q, [], cond, {"pending_goods": goods})
+        if goods:   # 이미 물었는데도 1개 → 그 제품 요약
+            return _summarize_one(runtime, st, cond, goods[0], r["notices"] + ["비교할 제품이 하나뿐이라 그 제품 요약으로 답했어요."])
+    ns = cond["needs_state"]
+    res = T.compare(goods_nos=goods, needs=ns.get("user_needs", []), other_needs=ns.get("other_needs", []),
+                    skin_type=cond["skin_type"], skin_tone=cond["skin_tone"], question=_current_text(st),
+                    skin_type_note=cond["skin_type_note"], extra_notices=r["notices"])
+    d = res.get("data", {})
+    summary = {"tool": "compare", "products": d.get("products", []),
+               "verdicts": [{"기준": x["axis"], "판정": x["verdict"], "우세": x.get("winner_name", "")} for x in d.get("rows", [])]}
+    update = {"last_results": {"compare": {"goods_nos": goods, "names": [p["name"] for p in d.get("products", [])],
+                                           "turn": st.get("turn", 0)}},
+              "pending_candidates": [], "pending_goods": []}
+    return _finish(runtime, "compare", res, cond, summary, update)
+
+
+# ── 도구 3: 제품 평가 요약 ───────────────────────────────────────────────────
+
+def _summarize_one(runtime, st, cond, goods_no, notices):
+    from graph.nodes import _product_name
+    ns = cond["needs_state"]
+    res = T.summarize(goods_no=goods_no, skin_type=cond["skin_type"], skin_tone=cond["skin_tone"],
+                      needs=ns.get("user_needs", []), other_needs=ns.get("other_needs", []),
+                      question=_current_text(st), asked_now=not ns.get("needs_carried", False),
+                      skin_type_note=cond["skin_type_note"], extra_notices=notices)
+    d = res.get("data", {})
+    summary = {"tool": "summarize", "product": {"goods_no": goods_no, "name": d.get("name")},
+               "condition": d.get("condition")}
+    update = {"last_results": {"summarize": {"goods_no": goods_no, "name": d.get("name"), "turn": st.get("turn", 0)}},
+              "pending_candidates": [], "pending_goods": []}
+    return _finish(runtime, "summarize", res, cond, summary, update)
+
+
+def _plain(runtime, cond, status, text):
+    """제품 없음 · 기억 범위 밖 — 코드가 정한 안내를 블록으로"""
+    res = {"status": status, "data": {"tool": status}, "markdown": f"> ℹ️ {text}", "notices": []}
+    return _finish(runtime, status, res, cond, {"tool": status, "message": text}, {})
+
+
+@tool
+def summarize_product(
+    runtime: ToolRuntime,
+    product: Annotated[str, "요약할 제품: 사용자가 말한 이름 그대로 또는 앞선 도구 결과의 제품 코드"],
+    needs: Annotated[list[NeedArg] | None, NEEDS_DESC] = None,
+    other_needs: Annotated[list[str] | None, OTHER_DESC] = None,
+    skin_type: Annotated[ValueArg | None, "피부타입과 근거 문구 (말했으면 그 사용자 리뷰로 요약)"] = None,
+    skin_tone: Annotated[ValueArg | None, "피부톤과 근거 문구"] = None,
+) -> Command:
+    """한 제품의 리뷰만 요약 (평가 요약). 기준별 숫자는 코드가 붙인다. 피부타입이 없어도 묻지 않는다."""
+    from rag.products import ask_ambiguous_question
+    st = runtime.state
+    cond = check_conditions(st, _dump(needs), other_needs, _dump(skin_type), _dump(skin_tone))
+    r = _resolve_names([product], st)
+    if r["stale"]:
+        return _plain(runtime, cond, "stale", "말씀하신 제품이 최근 대화에서 찾을 수 없어요. 제품 이름을 다시 알려주세요.")
+    if r["ambiguous"]:
+        items = r["ambiguous"]
+        return _ask(runtime, "ambiguous", ask_ambiguous_question(items),
+                    [c for it in items for c in it["candidates"]], cond, {"pending_candidates": items})
+    if not r["resolved"]:
+        nf = r["not_found"][0] if r["not_found"] else {"query": product, "similar": []}
+        msg = f"'{nf['query']}'은(는) 수집한 올리브영 선크림 30개 제품에 없어요."
+        if nf.get("similar"):
+            msg += " 비슷한 이름: " + ", ".join(nf["similar"])
+        return _plain(runtime, cond, "not_found", msg)
+    return _summarize_one(runtime, st, cond, r["resolved"][0], r["notices"])
+
+
+AGENT_TOOLS = [recommend_sunscreen, compare_products, summarize_product]

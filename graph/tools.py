@@ -147,6 +147,20 @@ def other_need_notices(other_needs: list[str], judged: dict | None = None) -> li
 
 # ── 추천 ─────────────────────────────────────────────────────────────────────
 
+def say_recommend(skin_type: str, skin_tone: str, needs: list[str], other_needs: list[str]) -> str:
+    """답변 첫 줄 (코드 템플릿): 이해한 조건을 한 문장으로"""
+    from graph.needs_lexicon import NEEDS_BY_KEY
+    who = " ".join(x for x in (skin_type, skin_tone) if x)
+    want = ", ".join([NEEDS_BY_KEY[n].label for n in needs] + list(other_needs or []))
+    if who and want:
+        return f"{who} 피부에 '{want}'을 찾으시는군요. 전체 리뷰 기준으로 골라 봤어요."
+    if want:
+        return f"'{want}'을 찾으시는군요. 전체 리뷰 기준으로 골라 봤어요."
+    if who:
+        return f"{who} 피부에 맞는 선크림을 찾으시는군요. 전체 평가가 좋은 순으로 골라 봤어요."
+    return "전체 평가가 좋은 순으로 골라 봤어요."
+
+
 TENDENCY_Z = 2.0   # 피부타입이 특히 자주 말하는 기준으로 볼 z 하한
 
 
@@ -189,12 +203,16 @@ def recommend(
     needs = [n for n in (needs or []) if n in NEEDS_BY_KEY]
     other_needs = list(other_needs or [])
     excl = set(exclude or [])
+    from graph.events import start, done
+    sid = start("📊", "30개 제품에 점수를 매기는 중…")
     ranked = [(g, sc) for g, sc in rank_products(needs, extra_z=extra_z) if g not in excl]
     top = ranked[:top_k]
+    done(sid, "📊", "30개 제품 점수 계산 완료")
     if not top:
         return {"status": "insufficient", "data": {}, "markdown": "", "notices": ["추천할 제품이 더 없어요."]}
 
     ladder = review_ladder(skin_type, skin_tone)
+    sid = start("📝", f"상위 {len(top)}개 제품의 {ladder[0][2]} 리뷰를 찾는 중…")
     qv = vec_str(question or " ".join(needs) or "선크림")
     items = []
     all_docs = []
@@ -226,6 +244,8 @@ def recommend(
             "docs": docs,
         })
 
+    done(sid, "📝", f"{ladder[0][2]} 리뷰 {len(all_docs)}건 확인")
+    sid = start("✍️", "제품별 설명을 정리하는 중…")
     # LLM: 제품별 설명 문장 (구조화 출력 1번)
     blocks = []
     for it in items:
@@ -250,6 +270,7 @@ def recommend(
         closing = res.closing
     except Exception:
         pass
+    done(sid, "✍️", "제품별 설명 정리 완료")
     for it in items:
         t = texts.get(it["goods_no"])
         it["one_line"] = t.one_line if t else "리뷰 요약을 만들지 못했어요"
@@ -322,6 +343,7 @@ def recommend(
             "tool": "recommend", "title": title, "subtitle": subtitle, "items": data_items,
             "needs": needs, "other_needs": other_needs, "skin_type": skin_type, "skin_tone": skin_tone,
             "goods_nos": [it["goods_no"] for it in items], "closing": closing, "suggest": suggest,
+            "say": say_recommend(skin_type, skin_tone, needs, other_needs),
             "docs": all_docs,
         },
         "markdown": "\n".join(lines).strip(),
@@ -429,6 +451,9 @@ def compare(
     extra_judgments = extra_judgments or {}
     metas = {g: product_meta(g) for g in goods_nos}
     axes, auto = compare_axes(needs, [o for o in other_needs if o not in extra_judgments])
+    from graph.events import start, done
+    pair = " · ".join(metas[g]["name"].split()[0] for g in goods_nos)
+    sid = start("⚖️", f"{pair}를 비교하는 중…")
 
     rows = []
     if auto:
@@ -451,6 +476,8 @@ def compare(
     for ax, j in extra_judgments.items():
         rows.append(("instant", ax, j))
 
+    done(sid, "⚖️", f"{pair} 판정 완료 ({len(rows)}개 기준)")
+    sid = start("✍️", "결론을 정리하는 중…")
     # 예시 리뷰 (내 피부타입 → 넓힘): 기준마다 긍정 2 + 부정 2
     ladder = review_ladder(skin_type, skin_tone)
     qv = vec_str(question or "선크림 비교")
@@ -512,6 +539,7 @@ def compare(
                 rows[i] = (k, ax, {"basis": "리뷰 요약(LLM)", "verdict": "비슷", "winner": None,
                                    "reason": "판정하지 못했어요", "cells": {g: "—" for g in goods_nos}, "values": {}})
 
+    done(sid, "✍️", "결론 정리 완료")
     # 표 (코드)
     names = [metas[g]["name"] for g in goods_nos]
     lines = [f"## ⚖️ {' vs '.join(names)}",
@@ -566,6 +594,7 @@ def compare(
             "tool": "compare", "products": [{"goods_no": g, "name": metas[g]["name"]} for g in goods_nos],
             "rows": data_rows, "auto_axes": auto, "note": note, "best_for": best_for, "conclusion": conclusion,
             "suggest": suggest, "docs": all_docs, "memo": {"goods_nos": goods_nos, "names": names},
+            "say": f"{' vs '.join(names)}, 전체 사용자 리뷰 숫자로 비교해 봤어요.",
         },
         "markdown": "\n".join(lines).strip(),
         "notices": notices,
@@ -609,6 +638,8 @@ def summarize(
     meta = product_meta(goods_no)
     qv = vec_str(question or meta["name"])
 
+    from graph.events import start, done
+    sid = start("🔎", f"{meta['name']} 리뷰를 모으는 중…")
     # 조건 사다리
     ladder = review_ladder(skin_type, skin_tone)
     level = ladder[-1]
@@ -658,6 +689,8 @@ def summarize(
     focus_metrics = [metric(goods_no, n) for n in needs]
     stats = focus_metrics + rest
 
+    done(sid, "🔎", f"{meta['name']} · {cond_label} 리뷰 {len(docs)}건 확인")
+    sid = start("✍️", "리뷰를 요약하는 중…")
     # LLM 요약 1번
     reviews_txt = "\n".join(
         f"- [{d.metadata.get('aspect_label') or ('평점 ' + str(d.metadata.get('score')))}] {' '.join(d.page_content.split())[:160]}"
@@ -675,6 +708,7 @@ def summarize(
     except Exception:
         focus_line, pros, cons, others, overall = "", [], [], "", "요약을 만들지 못했어요."
 
+    done(sid, "✍️", "요약 완료")
     notices = []
     if skin_type_note:
         notices.append(skin_type_note)
@@ -730,6 +764,7 @@ def summarize(
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
             "suggest": suggest, "docs": docs,
             "memo": {"goods_no": goods_no, "name": meta["name"]},
+            "say": f"{meta['name']} 리뷰를 정리해 봤어요.",
         },
         "markdown": "\n".join(lines).strip(),
         "notices": notices,

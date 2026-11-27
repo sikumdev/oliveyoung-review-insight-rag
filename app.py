@@ -24,6 +24,7 @@ langgraph dev 전용 진입점
 """
 
 from graph.main_graph import build_graph
+from graph.agent_graph import build_agent_graph
 from rag.retriever import get_embeddings, load_review_summary, load_product_stats
 
 # ── 서버 시작 시 워밍업 ──────────────────────────────────────────────────────
@@ -39,4 +40,5 @@ except Exception as e:
 
 # langgraph dev가 자체 체크포인터를 주입
 # → checkpointer=None으로 빌드 (MemorySaver 중복 방지)
-graph = build_graph(checkpointer=None)
+graph = build_graph(checkpointer=None)          # 워크플로 (v1)
+agent = build_agent_graph(checkpointer=None)    # 에이전트 (v2) — 같은 도구 함수를 씀

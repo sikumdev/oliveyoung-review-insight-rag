@@ -1,6 +1,7 @@
 {
     "graphs": {
-        "oliveyoung_chatbot": "./app.py:graph"
+        "oliveyoung_chatbot": "./app.py:graph",
+        "oliveyoung_agent": "./app.py:agent"
     },
     "env": "./.env",
     "python_version": "3.11",
