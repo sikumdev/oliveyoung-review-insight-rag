@@ -23,12 +23,14 @@ from graph.prompts import (
     SKIN_TYPE_EXTRACT_SYSTEM,
     PRODUCTS_EXTRACT_SYSTEM,
 )
+from graph.needs import needs_from_breakdown, refine_needs, carry_needs
+from graph.needs_lexicon import NEEDS_BY_KEY
 from graph.subgraphs.recommend import run_recommend_subgraph
 from graph.subgraphs.compare import run_compare_subgraph
 from graph.subgraphs.filter import run_filter_subgraph
 from rag.retriever import (
-    SKIN_TYPE_MAP, AXES_TO_ASPECT, NEEDS_TO_STAT,
-    load_review_summary, load_product_stats,
+    SKIN_TYPE_MAP, SKIN_TONE_MAP, AXES_TO_ASPECT, NEEDS_TO_STAT,
+    normalize_skin_type, load_review_summary, load_product_stats,
 )
 
 # ── LLM 싱글톤 (graph/llm.py에서 관리) ──────────────────────────────────────
@@ -73,27 +75,42 @@ def intake_node(state: GraphState) -> dict:
     # 새 질문(rewrite_count == 0)이면 0 유지
     is_rewrite = state.get("rewrite_count", 0) > 0
 
-    # follow_up / refine은 이전 skin_type, skin_tone 보존
-    # 그 외 새 질문(추천/비교/필터해석)은 새로 추출한 값만 사용
-    skin_type = result.skin_type
-    skin_tone = result.skin_tone
+    # 피부타입·피부톤은 대화가 끝날 때까지 기억 (질문 유형과 무관)
+    # - 이번 질문에서 새로 말했으면 덮어쓰기
+    # - 말하지 않았으면 기존 값 유지 (최근 6개 메시지 밖으로 밀려도, rewrite 루프로 재진입해도 유지)
+    # - 허용 목록 밖의 값(예: "전체", "모름")은 버림 → "전체"는 가중치 내부 대체값으로만 쓰임
+    skin_type = _valid_skin_type(result.skin_type) or state.get("skin_type", "")
+    skin_tone = result.skin_tone if result.skin_tone in SKIN_TONE_MAP else ""
+    skin_tone = skin_tone or state.get("skin_tone", "")
 
-    if result.query_type in ("follow_up", "refine"):
-        if not skin_type:
-            skin_type = state.get("skin_type", "")
-        if not skin_tone:
-            skin_tone = state.get("skin_tone", "")
+    # 되묻기는 대화에서 1번만: 이미 물었으면(skin_asked) 답이 "모름"이었어도 다시 묻지 않음
+    needs_skin_type = (
+        result.needs_skin_type
+        and not skin_type
+        and not skin_tone
+        and not state.get("skin_asked", False)
+    )
 
-    # 방어 로직: skin_type이나 skin_tone 있으면 needs_skin_type=False
-    needs_skin_type = result.needs_skin_type and not skin_type and not skin_tone
+    # 8개 기준 필드 → user_needs 목록 (다음 노드가 쓰는 형태 그대로)
+    # 근거 문구가 사용자 말에 실제로 없으면 그 기준은 버림
+    user_texts = [
+        m.content for m in [*state["messages"][-6:], *rewrite_hint]
+        if getattr(m, "type", "") == "human" and isinstance(m.content, str)
+    ]
+    user_needs, quotes = needs_from_breakdown(result.needs, user_texts)
+    current_text = user_texts[-1] if user_texts else ""
+    user_needs, quotes, other_needs = refine_needs(
+        user_needs, quotes, result.other_needs, current_text, result.products_mentioned,
+    )
+    needs_state = carry_needs(state, current_text, user_needs, quotes, other_needs, result.query_type)
 
     return {
+        **needs_state,
         "query_type":         result.query_type,
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,
         "skin_tone":          skin_tone,
         "products_mentioned": result.products_mentioned,
-        "user_needs":         result.user_needs,
         "last_query_type":    state.get("query_type", ""),
         "rewrite_count":      state.get("rewrite_count", 0) if is_rewrite else 0,
         "review_insights":    {},
@@ -103,57 +120,80 @@ def intake_node(state: GraphState) -> dict:
 
 # ── 노드 2: ask_skin_type_node ───────────────────────────────────────────────
 
-def _ask_prompt(state: GraphState) -> str:
-    """
-    상황에 맞는 질문 생성
-    - 피부타입 없고 피부톤 있음  → 피부타입만 질문
-    - 피부타입 있고 피부톤 없음  → 피부톤만 질문
-    - 둘 다 없음                 → 둘 다 질문 (피부톤은 몰라도 됨)
-    """
-    has_skin_type = bool(state.get("skin_type", ""))
-    has_skin_tone = bool(state.get("skin_tone", ""))
+ASK_SKIN_PROMPT = (
+    "피부타입을 알려주세요 (예: 지성, 건성, 복합성). 피부톤도 알면 같이 적어 주세요.\n"
+    "모르면 '모름'이라고 해도 괜찮아요."
+)
 
-    if has_skin_type and not has_skin_tone:
-        return "퍼스널컬러나 피부톤을 알고 계신가요? (쿨톤 / 웜톤 / 여름쿨 / 봄웜 / 가을웜 / 모름)"
-    if not has_skin_type and has_skin_tone:
-        return "피부타입을 알려주세요! (지성 / 건성 / 복합성 / 민감성 / 중성)"
-    # 둘 다 없음
-    return (
-        "피부타입과 피부톤을 알려주시면 더 정확하게 추천해드릴 수 있어요!\n"
-        "피부타입: 지성 / 건성 / 복합성 / 민감성 / 중성\n"
-        "피부톤: 쿨톤 / 웜톤 / 여름쿨 / 봄웜 / 가을웜 (몰라도 괜찮아요)"
-    )
+# LLM이 돌려줄 수 있는 피부타입 (그 밖의 값, "모름" 포함은 피부타입 없음으로 처리)
+_LLM_SKIN_TYPES = {"지성", "건성", "복합성", "민감성", "중성", "복합건성", "복합지성"}
+_UNKNOWN_WORDS  = ("모름", "몰라", "모르겠", "모르는", "글쎄")
+# 피부톤 단어를 지운 뒤 이것만 남으면 "피부톤만 답함"으로 봄
+_TONE_ONLY_REST = {"", "이에요", "예요", "에요", "이요", "요", "입니다", "이고", "인데", "인데요", "이야", "임", "이"}
+
+
+def _is_tone_only(text: str) -> bool:
+    """'웜톤이에요'처럼 피부톤 말고는 내용이 없는 답인지"""
+    if not _match_skin_tone(text):
+        return False
+    rest = text
+    for kw in sorted(_TONE_KEYWORDS_ALL, key=len, reverse=True):
+        rest = rest.replace(kw, "")
+    rest = "".join(ch for ch in rest if ch.isalnum() or "가" <= ch <= "힣")
+    return rest in _TONE_ONLY_REST
+
+
+def _skin_type_from_answer(text: str) -> tuple[str, str]:
+    """
+    되묻기 답 → (피부타입, 답변에 밝힐 해석 문장)
+    피부타입을 정할 수 없으면 ("", "") = "모름" — 지어내지 않음
+
+    1. 빈 값                    → 모름 (LLM 안 씀)
+    2. 피부타입 단어 있음       → 그대로 (LLM 안 씀)
+    3. "모름"류 / 피부톤만 답함  → 모름 (LLM 안 씀)
+    4. 그 밖(묘사형 "건조하고 잘 당겨요") → LLM이 해석. 확실하지 않으면 "모름"
+       해석했으면 어떻게 해석했는지 답변에 밝힐 문장을 함께 반환
+    """
+    if not text:
+        return "", ""
+    matched = _match_skin_type(text)
+    if matched:
+        return matched, ""
+    if any(w in text for w in _UNKNOWN_WORDS) or _is_tone_only(text):
+        return "", ""
+
+    response = get_llm().invoke([
+        {"role": "system", "content": SKIN_TYPE_EXTRACT_SYSTEM},
+        {"role": "human",  "content": text},
+    ])
+    result = response.text.strip()  # .text: content가 문자열/블록 목록 어느 쪽이어도 문자열로 (langgraph-api 0.19 서버에서 목록으로 옴)
+    if result not in _LLM_SKIN_TYPES:
+        return "", ""
+    quoted = text if len(text) <= 30 else text[:30] + "…"
+    return result, f"'{quoted}'라고 하셔서 {result} 기준으로 봤어요."
 
 
 def ask_skin_type_node(state: GraphState) -> dict:
-    prompt_msg = _ask_prompt(state)
-    user_answer = interrupt(prompt_msg)
-    text = str(user_answer)
+    """
+    피부타입 되묻기 — 대화에서 최대 1번 (skin_asked)
+    답에서 피부타입을 정하지 못하면 다시 묻지 않고 "모름"(skin_type="")으로 진행
+    → 아래 단계는 전체 사용자 기준으로 답하고, 답변에 그 사실을 밝힘
+    """
+    text = str(interrupt(ASK_SKIN_PROMPT) or "").strip()
 
-    # 피부타입 추출
-    skin_type = state.get("skin_type", "")
-    if not skin_type:
-        skin_type = _match_skin_type(text)
-        if not skin_type:
-            valid_types = list(SKIN_TYPE_MAP.keys())
-            response = get_llm().invoke([
-                {"role": "system", "content": SKIN_TYPE_EXTRACT_SYSTEM},
-                {"role": "human",  "content": text},
-            ])
-            result = response.text.strip()  # .text: content가 문자열/블록 목록 어느 쪽이어도 문자열로 (langgraph-api 0.19 서버에서 목록으로 옴)
-            skin_type = result if result in valid_types else ""
+    skin_type, note = _skin_type_from_answer(text)
+    skin_tone = _match_skin_tone(text) or state.get("skin_tone", "")
 
-    # 피부톤 추출
-    skin_tone = state.get("skin_tone", "")
-    if not skin_tone:
-        skin_tone = _match_skin_tone(text)
-
-    return {
+    update = {
         "skin_type":       skin_type,
         "skin_tone":       skin_tone,
+        "skin_type_note":  note,
+        "skin_asked":      True,
         "needs_skin_type": False,
-        "messages":        [HumanMessage(content=text)],
     }
+    if text:  # 빈 답은 대화 기록에 빈 말풍선으로 남기지 않음
+        update["messages"] = [HumanMessage(content=text)]
+    return update
 
 
 # ── 노드 3: ask_compare_product_node ────────────────────────────────────────
@@ -280,7 +320,7 @@ def generate_answer_node(state: GraphState) -> dict:
 
     # skin_type / skin_tone → generate 프롬프트에 전달
     # LLM이 유저 피부 조건을 인식하고 주의 항목에서 모순 방지
-    skin_type = state.get("skin_type", "") or "미입력"
+    skin_type = state.get("skin_type", "") or "모름 (전체 사용자 기준)"
     skin_tone = state.get("skin_tone", "") or "미입력"
 
     # structured_output으로 answer + recommended 동시 추출 (원칙 ② 준수)
@@ -324,10 +364,45 @@ def generate_answer_node(state: GraphState) -> dict:
     else:
         answer = _inject_mention_stats(result.answer, review_insights, priority)
 
+    notices = _answer_notices(state)
+    if notices:
+        answer = "\n".join(f"> ℹ️ {n}" for n in notices) + "\n\n" + answer
+
     return {
         "messages":             [AIMessage(content=answer)],
         "recommended_products": merged,
+        "skin_type_note":       "",  # 해석 안내는 되묻기 직후 답변에서 한 번만
     }
+
+
+def _answer_notices(state: GraphState) -> list[str]:
+    """
+    답변 맨 위에 코드가 고정으로 붙이는 안내 (LLM이 빠뜨리지 않게)
+    1. 되묻기 답을 해석했으면 어떻게 해석했는지
+    2. 피부타입 없이 답했으면 그 사실 (추천·필터해석·refine만 / 비교는 원래 전체 사용자 기준)
+    3. 8개 밖 기준이 있으면 집계 데이터가 없다는 것
+    """
+    notices = []
+    query_type = state.get("query_type", "")
+    if state.get("skin_type_note"):
+        notices.append(state["skin_type_note"])
+    if not state.get("skin_type") and query_type in ("추천", "필터해석", "refine"):
+        tone = state.get("skin_tone", "")
+        if tone and query_type == "추천":    # recommend.py 케이스 4: 피부톤 리뷰로 제품 선정
+            notices.append(f"피부타입 없이 {tone} 사용자 리뷰 기준으로 답했어요.")
+        elif tone:                            # filter.py: 피부톤 리뷰 + 제품 전체 리뷰가 섞임
+            notices.append(f"피부타입 없이 답했어요 ({tone} 사용자 리뷰 일부 반영).")
+        else:
+            notices.append("피부타입 없이 전체 사용자 기준으로 답했어요.")
+    if state.get("needs_carried") and state.get("user_needs"):
+        labels = ", ".join(f"'{NEEDS_BY_KEY[n].label}'" for n in state["user_needs"] if n in NEEDS_BY_KEY)
+        notices.append(f"앞에서 말씀하신 {labels} 기준으로 봤어요.")
+    other = [n.replace("선크림", "").strip() for n in state.get("other_needs", [])]
+    other = [n for n in dict.fromkeys(other) if n]
+    if other and query_type != "비교":
+        quoted = ", ".join(f"'{n}'" for n in other)
+        notices.append(f"{quoted} 기준은 집계 데이터가 없어 리뷰 일부로만 답했어요.")
+    return notices
 
 
 # ── 노드 9: rewrite_query_node ───────────────────────────────────────────────
@@ -379,26 +454,39 @@ def _get_last_human_message(state: GraphState) -> str:
 
 
 def _match_skin_type(text: str) -> str:
-    """키워드 매칭으로 피부타입 추출 (LLM 없음)"""
-    for label in SKIN_TYPE_MAP:
+    """
+    키워드 매칭으로 피부타입 추출 (LLM 없음)
+    긴 단어부터 확인: "복합건성"이 안에 든 "건성"에 먼저 걸려 건성이 되는 것 방지
+    반환은 정식 이름 ("복합" → "복합성", "민감" → "민감성")
+    """
+    for label in sorted(SKIN_TYPE_MAP, key=len, reverse=True):
         if label in text:
-            return label
+            return normalize_skin_type(label)
     return ""
+
+
+def _valid_skin_type(value: str) -> str:
+    """intake LLM이 뽑은 피부타입 검증: SKIN_TYPE_MAP에 있는 값만 (정식 이름으로), 그 밖("전체", "모름" 등)은 버림"""
+    value = (value or "").strip()
+    return normalize_skin_type(value) if value in SKIN_TYPE_MAP else ""
+
+
+# 구어체 포함 피부톤 키워드
+_TONE_KEYWORDS = {
+    "여름쿨": ["여름쿨", "여쿨"],
+    "봄웜":   ["봄웜"],
+    "가을웜": ["가을웜", "갈웜"],
+    "쿨톤":   ["쿨톤", "파란끼", "분홍빛"],
+    "웜톤":   ["웜톤", "노란끼", "황톤", "노르스름"],
+    "뉴트럴": ["뉴트럴"],
+    "모름":   ["모름", "몰라", "모르겠"],
+}
+_TONE_KEYWORDS_ALL = [kw for tone, kws in _TONE_KEYWORDS.items() if tone != "모름" for kw in kws]
 
 
 def _match_skin_tone(text: str) -> str:
     """키워드 매칭으로 피부톤 추출 (LLM 없음)"""
-    # 구어체 포함 매핑
-    tone_keywords = {
-        "여름쿨": ["여름쿨", "여쿨"],
-        "봄웜":   ["봄웜"],
-        "가을웜": ["가을웜", "갈웜"],
-        "쿨톤":   ["쿨톤", "파란끼", "분홍빛"],
-        "웜톤":   ["웜톤", "노란끼", "황톤", "노르스름"],
-        "뉴트럴": ["뉴트럴"],
-        "모름":   ["모름", "몰라", "모르겠"],
-    }
-    for tone, keywords in tone_keywords.items():
+    for tone, keywords in _TONE_KEYWORDS.items():
         for kw in keywords:
             if kw in text:
                 # "모름"은 빈 문자열로 처리 (피부톤 없이 진행)
@@ -586,6 +674,9 @@ def _build_compare_table(judgments: list, product_summaries: list) -> str:
                 v = values.get(n) or {}
                 pos, mention = v.get("pos"), v.get("mention", 0)
                 cells.append(f"{int(pos * 100)}% ({mention}건)" if pos is not None and mention >= 5 else "언급 부족")
+            elif j.get("basis") == "올리브영 공식":
+                score = (values.get(n) or {}).get("score")
+                cells.append(f"공식 {int(score * 100)}%" if score is not None else "점수 없음")
             else:
                 text = llm_cells.get((n, axis), "")
                 cells.append(text[:20] + ("…" if len(text) > 20 else ""))
@@ -593,9 +684,17 @@ def _build_compare_table(judgments: list, product_summaries: list) -> str:
             verdict = "🤝 무승부"
         else:
             verdict = f"✅ {j.get('winner', '')}"
+        if j.get("basis") == "리뷰 요약(LLM)":
+            verdict += " (집계 데이터 없음 · 리뷰 요약 기준)"
         lines.append(f"| {axis} | " + " | ".join(cells) + f" | {verdict} |")
 
     basis_note = "> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 (언급 수). 차이 5%p 미만은 무승부"
+    official = [j.get("axis", "") for j in judgments if j.get("basis") == "올리브영 공식"]
+    if official:
+        basis_note += (
+            f"\n> {', '.join(official)}: '공식 N%' = 올리브영 공식 {', '.join(official)} 점수"
+            " (리뷰 설문 '아주 만족해요' 비율). 차이 5%p 미만은 무승부"
+        )
     return "\n".join(lines) + "\n\n" + basis_note
 
 
@@ -691,11 +790,11 @@ def _format_insights(insights: dict, skin_type: str = "", skin_tone: str = "") -
             header += f" · 리뷰 {rev_count:,}개"
         lines.append(header)
 
-        # 발림성 / 순함 바 차트
+        # 발림성 / 순함 바 차트 — 리뷰 집계가 아닌 올리브영 공식 통계라 출처를 밝힘
         if spread is not None:
-            lines.append(f"  발림성 {_bar(spread)}")
+            lines.append(f"  올리브영 공식 발림성 {_bar(spread)}")
         if mild is not None:
-            lines.append(f"  순함   {_bar(mild)}")
+            lines.append(f"  올리브영 공식 순함   {_bar(mild)}")
 
         # mention 수치 — RAG Grounding 근거 표시
         # product_stats에서 가장 많이 언급된 aspect top2 표시

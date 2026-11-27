@@ -10,7 +10,8 @@ graph/subgraphs/recommend.py
        → product_stats 스코어링 + skin_type + skin_tone 필터 샘플링
 
     3. 피부타입 X / 피부톤 X
-       → intake에서 needs_skin_type=True → interrupt (ask_skin)
+       → intake에서 needs_skin_type=True → interrupt (ask_skin, 대화에서 1번만)
+       → 그래도 없으면("모름") 전체 사용자 가중치로 스코어링 (calculate_weights)
 
     4. 피부타입 X / 피부톤 O  ← 핵심 개선
        → product_stats 스코어링 스킵

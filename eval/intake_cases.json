@@ -1,0 +1,494 @@
+[
+ {
+  "id": "out_01",
+  "group": "out",
+  "turns": [
+   "지성인데 피지 조절 잘 되는 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "out_02",
+  "group": "out",
+  "turns": [
+   "향 없는 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "out_03",
+  "group": "out",
+  "turns": [
+   "흡수 빠른 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "out_04",
+  "group": "out",
+  "turns": [
+   "핑크빛으로 톤업되는 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "out_05",
+  "group": "out",
+  "turns": [
+   "2만원 이하 가성비 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "out_06",
+  "group": "out",
+  "turns": [
+   "무기자차 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "mix_01",
+  "group": "mix",
+  "turns": [
+   "산뜻하고 향 없는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "산뜻함"
+  ],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "mix_02",
+  "group": "mix",
+  "turns": [
+   "피지 조절되고 끈적이지 않는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "끈적임없음"
+  ],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "mix_03",
+  "group": "mix",
+  "turns": [
+   "피지 조절도 되고 화장도 안 밀리는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "밀림없음"
+  ],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "mix_04",
+  "group": "mix",
+  "turns": [
+   "톤업되면서 백탁은 없는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "백탁없음"
+  ],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "mix_05",
+  "group": "mix",
+  "turns": [
+   "톤업되고 촉촉한 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "보습"
+  ],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "mix_06",
+  "group": "mix",
+  "turns": [
+   "자연스럽게 톤업되면서 눈 안 시린 선크림 있어?"
+  ],
+  "user_needs": [
+   "눈시림없음"
+  ],
+  "other": true,
+  "query_type": null
+ },
+ {
+  "id": "para_01",
+  "group": "para",
+  "turns": [
+   "화장 안 밀리는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "밀림없음"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_02",
+  "group": "para",
+  "turns": [
+   "눈 안 따가운 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "눈시림없음"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_03",
+  "group": "para",
+  "turns": [
+   "하얗게 안 뜨는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "백탁없음"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_04",
+  "group": "para",
+  "turns": [
+   "오후까지 지워지지 않고 유지되는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "지속력"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_05",
+  "group": "para",
+  "turns": [
+   "쩍쩍 달라붙지 않는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "끈적임없음"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_06",
+  "group": "para",
+  "turns": [
+   "예민해서 따갑지 않은 순한 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "자극없음"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_07",
+  "group": "para",
+  "turns": [
+   "수분감 가득한 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "보습"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_08",
+  "group": "para",
+  "turns": [
+   "메이크업 전에 발라도 뭉치지 않는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "밀림없음"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_09",
+  "group": "para",
+  "turns": [
+   "가볍게 발리고 보송하게 마무리되는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "산뜻함"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "para_10",
+  "group": "para",
+  "turns": [
+   "바르고 나서 얼굴이 안 당기는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "보습"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "rec_001",
+  "group": "rec",
+  "turns": [
+   "지성 피부인데 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_002",
+  "group": "rec",
+  "turns": [
+   "건성 피부인데 촉촉한 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "보습"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_003",
+  "group": "rec",
+  "turns": [
+   "민감성 피부인데 자극 없는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "자극없음"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_004",
+  "group": "rec",
+  "turns": [
+   "복합성 피부인데 화장 밀리지 않는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "밀림없음"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_005",
+  "group": "rec",
+  "turns": [
+   "지성인데 끈적임 없고 화장도 잘 먹는 선크림"
+  ],
+  "user_needs": [
+   "끈적임없음",
+   "밀림없음"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_006",
+  "group": "rec",
+  "turns": [
+   "민감성인데 눈시림도 없고 순한 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "눈시림없음",
+   "자극없음"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_007",
+  "group": "rec",
+  "turns": [
+   "건성인데 오래 가는 보습 선크림"
+  ],
+  "user_needs": [
+   "보습",
+   "지속력"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_008",
+  "group": "rec",
+  "turns": [
+   "여쿨인데 톤업 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_009",
+  "group": "rec",
+  "turns": [
+   "가을웜인데 자연스러운 톤업 선크림 있어?"
+  ],
+  "user_needs": [],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_010",
+  "group": "rec",
+  "turns": [
+   "지성이고 여쿨인데 산뜻한 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "산뜻함"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "rec_011",
+  "group": "rec",
+  "turns": [
+   "민감성이고 쿨톤인데 자극 없는 선크림"
+  ],
+  "user_needs": [
+   "자극없음"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "edge_001",
+  "group": "edge",
+  "turns": [
+   "선크림 뭐가 좋냐"
+  ],
+  "user_needs": [],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "edge_002",
+  "group": "edge",
+  "turns": [
+   "recommend sunscreen for oily skin"
+  ],
+  "user_needs": [],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "edge_003",
+  "group": "edge",
+  "turns": [
+   "여드름성 피부인데 자극없는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "자극없음"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "edge_004",
+  "group": "edge",
+  "turns": [
+   "노란끼 많은데 자극 없는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "자극없음"
+  ],
+  "other": null,
+  "query_type": null
+ },
+ {
+  "id": "scope_01",
+  "group": "scope",
+  "turns": [
+   "오늘 날씨 어때?"
+  ],
+  "user_needs": [],
+  "other": false,
+  "query_type": "기타"
+ },
+ {
+  "id": "scope_02",
+  "group": "scope",
+  "turns": [
+   "SPF가 뭐야?"
+  ],
+  "user_needs": [],
+  "other": false,
+  "query_type": "기타"
+ },
+ {
+  "id": "scope_03",
+  "group": "scope",
+  "turns": [
+   "로션 추천해줘"
+  ],
+  "user_needs": [],
+  "other": false,
+  "query_type": "기타"
+ },
+ {
+  "id": "scope_04",
+  "group": "scope",
+  "turns": [
+   "안녕"
+  ],
+  "user_needs": [],
+  "other": false,
+  "query_type": "기타"
+ },
+ {
+  "id": "carry_01",
+  "group": "carry",
+  "turns": [
+   "백탁 없는 선크림 추천해줘",
+   "다른 거 추천해줘"
+  ],
+  "user_needs": [
+   "백탁없음"
+  ],
+  "other": false,
+  "query_type": null
+ },
+ {
+  "id": "carry_02",
+  "group": "carry",
+  "turns": [
+   "촉촉한 선크림 추천해줘",
+   "그중에서 백탁도 없는 걸로 다시 추천해줘"
+  ],
+  "user_needs": [
+   "보습",
+   "백탁없음"
+  ],
+  "other": false,
+  "query_type": null
+ }
+]

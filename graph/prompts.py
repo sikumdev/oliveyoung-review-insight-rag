@@ -6,8 +6,46 @@ graph/prompts.py
 from typing import Literal
 from pydantic import BaseModel, Field
 
+from graph.needs_lexicon import prompt_field_description, prompt_synonyms
+
 
 # ── IntakeResult ─────────────────────────────────────────────────────────────
+
+class NeedEvidence(BaseModel):
+    """
+    기준 1개: 요청 여부 + 근거 문구
+    requested를 먼저 둠 — quote를 먼저 두면 모델이 모든 기준에 같은 문구(질문 전체)를 채워 넣은 뒤
+    그 문구에 끌려 requested=true를 고르는 경우가 많았음 (2026-11 확인)
+    """
+    requested: bool = Field(
+        default=False,
+        description="사용자가 이 기준의 사용감을 직접 말했으면 true. 비슷해 보이기만 하거나, 피부타입·피부톤에서 추론한 것이면 false",
+    )
+    quote: str = Field(
+        default="",
+        description=(
+            "requested=true일 때만: 사용자가 이 기준을 말한 부분을 짧게, 한 글자도 바꾸지 말고 그대로 인용 (예: '자극 없는'). "
+            "질문 전체·'선크림'·'추천해줘'는 넣지 말 것. requested=false면 빈 문자열"
+        ),
+    )
+
+
+class NeedsBreakdown(BaseModel):
+    """
+    user_needs 8개 기준을 각각 필드로 둠 (예전: 8개 중 고르는 목록)
+    → 기준마다 '질문의 어떤 말 때문에 골랐는지'를 따로 적게 해서, 8개 밖 기준을 끼워 맞추는 것을 줄임
+    필드 이름 = user_needs 값 그대로 (graph.needs.needs_from_breakdown이 목록으로 변환)
+    필드 설명 · 예시는 graph/needs_lexicon.py(표현 사전 ①)와 같은 출처
+    """
+    산뜻함: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("산뜻함"))
+    끈적임없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("끈적임없음"))
+    보습: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("보습"))
+    자극없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("자극없음"))
+    백탁없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("백탁없음"))
+    밀림없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("밀림없음"))
+    지속력: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("지속력"))
+    눈시림없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("눈시림없음"))
+
 
 class IntakeResult(BaseModel):
     query_type: Literal["추천", "비교", "필터해석", "follow_up", "refine"]
@@ -16,12 +54,15 @@ class IntakeResult(BaseModel):
     skin_tone: str = Field(default="")
     products_mentioned: list[str] = Field(default_factory=list)
     rewritten_question: str
-    user_needs: list[Literal[
-        "산뜻함", "끈적임없음", "보습", "자극없음",
-        "백탁없음", "밀림없음", "지속력", "눈시림없음"
-    ]] = Field(
+    # other_needs를 needs보다 먼저 둠: 구조화 출력은 필드 순서대로 생성되므로
+    # "8개 밖인지"를 먼저 정하게 해서 8개 안으로 끼워 맞추는 것을 줄임
+    other_needs: list[str] = Field(
         default_factory=list,
-        description="추천/필터해석 시 유저가 원하는 속성. 명확히 언급된 것만, 없으면 빈 리스트"
+        description="유저가 원하는 기준 중 8개 기준 어디에도 해당하지 않는 것 (질문 표현 그대로, 예: '향 없는', '톤업', '피지 조절')"
+    )
+    needs: NeedsBreakdown = Field(
+        default_factory=NeedsBreakdown,
+        description="8개 기준 각각의 요청 여부와 근거 문구 (이번 사용자 말 기준)"
     )
 
 
@@ -132,20 +173,25 @@ INTAKE_SYSTEM = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드�
     예시: "얼굴에 노란끼가 많아" → "웜톤", "피부가 파란끼 도는 편" → "쿨톤"
 - products_mentioned: 비교/필터해석 시 언급된 제품명 목록, 없으면 [] (최대 4개까지 추출)
 - rewritten_question: 대화 이력을 반영해 단독으로 이해 가능한 질문으로 재작성
-- user_needs: 추천/필터해석 시 유저가 원하는 속성. 아래 8개 중 명확히 언급된 것만 추출
-    가능한 값: 산뜻함, 끈적임없음, 보습, 자극없음, 백탁없음, 밀림없음, 지속력, 눈시림없음
-    동의어 매핑:
-      촉촉한/수분감/촉촉해요 → 보습
-      산뜻한/가벼운/보송한  → 산뜻함
-      끈적임없는/안끈적이는  → 끈적임없음
-      순한/자극없는/민감해도  → 자극없음
-      백탁없는/하얗게안뜨는  → 백탁없음
-      화잘먹는/밀리지않는    → 밀림없음
-      오래가는/지속되는      → 지속력
-      눈시림없는/눈안따가운  → 눈시림없음
-    애매하거나 언급 없으면 빈 리스트 []
-    비교/follow_up/refine은 항상 빈 리스트 []
-"""
+- needs: 유저가 원하는 속성. 8개 기준(산뜻함, 끈적임없음, 보습, 자극없음,
+    백탁없음, 밀림없음, 지속력, 눈시림없음)마다 따로 판단
+    - requested: 사용자가 그 기준의 사용감을 직접 말했을 때만 true
+      (피부타입·피부톤에서 추론하지 마세요. 예: "지성" → 산뜻함 아님, "oily skin" → 아무 기준도 아님)
+    - quote: requested=true일 때만, 그 기준을 말한 부분을 짧게 그대로 인용 (바꿔 쓰거나 요약하지 말 것)
+    - 질문의 한 문구는 가장 잘 맞는 기준 하나에만 쓰세요 (같은 quote를 여러 기준에 쓰지 않음)
+    동의어 예:
+{synonyms}
+    애매하거나 언급 없으면 requested=false
+    질문 유형과 상관없이 이번 사용자 말에 기준이 있으면 표시 (비교 "백탁은 뭐가 나아?" → 백탁없음)
+    주의: 8개 중 하나에 명확히 해당할 때만 requested=true. 비슷해 보인다고 끼워 맞추지 마세요.
+      예: "향 없는" → 8개 밖 (자극없음·눈시림없음 아님)
+          "톤업" → 8개 밖 (백탁없음 아님)
+          "피지 조절" → 8개 밖 (산뜻함·밀림없음 아님)
+- other_needs: 유저가 원하는 기준 중 8개 기준 어디에도 해당하지 않는 것을 질문 표현 그대로
+    예: "향 없는 선크림" → ["향 없는"], "톤업 선크림" → ["톤업"], "피지 조절 잘 되는" → ["피지 조절"]
+    "선크림", 피부타입, 피부톤, 제품명은 기준이 아니므로 넣지 마세요
+    없으면 빈 리스트 []
+""".replace("{synonyms}", prompt_synonyms())
 
 # 대화 이력은 메시지 객체로 직접 언패킹(*state["messages"][-6:])해서 전달
 # → 이 템플릿은 컨텍스트 정보(추천 제품, 선택 제품, 직전 유형)만 담당
@@ -177,10 +223,10 @@ PRODUCTS_EXTRACT_SYSTEM = """유저 입력에서 선크림 제품명을 추출�
 
 # ── ask_skin_type_node 프롬프트 ──────────────────────────────────────────────
 
-SKIN_TYPE_EXTRACT_SYSTEM = """유저의 피부 표현을 보고 피부타입을 분류하세요.
-반드시 아래 7개 중 하나만 반환하세요: 지성, 건성, 복합성, 민감성, 중성, 복합건성, 복합지성
+SKIN_TYPE_EXTRACT_SYSTEM = """유저가 자기 피부를 묘사한 답을 보고 피부타입을 분류하세요.
+반드시 아래 8개 중 하나만, 단어만 반환하세요: 지성, 건성, 복합성, 민감성, 중성, 복합건성, 복합지성, 모름
 
-분류 기준:
+분류 기준 (답에 이런 묘사가 분명히 있을 때만):
 - 기름진/번들거리는/모공 넓은/여드름 많은 → 지성
 - 건조한/당기는/각질/푸석한 → 건성
 - T존 기름/U존 건조/부위별 다름 → 복합성
@@ -188,7 +234,8 @@ SKIN_TYPE_EXTRACT_SYSTEM = """유저의 피부 표현을 보고 피부타입을 
 - 딱히 문제없는/평범한 → 중성
 - 건조하면서 민감/예민하고 당김 → 복합건성
 - 기름지면서 민감/번들거리고 트러블 → 복합지성
-- 모르겠다/잘 모름/애매함 → 복합성 (기본값)"""
+- 피부 상태를 알 수 있는 묘사가 없음 / 여러 타입으로 읽힘 / 확실하지 않음 → 모름
+추측해서 고르지 마세요. 애매하면 모름입니다."""
 
 
 # ── review_insight_node 프롬프트 ─────────────────────────────────────────────

@@ -65,8 +65,12 @@ AXES_TO_ASPECT: dict[str, str | None] = {
     "촉촉함":  "moisture",
     "끈적임":  "non_sticky",
     "산뜻함":  "fresh",
-    "발림성":  "no_pilling",
-    "흡수력":  "no_pilling",
+    # 발림성은 리뷰 집계 컬럼이 없음 → 비교에서 올리브영 공식 발림성 점수로 판정 (compare.OFFICIAL_AXES)
+    # (이전에는 no_pilling(밀림)으로 판정했는데, 잘 펴 발리는 것과 화장이 밀리는 것은 다른 개념)
+    "발림성":  None,
+    # 흡수력은 리뷰 집계 컬럼도 공식 점수도 없음 → 비교에서 리뷰 요약으로 LLM이 판정 (향과 같음)
+    # (이전에는 no_pilling(밀림) 긍정률로 판정 — 다른 개념)
+    "흡수력":  None,
     "자극":    "mild",
     "자극없음": "mild",
     "백탁":    "no_whitecast",
@@ -147,13 +151,15 @@ _SKIN_WEIGHTS_DEFAULT = {
     "중성":    {"mild_pos": 0.30, "fresh_pos": 0.25, "moisture_pos": 0.25, "non_sticky_pos": 0.20},
     "복합건성": {"moisture_pos": 0.35, "mild_pos": 0.30, "fresh_pos": 0.20, "non_sticky_pos": 0.15},
     "복합지성": {"non_sticky_pos": 0.35, "fresh_pos": 0.30, "mild_pos": 0.20, "moisture_pos": 0.15},
+    "전체":    {"mild_pos": 0.30, "fresh_pos": 0.25, "moisture_pos": 0.25, "non_sticky_pos": 0.20},
 }
 
 def load_skin_type_weights() -> dict:
     """
     DB skin_type_weights 테이블 로드 후 캐싱 (한 행 = 피부타입 1개, 기준 8개 컬럼)
     반환: {피부타입: {"{기준}_pos": 가중치}}
-    수집한 5개 피부타입만 있음. 복합건성·복합지성은 calculate_weights가 복합성으로 대체
+    수집한 5개 피부타입 + "전체"(리뷰 전체, 피부타입 없을 때 내부 대체값)
+    복합건성·복합지성은 calculate_weights가 복합성으로 대체
     테이블이 비어 있으면 코드 안 기본값(_SKIN_WEIGHTS_DEFAULT) 사용
     """
     global _SKIN_WEIGHTS_CACHE
@@ -195,8 +201,22 @@ def load_review_summary() -> dict:
         }
     return _REVIEW_SUMMARY_CACHE
 
+ALL_USERS_KEY = "전체"  # 피부타입이 없을 때 쓰는 내부 대체값 (사용자 피부타입으로는 절대 쓰지 않음)
+
+
 def calculate_weights(user_needs: list[str], skin_type: str, defaults: dict) -> dict:
-    skin_defaults = defaults.get(skin_type, defaults.get("복합성", {}))
+    """
+    피부타입 기본 가중치 + 사용자 니즈
+    - 피부타입 없음("") → 전체 사용자 가중치 (리뷰 전체로 계산한 "전체" 행)
+    - 복합건성·복합지성 등 가중치 행이 없는 피부타입 → 복합성으로 대체 (수집 표본이 적음)
+    - "전체"는 SKIN_TYPE_MAP에 없어서 사용자 값으로 들어와도 복합성으로 처리됨 (내부 전용)
+    """
+    if not skin_type:
+        skin_defaults = defaults.get(ALL_USERS_KEY) or defaults.get("복합성", {})
+    elif skin_type in SKIN_TYPE_MAP:
+        skin_defaults = defaults.get(normalize_skin_type(skin_type)) or defaults.get("복합성", {})
+    else:
+        skin_defaults = defaults.get("복합성", {})
     if not user_needs:
         return skin_defaults
     # 사용자가 직접 말한 니즈 0.85 : 피부타입 기본 가중치 0.15

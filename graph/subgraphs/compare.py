@@ -43,6 +43,7 @@ from rag.retriever import (
     SKIN_TYPE_MAP,
     AXES_TO_ASPECT,
     load_product_stats,
+    load_review_summary,
     search_by_aspect,
     search_by_goods_no,
     resolve_goods_no,
@@ -59,6 +60,13 @@ NEG_PER_AXIS = 2  # 정확도 유지 (부정 리뷰는 2개 유지)
 # DB 판정 기준
 MIN_MENTION = 5      # 화면 표시 기준과 동일: 언급 5건 미만이면 판정에 쓰지 않음
 DRAW_GAP    = 0.05   # 1·2위 긍정률 차이가 5%p 미만이면 무승부
+
+# 리뷰 집계 컬럼이 없고 올리브영 공식 통계(products 테이블)로 판정하는 기준
+#   발림성 = 올리브영 리뷰 설문 '발림성' 문항의 '아주 만족해요' 비율 (0~1)
+OFFICIAL_AXES = {"발림성": "spreadability_score"}
+
+# 집계 컬럼도 공식 점수도 없는 기준(흡수력·향 등) — LLM이 리뷰 요약으로 판정했음을 밝히는 문구
+NO_STATS_BASIS = "집계 데이터 없음 · 리뷰 요약 기준"
 
 
 def run_compare_subgraph(state: GraphState) -> dict:
@@ -223,8 +231,18 @@ def run_compare_subgraph(state: GraphState) -> dict:
             if aspect is not None
         }
 
-        # DB 컬럼이 없는 기준(향 등)만 LLM 판정
-        llm_axes = [ax for ax, aspect in axis_aspect_map.items() if aspect is None]
+        # 올리브영 공식 점수가 있는 기준(발림성) → 코드가 공식 점수로 판정
+        official_judgments = {
+            ax: judge_axis_by_official(ax, OFFICIAL_AXES[ax], product_summaries)
+            for ax in axis_aspect_map
+            if ax in OFFICIAL_AXES
+        }
+
+        # DB 컬럼도 공식 점수도 없는 기준(향 등)만 LLM 판정
+        llm_axes = [
+            ax for ax, aspect in axis_aspect_map.items()
+            if aspect is None and ax not in OFFICIAL_AXES
+        ]
         llm_judgments: dict[str, dict] = {}
         if llm_axes:
             summaries_text = _format_summaries_for_compare(product_summaries)
@@ -240,14 +258,16 @@ def run_compare_subgraph(state: GraphState) -> dict:
                 ])
                 for j in compare_result.model_dump()["judgments"]:
                     if j.get("axis") in llm_axes:
-                        llm_judgments[j["axis"]] = {**j, "basis": "리뷰 요약(LLM)"}
+                        # 숫자 근거가 없는 판정이라 근거 문장 앞에 출처를 밝힘
+                        reason = f"{NO_STATS_BASIS} — {j.get('reason', '')}"
+                        llm_judgments[j["axis"]] = {**j, "reason": reason, "basis": "리뷰 요약(LLM)"}
             except Exception as e:
                 logger.warning("structured_compare 실패: %s", e)
 
         # 질문에서 뽑은 기준 순서 유지 (물은 기준이 첫 행)
         judgments = []
         for ax in axes:
-            j = db_judgments.get(ax) or llm_judgments.get(ax)
+            j = official_judgments.get(ax) or db_judgments.get(ax) or llm_judgments.get(ax)
             if j:
                 judgments.append(j)
         structured_compare_result = {"judgments": judgments}
@@ -307,6 +327,45 @@ def judge_axis_by_stats(axis: str, aspect: str, product_summaries: list[dict]) -
         "axis": axis, "winner": top_name, "draw": False,
         "reason": f"긍정률 {detail}",
         "basis": "DB 긍정률", "values": values,
+    }
+
+
+def judge_axis_by_official(axis: str, column: str, product_summaries: list[dict]) -> dict:
+    """
+    올리브영 공식 통계 점수(products 테이블, 예: spreadability_score)로 승자 판정
+    judge_axis_by_stats와 같은 규칙: 1·2위 차이 < DRAW_GAP → 무승부, 점수 없는 제품 있으면 판정 보류
+    reason에 "올리브영 공식 {기준} 점수 기준"을 밝힘
+    """
+    summary = load_review_summary()
+    rows = []
+    for s in product_summaries:
+        name = s.get("product_name", "")
+        meta = (summary.get(s.get("goods_no", ""), {}) or {}).get("metadata", {})
+        rows.append((name, meta.get(column)))
+    values = {n: {"score": v} for n, v in rows}
+    basis  = f"올리브영 공식 {axis} 점수 기준"
+
+    usable = [(n, v) for n, v in rows if v is not None]
+    if len(usable) < 2:
+        return {
+            "axis": axis, "winner": None, "draw": True,
+            "reason": f"{basis} — 점수가 없는 제품이 있어 판정 보류",
+            "basis": "올리브영 공식", "values": values,
+        }
+
+    usable.sort(key=lambda x: x[1], reverse=True)
+    detail = " vs ".join(f"{n} {int(v * 100)}%" for n, v in usable)
+    (top_name, top_v), (_, second_v) = usable[0], usable[1]
+    if top_v - second_v < DRAW_GAP:
+        return {
+            "axis": axis, "winner": None, "draw": True,
+            "reason": f"{basis} — 차이 {DRAW_GAP:.0%}p 미만: {detail}",
+            "basis": "올리브영 공식", "values": values,
+        }
+    return {
+        "axis": axis, "winner": top_name, "draw": False,
+        "reason": f"{basis} — {detail}",
+        "basis": "올리브영 공식", "values": values,
     }
 
 

@@ -23,6 +23,11 @@ class GraphState(MessagesState):
     compare_axes: NotRequired[list[str]] # 비교 서브 그래프 LLM이 질문에서 추출한 비교 기준 목록
     user_needs: NotRequired[list[str]]  # UserNeeds.primary → aspects 목록
     rewritten_question: NotRequired[str]  # intake/rewrite가 만든 검색용 질문 (대화 기록에는 넣지 않음)
+    skin_asked: NotRequired[bool]  # 피부타입을 이미 한 번 물었음 → 다시 묻지 않음. skin_type이 비어 있으면 "모름"으로 기억 (대화 끝까지)
+    skin_type_note: NotRequired[str]  # 되묻기 답을 해석했을 때 답변에 밝힐 문장 (예: "'건조하고 잘 당겨요'라고 하셔서 건성 기준으로 봤어요")
+    need_quotes: NotRequired[list[str]]  # user_needs와 같은 순서의 근거 문구 (사용자 말 그대로)
+    needs_carried: NotRequired[bool]  # 이번 질문에 기준이 없어 앞 기준을 이어 썼음 → 답변에서 밝힘
+    other_needs: NotRequired[list[str]]  # 8개 기준(user_needs) 밖의 기준 원문 (예: ["향 없는"]) → 답변에서 집계 데이터 없음을 밝힘
 
 
 

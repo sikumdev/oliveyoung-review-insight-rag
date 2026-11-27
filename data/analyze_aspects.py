@@ -156,6 +156,17 @@ def build_skin_type_weights(reviews, aspects_map):
             if result.get(aspect) in ("positive", "negative"):
                 skin_counts[skin_kr][aspect] += 1
 
+    # "전체": 피부타입 표시 여부와 상관없이 분류된 리뷰 전부
+    # → 사용자가 피부타입을 모를 때 calculate_weights가 쓰는 내부 대체값 (사용자 피부타입 값 아님)
+    for r in reviews:
+        review_id = f"{r['goods_number']}_{r['created_at']}_{r['content'][:30]}"
+        result = aspects_map.get(review_id)
+        if not result:
+            continue
+        for aspect in ASPECTS:
+            if result.get(aspect) in ("positive", "negative"):
+                skin_counts["전체"][aspect] += 1
+
     weights = {}
     for skin_kr, counts in skin_counts.items():
         total = sum(counts.values())

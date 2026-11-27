@@ -1,0 +1,207 @@
+"""
+graph/needs.py
+원하는 기준(user_needs · other_needs)의 검사 · 보충 · 대화 동안 유지
+
+워크플로(intake)와 에이전트(도구 안 쓰기 전 검사)가 같이 쓴다.
+
+검사 순서
+  1. 필드별 판별 결과 검사 (needs_from_breakdown)
+     - requested=true + 근거 문구가 사용자 말에 실제로 있음
+     - 질문 전체를 통째로 근거로 쓴 것, 같은 문구를 여러 기준에 쓴 것은 버림
+  2. 표현 사전으로 보충 · 정리 (refine_needs)
+     - 근거 문구가 사전 ②(8개 밖) 표현이면 그 기준을 버리고 other_needs로 ("피지 조절" → 밀림없음 같은 끼워 맞춤)
+     - 이번 질문에 사전 ① 표현이 있는데 그 기준이 빠졌으면 추가 (근거 = 질문에 있는 그 표현 그대로)
+     - 이번 질문에 사전 ② 표현이 있는데 other_needs에 없으면 추가
+     - other_needs 중 채택된 기준의 근거 문구와 글자가 많이 겹치거나, 사전 ①로 채택된 기준을 가리키는 것은 버림
+  3. 대화 동안 유지 (carry_needs)
+     - 새 질문에 기준이 없으면 앞 기준을 이어 씀 (needs_carried=True → 답변에서 밝힘)
+     - "상관없어", "기준 없이", "전체적으로" → 비움
+     - "그중에서", "~도"처럼 덧붙이면 더함 / 그 밖에는 바꿈
+"""
+
+from collections import Counter
+
+from graph.needs_lexicon import NEEDS_BY_KEY, find_hits
+
+
+def compact(text: str) -> str:
+    """근거 문구 대조용: 공백·문장부호 제거 ("화장 안 밀리는" == "화장안밀리는")"""
+    return "".join(ch for ch in (text or "") if ch.isalnum())
+
+
+def needs_from_breakdown(breakdown, user_texts: list[str]) -> tuple[list[str], list[str]]:
+    """
+    NeedsBreakdown(8개 기준 필드) 또는 {기준: {requested, quote}} → (user_needs, 채택된 근거 문구)
+    채택 조건 (하나라도 어기면 그 기준은 버림):
+    - requested=true 이고 근거 문구(quote)가 사용자 말에 실제로 있음 (지어내거나 바꿔 쓰면 버림)
+    - quote가 사용자 메시지 한 개 전체가 아님 (질문 통째 인용 = 특정 근거가 아님)
+    - 같은 quote를 다른 기준도 쓰지 않음 (한 문구를 여러 기준에 끼워 맞춘 것 → 어느 쪽인지 알 수 없어 모두 버림)
+    순서: 근거 문구가 질문에 나온 순서
+    """
+    data = breakdown.model_dump() if hasattr(breakdown, "model_dump") else dict(breakdown)
+    accepted, _ = check_need_claims(
+        [(need, ev.get("quote") or "") for need, ev in data.items() if ev.get("requested")],
+        user_texts,
+    )
+    return [n for n, _ in accepted], [q for _, q in accepted]
+
+
+def check_need_claims(claims: list[tuple[str, str]], user_texts: list[str]) -> tuple[list[tuple[str, str]], list[dict]]:
+    """
+    (기준, 근거 문구) 목록 검사 → (채택 [(기준, 문구)], 거절 [{기준, 근거, 이유}])
+    에이전트 도구의 쓰기 전 검사도 이 함수를 쓴다
+    """
+    source = compact(" ".join(user_texts))
+    whole  = {compact(t) for t in user_texts}
+    ok, rejected = [], []
+    for need, raw in claims:
+        q = compact(raw)
+        if need not in NEEDS_BY_KEY:
+            rejected.append({"기준": need, "근거": raw, "이유": "8개 기준이 아님"})
+        elif not q or q not in source:
+            rejected.append({"기준": need, "근거": raw, "이유": "근거 문구가 사용자 말에 없음"})
+        elif q in whole:
+            rejected.append({"기준": need, "근거": raw, "이유": "질문 전체를 근거로 씀"})
+        else:
+            ok.append((need, q, raw))
+    used = Counter(q for _, q, _ in ok)
+    picked = []
+    for need, q, raw in ok:
+        if used[q] > 1:
+            rejected.append({"기준": need, "근거": raw, "이유": "같은 문구를 여러 기준에 씀"})
+        else:
+            picked.append((source.find(q), need, raw))
+    picked.sort()
+    # 같은 기준이 두 번 오면 첫 번째만
+    seen, accepted = set(), []
+    for _, need, raw in picked:
+        if need not in seen:
+            seen.add(need)
+            accepted.append((need, raw))
+    return accepted, rejected
+
+
+def _overlap(a: str, b: str) -> float:
+    """a의 글자 중 b에도 있는 비율 (글자 수 기준, 순서 무시)"""
+    ca, cb = Counter(compact(a)), Counter(compact(b))
+    n = sum(ca.values())
+    return sum((ca & cb).values()) / n if n else 0.0
+
+
+OVERLAP_DROP = 0.6   # 기타 항목 글자의 60% 이상이 채택된 근거 문구에 있으면 같은 말로 봄
+
+
+def refine_needs(
+    user_needs: list[str],
+    quotes: list[str],
+    other_needs: list[str],
+    current_text: str,
+    products: list[str] | None = None,
+) -> tuple[list[str], list[str], list[str]]:
+    """
+    표현 사전으로 보충 · 정리 → (user_needs, quotes, other_needs)
+    current_text: 이번 사용자 메시지 (사전 보충은 이번 말에서만 찾는다)
+    products: 언급한 제품 이름 — 찾기 전에 지움 ("달바 핑크 톤업"의 '톤업'은 기준이 아님)
+    """
+    pairs = list(zip(user_needs, quotes))
+    others = [o for o in (other_needs or []) if compact(o.replace("선크림", ""))]
+
+    # ① 사전 ② 표현을 근거로 쓴 기준 → 버리고 그 표현을 기타로
+    kept = []
+    for need, q in pairs:
+        other_hits = [h for h in find_hits(q) if h.kind == "other"]
+        if other_hits:
+            others.extend(h.raw for h in other_hits)
+        else:
+            kept.append((need, q))
+    pairs = kept
+
+    hits = find_hits(current_text, blank=products)
+    # ② 사전 ① 표현이 있는데 빠진 기준 → 추가 (근거 = 그 표현 그대로)
+    have = {n for n, _ in pairs}
+    for h in hits:
+        if h.kind == "need" and h.key not in have:
+            pairs.append((h.key, h.raw))
+            have.add(h.key)
+    # ③ 사전 ② 표현이 있는데 기타에 없는 것 → 추가
+    for h in hits:
+        if h.kind != "other":
+            continue
+        covered = any(
+            compact(h.raw) in compact(o) or compact(o) in compact(h.raw)
+            or any(x.kind == "other" and x.key == h.key for x in find_hits(o))
+            for o in others
+        )
+        if not covered:
+            others.append(h.raw)
+
+    # 순서: 이번 질문에 나온 순서 (이전 메시지 근거는 맨 앞)
+    cur = compact(current_text)
+    pairs.sort(key=lambda p: cur.find(compact(p[1])))
+
+    # ④ 기타 정리: 채택된 기준과 같은 말이면 버림
+    accepted_needs = {n for n, _ in pairs}
+    accepted_quotes = [q for _, q in pairs]
+    final_others = []
+    for o in others:
+        c = compact(o.replace("선크림", ""))
+        if not c:
+            continue
+        if any(c in compact(q) or compact(q) in c for q in accepted_quotes):
+            continue
+        if any(_overlap(o, q) >= OVERLAP_DROP for q in accepted_quotes):
+            continue
+        hits_o = find_hits(o)
+        if hits_o and all(h.kind == "need" and h.key in accepted_needs for h in hits_o):
+            continue
+        if any(compact(x) == c for x in final_others):
+            continue
+        final_others.append(o.replace("선크림", "").strip())
+    return [n for n, _ in pairs], [q for _, q in pairs], final_others
+
+
+CLEAR_WORDS = ("상관없", "기준없이", "기준없는", "전체적으로", "아무거나", "조건없이")
+ADD_WORDS   = ("그중", "그중에", "거기서", "여기서", "추가로", "더해서")
+
+
+def carry_needs(
+    state: dict,
+    current_text: str,
+    user_needs: list[str],
+    quotes: list[str],
+    other_needs: list[str],
+    query_type: str = "",
+) -> dict:
+    """
+    원하는 기준을 대화 동안 유지 → state에 쓸 값
+    {user_needs, need_quotes, other_needs, needs_carried}
+    """
+    prev_needs  = list(state.get("user_needs") or [])
+    prev_quotes = list(state.get("need_quotes") or [])
+    prev_other  = list(state.get("other_needs") or [])
+    c = compact(current_text)
+
+    if any(w in c for w in CLEAR_WORDS):
+        return {"user_needs": [], "need_quotes": [], "other_needs": [], "needs_carried": False}
+
+    if not user_needs and not other_needs:
+        carried = bool(prev_needs or prev_other)
+        return {
+            "user_needs": prev_needs, "need_quotes": prev_quotes, "other_needs": prev_other,
+            "needs_carried": carried,
+        }
+
+    additive = (prev_needs or prev_other) and (
+        any(w in c for w in ADD_WORDS)
+        or (query_type in ("refine", "follow_up") and any("도" in q for q in quotes))
+    )
+    if additive:
+        merged = list(zip(prev_needs, prev_quotes)) + [
+            (n, q) for n, q in zip(user_needs, quotes) if n not in prev_needs
+        ]
+        others = prev_other + [o for o in other_needs if o not in prev_other]
+        return {
+            "user_needs": [n for n, _ in merged], "need_quotes": [q for _, q in merged],
+            "other_needs": others, "needs_carried": False,
+        }
+    return {"user_needs": user_needs, "need_quotes": quotes, "other_needs": other_needs, "needs_carried": False}

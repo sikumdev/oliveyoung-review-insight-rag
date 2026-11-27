@@ -48,5 +48,15 @@
     "no_pilling_pos": 0.1171,
     "longevity_pos": 0.05,
     "no_eye_irritation_pos": 0.0425
+  },
+  "전체": {
+    "fresh_pos": 0.1952,
+    "non_sticky_pos": 0.1897,
+    "moisture_pos": 0.1682,
+    "mild_pos": 0.1413,
+    "no_whitecast_pos": 0.0976,
+    "no_pilling_pos": 0.1092,
+    "longevity_pos": 0.0514,
+    "no_eye_irritation_pos": 0.0475
   }
 }
