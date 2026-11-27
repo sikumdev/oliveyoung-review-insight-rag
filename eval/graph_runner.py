@@ -40,6 +40,33 @@ class CallCounter(BaseCallbackHandler):
 
 
 SEARCH_COUNT = {"n": 0}
+LLM_COUNT = {"n": 0, "tokens": 0}
+
+
+def _patch_llm_counter():
+    """
+    ChatOpenAI 호출 수를 모델 클래스에서 직접 센다 (스레드 안에서 부른 LLM도 잡힘)
+    콜백은 ThreadPoolExecutor 안의 호출(이전 비교의 제품별 요약 등)에 전달되지 않아 적게 세어짐
+    """
+    from langchain_openai.chat_models.base import BaseChatOpenAI
+    if getattr(BaseChatOpenAI, "_counted", False):
+        return
+    gen, stream = BaseChatOpenAI._generate, BaseChatOpenAI._stream
+
+    def _generate(self, *a, **k):
+        LLM_COUNT["n"] += 1
+        r = gen(self, *a, **k)
+        try:
+            LLM_COUNT["tokens"] += (r.llm_output or {}).get("token_usage", {}).get("total_tokens", 0) or 0
+        except Exception:
+            pass
+        return r
+
+    def _stream(self, *a, **k):
+        LLM_COUNT["n"] += 1
+        yield from stream(self, *a, **k)
+    BaseChatOpenAI._generate, BaseChatOpenAI._stream = _generate, _stream
+    BaseChatOpenAI._counted = True
 
 
 def _patch_search_counter():
@@ -83,6 +110,8 @@ def run_turns(graph, turns: list[str], thread_id: str | None = None) -> list[dic
         snap = graph.get_state(config)
         waiting = bool(snap.next) and any(t.interrupts for t in snap.tasks)
         SEARCH_COUNT["n"] = 0
+        LLM_COUNT["n"] = 0
+        LLM_COUNT["tokens"] = 0
         t0 = time.time()
         if waiting:
             graph.invoke(Command(resume=text), cfg)
@@ -105,11 +134,12 @@ def run_turns(graph, turns: list[str], thread_id: str | None = None) -> list[dic
             "ask": ask,
             "values": values,
             "seconds": round(dt, 2),
-            "llm_calls": counter.llm_calls,
-            "tokens": counter.tokens,
+            "llm_calls": max(counter.llm_calls, LLM_COUNT["n"]),
+            "tokens": max(counter.tokens, LLM_COUNT["tokens"]),
             "searches": SEARCH_COUNT["n"],
         })
     return out
 
 
 _patch_search_counter()
+_patch_llm_counter()

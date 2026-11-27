@@ -8,11 +8,13 @@ eval/run_eval.py
     python eval/run_eval.py --category 추천/피부타입  # 카테고리별
     python eval/run_eval.py --id rec_001  # 단일 케이스
 
-평가 지표:
-    [순위 평가 — 추천·엣지 15문항]
+회귀 지표 (정확도가 아님):
+    정답표(expected_goods_nos)는 만들 당시 코드의 상위 제품을 적은 것이라, 숫자는 "정확도"가 아니라
+    "순위가 그때와 얼마나 같은가"를 재는 회귀 지표다 (6단계). 정답에 풀리가 든 문항 수를 같이 출력한다.
+
+    [순위 회귀 — 추천·엣지 15문항]
     Hit@K  : 상위 K개 중 expected 제품이 1개 이상 → 1점
     MRR    : 첫 번째 정답의 순위 역수 평균
-    정확도  : Hit@1 (1위 추천이 expected에 포함)
 
     [제품명 인식 — 비교·필터해석 5문항]
     사용자가 쓴 제품명 → resolve_goods_no → 정답 제품 코드와 모두 일치하면 1점
@@ -31,7 +33,7 @@ from collections import defaultdict
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from eval.test_cases import TEST_CASES
+from eval.test_cases import TEST_CASES, PULLY
 from rag.retriever import (
     search_by_product_stats,
     resolve_goods_no,
@@ -165,6 +167,7 @@ def run_eval(cases: list[dict], verbose: bool = True) -> dict:
         "hit@3":    round(sum(r["hit@3"] for r in ranked) / n * 100, 1),
         "hit@5":    round(sum(r["hit@5"] for r in ranked) / n * 100, 1),
         "mrr":      round(sum(r["rr"]    for r in ranked) / n, 3),
+        "pully_in_expected": sum(1 for r in ranked if PULLY in r["expected"]),
     }
 
     # 제품명 인식 (비교·필터해석)
@@ -197,10 +200,10 @@ def run_eval(cases: list[dict], verbose: bool = True) -> dict:
 def print_summary(eval_result: dict):
     overall = eval_result["overall"]
     print("\n" + "=" * 55)
-    print("📊 평가 결과 요약")
+    print("📊 회귀 지표 요약 (정확도 아님 — 정답표는 당시 코드의 상위 제품)")
     print("=" * 55)
-    print(f"  [순위 평가] {overall['total']}개 (추천·엣지)")
-    print(f"  Hit@1:     {overall['hit@1']}%  (1위 추천 정확도)")
+    print(f"  [순위 회귀] {overall['total']}개 (추천·엣지) · 정답에 풀리가 든 문항 {overall.get('pully_in_expected', 0)}개")
+    print(f"  Hit@1:     {overall['hit@1']}%  (1위가 정답표에 있음)")
     print(f"  Hit@3:     {overall['hit@3']}%  (상위 3개 내 정답 포함)")
     print(f"  Hit@5:     {overall['hit@5']}%  (상위 5개 내 정답 포함)")
     print(f"  MRR:       {overall['mrr']}   (평균 역순위)")

@@ -4,6 +4,7 @@ graph/nodes.py
 """
 
 import json
+import re
 from collections import defaultdict
 
 from langchain_core.messages import HumanMessage, AIMessage, SystemMessage
@@ -46,7 +47,9 @@ def intake_node(state: GraphState) -> dict:
     llm            = get_llm()
     structured_llm = llm.with_structured_output(IntakeResult)
     rec_last       = (state.get("last_results") or {}).get("recommend") or {}
-    recommended    = rec_last.get("names", [])
+    # 기억 범위(MEMORY_TURNS) 안의 추천만 문맥으로 넘김 — 오래된 결과를 LLM이 채워 넣지 않게
+    fresh          = state.get("turn", 0) + 1 - rec_last.get("turn", -99) <= MEMORY_TURNS
+    recommended    = rec_last.get("names", []) if fresh else []
     history        = recent_turns(state["messages"])   # 최근 MEMORY_TURNS턴 (턴 단위)
 
     # 컨텍스트 정보는 system 프롬프트 뒤 별도 SystemMessage로 주입
@@ -121,11 +124,19 @@ def intake_node(state: GraphState) -> dict:
     }
 
 
+def compact_name(n: str) -> str:
+    return "".join(ch for ch in (n or "") if ch.isalnum())
+
+
 def _not_out_of_scope(result, user_needs: list[str], text: str) -> str:
     """intake가 '기타'라고 해도 제품 이름 · 8개 기준 · 피부타입이 있으면 범위 안으로 되돌림"""
     from rag.products import resolve_product
     names = [p for p in result.products_mentioned if not is_reference_name(p)]
     if any(resolve_product(n)["status"] in ("ok", "ambiguous") for n in names):
+        return "필터해석"
+    # 30개에 없는 제품이라도 선크림 제품 이름이면 범위 안 → "없는 제품" 안내로 (일반 지식 답 금지)
+    generic = {"선크림", "선세럼", "선스틱", "썬크림", "로션", "크림", "스킨", "토너", "에센스", "파운데이션"}
+    if any(compact_name(n) not in generic for n in names) and re.search(r"선크림|선세럼|선스틱|썬크림|썬스크린", text):
         return "필터해석"
     if user_needs or _valid_skin_type(result.skin_type) or _match_skin_type(text):
         return "추천"
@@ -273,10 +284,14 @@ def resolve_products_node(state: GraphState) -> dict:
     from rag.products import resolve_product, most_reviewed
     rmap = dict(state.get("resolved_map") or {})
     asked = list(state.get("asked") or [])
-    refs, stale = resolve_references(_last_user_text(state), state.get("last_results") or {}, state.get("turn", 0))
+    text = _last_user_text(state)
+    refs, stale = resolve_references(text, state.get("last_results") or {}, state.get("turn", 0))
     resolved = list(refs)
     ambiguous, not_found, notices = [], [], []
-    for name in state.get("products_mentioned", []):
+    names = state.get("products_mentioned", [])
+    if stale:   # 오래된 결과를 가리킴 → 사용자가 직접 쓴 이름만 인정 (LLM이 채운 이름은 버림)
+        names = [n for n in names if compact_name(n) and compact_name(n) in compact_name(text)]
+    for name in names:
         if name in rmap:
             resolved.append(rmap[name]); continue
         r = resolve_product(name)
@@ -294,7 +309,7 @@ def resolve_products_node(state: GraphState) -> dict:
     resolved = list(dict.fromkeys(resolved))
     return {
         "resolved_goods": resolved, "ambiguous": ambiguous, "not_found": not_found,
-        "stale_reference": stale and not resolved, "resolved_map": rmap,
+        "stale_reference": stale and not resolved and not ambiguous, "resolved_map": rmap,
         "resolve_notices": list(dict.fromkeys(list(state.get("resolve_notices") or []) + notices)),
     }
 
