@@ -11,7 +11,8 @@ rag/instant.py
 3. 저장: review_aspects_extra(review_id, goods_no, aspect, sentiment, source='즉석', created_at)
          aspect_search_words(aspect, words) — 이미 판별한 (리뷰, 기준)은 다시 판별하지 않음
 4. 단어가 든 리뷰가 제품당 5건 미만이면 "리뷰에서 거의 언급되지 않는 기준" → 판정하지 않음
-5. 톤업은 피부톤 3묶음(쿨 · 웜 · 뉴트럴)별 숫자도 셈 (피부톤이 숫자에 쓰이는 유일한 경우)
+5. 톤업은 피부톤 3묶음(쿨 · 웜 · 뉴트럴)별 숫자도 셈 — 검증용으로만 남김. 답변에는 쓰지 않음
+   (11-27: 톤업 제품만의 반쪽 검증에서 묶음 고유 차이 상관 0.02 → 피부톤은 보여 줄 리뷰를 고르는 데만 씀)
 """
 
 import json

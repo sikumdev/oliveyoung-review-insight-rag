@@ -183,6 +183,13 @@ def instant_notice(raw: str, cat: str, res: dict) -> str:
     return f"{josa(raw, '은/는', True)} 미리 집계한 기준이 아니라 리뷰 {res['reviews']:,}건을 방금 판별한 결과예요."
 
 
+# 톤업 답변에 "같은 피부톤 사용자 숫자"를 붙일지 (11-27 사용자 결정: 붙이지 않음)
+# 근거: 톤업 제품만으로 다시 잰 반쪽 검증에서 피부톤 묶음 고유 차이 상관 0.02 — 묶음 차이가 재현되지 않음
+# 피부톤은 피부타입과 같이 "보여 주는 리뷰를 고르는 데"만 쓴다. 숫자 · 순위 · 판정은 전체 기준.
+# 묶음 숫자를 세는 코드(rag/instant.py tones · tone_metric)와 검증 스크립트(eval/instant_check.py)는 근거로 남겨 둠
+SHOW_TONE_GROUP_NUMBERS = False
+
+
 def tone_text(per_goods: dict, goods_no: str, skin_tone: str) -> tuple[str, str]:
     """톤업 줄에 붙일 내 피부톤 묶음 숫자 → (붙일 글, 안내)"""
     from rag.instant import tone_metric
@@ -287,7 +294,7 @@ def recommend(
         for raw, v in instant.items():
             from rag.instant import metric_of
             m = metric_of(v["res"]["per_goods"], g, v["cat"])
-            if v["cat"] == "톤업" and skin_tone:
+            if SHOW_TONE_GROUP_NUMBERS and v["cat"] == "톤업" and skin_tone:
                 m["tone_text"], m["tone_note"] = tone_text(v["res"]["per_goods"], g, skin_tone)
                 if m["tone_note"]:
                     m["tone_note"] = f"{product_meta(g)['name']}: {m['tone_note']}"
@@ -425,7 +432,7 @@ def recommend(
     if needs_carried and needs:
         suggest.append("기준 없이 다시 보기")
     if any(v["cat"] == "톤업" for v in instant.values()) and not skin_tone:
-        suggest += ["쿨톤 기준으로 보기", "웜톤 기준으로 보기"]
+        suggest += ["쿨톤 사용자 리뷰 보기", "웜톤 사용자 리뷰 보기"]
     if len(items) >= 2:
         suggest += ["1위랑 2위 비교해줘", "1위 제품 리뷰 요약해줘"]
     data_items = [{k: v for k, v in it.items() if k != "docs"} for it in items]
@@ -569,7 +576,7 @@ def compare(
                     continue
             res = run_instant(cat, goods_nos)
             j = judge_pair(res["per_goods"], goods_nos)
-            if cat == "톤업" and skin_tone:
+            if SHOW_TONE_GROUP_NUMBERS and cat == "톤업" and skin_tone:
                 notes = []
                 for g in goods_nos:
                     t, nt = tone_text(res["per_goods"], g, skin_tone)
@@ -854,7 +861,7 @@ def summarize(
     for raw, v in instant.items():
         from rag.instant import metric_of
         m = metric_of(v["res"]["per_goods"], goods_no, v["cat"])
-        if v["cat"] == "톤업" and skin_tone:
+        if SHOW_TONE_GROUP_NUMBERS and v["cat"] == "톤업" and skin_tone:
             m["tone_text"], m["tone_note"] = tone_text(v["res"]["per_goods"], goods_no, skin_tone)
         focus_metrics.append(m)
     stats = focus_metrics + rest
