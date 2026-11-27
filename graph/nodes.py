@@ -121,7 +121,8 @@ def intake_node(state: GraphState) -> dict:
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,
         "skin_tone":          skin_tone,
-        "products_mentioned": [p for p in result.products_mentioned if not is_reference_name(p)],
+        "products_mentioned": _products_with_scan([p for p in result.products_mentioned if not is_reference_name(p)],
+                                                  current_text, query_type),
         "resolved_map":       {},
         "resolve_notices":    [],
         "last_query_type":    state.get("query_type", ""),
@@ -129,6 +130,23 @@ def intake_node(state: GraphState) -> dict:
         "review_insights":    {},
         "rewritten_question": result.rewritten_question,
     }
+
+
+def _products_with_scan(names: list[str], text: str, query_type: str) -> list[str]:
+    """intake가 제품 이름을 못 뽑았을 때 질문 속 단어로 보충 (코드): '달바 어때?' → ['달바']"""
+    if names or query_type not in ("비교", "필터해석", "follow_up"):
+        return names
+    from rag.products import resolve_product, STOPWORDS
+    found = []
+    for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", text or ""):
+        w = re.sub(r"(이랑|랑|하고|은|는|이|가|을|를|도|요|와|과)$", "", w)
+        if len(w) < 2 or w in found or w in STOPWORDS or w.startswith(("선크림", "선세럼", "수분", "톤업")):
+            continue
+        r = resolve_product(w)
+        # 모호해도 한 브랜드 안의 후보일 때만 (예: '달바' → 핑크/퍼플/그린). '수분'처럼 여러 브랜드에 걸리는 말은 제외
+        if r["status"] == "ok" or (r["status"] == "ambiguous" and len({c["name"].split()[0] for c in r["candidates"]}) == 1):
+            found.append(w)
+    return found
 
 
 def compact_name(n: str) -> str:
@@ -308,6 +326,7 @@ def resolve_products_node(state: GraphState) -> dict:
     resolved = list(refs)
     ambiguous, not_found, notices = [], [], []
     names = state.get("products_mentioned", [])
+    names = merge_split_names(names, text)
     if stale:   # 오래된 결과를 가리킴 → 사용자가 직접 쓴 이름만 인정 (LLM이 채운 이름은 버림)
         names = [n for n in names if compact_name(n) and compact_name(n) in compact_name(text)]
     for name in names:
@@ -331,6 +350,20 @@ def resolve_products_node(state: GraphState) -> dict:
         "stale_reference": stale and not resolved and not ambiguous, "resolved_map": rmap,
         "resolve_notices": list(dict.fromkeys(list(state.get("resolve_notices") or []) + notices)),
     }
+
+
+def merge_split_names(names: list[str], text: str) -> list[str]:
+    """intake가 '달바 퍼플'을 ['달바', '퍼플']로 쪼갠 경우: 질문에 붙어 나온 두 이름을 합쳐 한 제품으로 확정되면 합침"""
+    from rag.products import resolve_product
+    out, i = [], 0
+    ct = compact_name(text)
+    while i < len(names):
+        if i + 1 < len(names):
+            both = f"{names[i]} {names[i + 1]}"
+            if compact_name(both) in ct and resolve_product(both)["status"] == "ok":
+                out.append(both); i += 2; continue
+        out.append(names[i]); i += 1
+    return out
 
 
 def _product_name(goods_no: str) -> str:

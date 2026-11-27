@@ -131,6 +131,12 @@ def refine_needs(
     pairs = kept
 
     hits = find_hits(current_text, blank=products)
+    # 제품 이름에 '톤업'이 있어도 "톤업 효과 어때?"처럼 톤업 자체를 물으면 기준으로 봄
+    import re as _re
+    m = _re.search(r"톤업\s*(효과|정도|은\s*어때|이\s*어때|잘\s*되|은\s*잘)", current_text or "")
+    if m and not any(h.kind == "other" and h.key == "톤업" for h in hits):
+        from graph.needs_lexicon import Hit
+        hits.append(Hit("other", "톤업", 0, 0, m.group(0)))
     # ② 사전 ① 표현이 있는데 빠진 기준 → 추가 (근거 = 그 표현 그대로)
     have = {n for n, _ in pairs}
     for h in hits:

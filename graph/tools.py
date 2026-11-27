@@ -282,6 +282,8 @@ def recommend(
             m = metric_of(v["res"]["per_goods"], g, v["cat"])
             if v["cat"] == "톤업" and skin_tone:
                 m["tone_text"], m["tone_note"] = tone_text(v["res"]["per_goods"], g, skin_tone)
+                if m["tone_note"]:
+                    m["tone_note"] = f"{product_meta(g)['name']}: {m['tone_note']}"
             metrics.append(m)
         docs, used_label = [], ladder[-1][2]
         for st, tn, label in ladder:

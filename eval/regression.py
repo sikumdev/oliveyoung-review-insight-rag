@@ -77,8 +77,12 @@ def chk_recommend(turns, *, twice=None, skin=None, notice=None):
     names = [it["name"] for it in d.get("items", [])]
     if titles != names or len(names) != 5:
         ok = False; why.append(f"답변 순서≠도구 순서 ({len(titles)}개)")
-    from rag.retriever import rank_products
-    code_rank = [g for g, _ in rank_products(d.get("needs", []))]
+    from rag.retriever import rank_products, load_product_stats
+    extra = None
+    if d.get("instant"):   # 8개 밖 기준을 즉석 판별해 점수에 넣은 경우 (10단계): 같은 z로 코드 순위를 다시 계산
+        from rag.instant import judge, z_scores
+        extra = {raw: z_scores(judge(v["cat"], list(load_product_stats()))["per_goods"]) for raw, v in d["instant"].items()}
+    code_rank = [g for g, _ in rank_products(d.get("needs", []), extra_z=extra)]
     excl = set()
     if d.get("goods_nos") and d["goods_nos"] != code_rank[:5]:
         # '다른 거' 제외가 있으면 제외 후 순서

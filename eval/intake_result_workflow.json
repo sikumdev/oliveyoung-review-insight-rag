@@ -1,32 +1,32 @@
 {
  "by_group": {
   "out": [
-   12,
-   12
+   6,
+   6
   ],
   "mix": [
-   12,
-   12
+   6,
+   6
   ],
   "para": [
-   20,
-   20
+   10,
+   10
   ],
   "rec": [
-   22,
-   22
+   11,
+   11
   ],
   "edge": [
-   8,
-   8
-  ],
-  "scope": [
-   8,
-   8
-  ],
-  "carry": [
    4,
    4
+  ],
+  "scope": [
+   4,
+   4
+  ],
+  "carry": [
+   2,
+   2
   ]
  },
  "results": [
@@ -47,18 +47,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [
-      "피지 조절 잘 되는"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -80,18 +71,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [
-      "향 없는"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -113,18 +95,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [
-      "흡수"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -146,18 +119,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [
-      "톤업"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -179,18 +143,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [
-      "2만원"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -212,18 +167,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [
-      "무기자차"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -249,20 +195,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "산뜻함"
-     ],
-     "other": [
-      "향 없는"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -288,20 +223,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "끈적임없음"
-     ],
-     "other": [
-      "피지 조절"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -327,20 +251,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "밀림없음"
-     ],
-     "other": [
-      "피지 조절"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -366,20 +279,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "백탁없음"
-     ],
-     "other": [
-      "톤업"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -405,20 +307,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "보습"
-     ],
-     "other": [
-      "톤업"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -440,24 +331,13 @@
       "눈시림없음"
      ],
      "other": [
-      "톤업"
-     ],
-     "type": "추천",
-     "carried": false
-    },
-    {
-     "user": [
-      "눈시림없음"
-     ],
-     "other": [
-      "자연스럽게 톤업"
+      "자연스럽게 톤업되는"
      ],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -481,18 +361,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "밀림없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -516,18 +387,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "눈시림없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -551,18 +413,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "백탁없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -586,18 +439,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "지속력"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -621,18 +465,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "끈적임없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -656,18 +491,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "자극없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -691,18 +517,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "보습"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -726,18 +543,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "밀림없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -761,18 +569,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "산뜻함"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -796,18 +595,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "보습"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -827,16 +617,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -860,18 +643,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "보습"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -895,18 +669,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "자극없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -930,18 +695,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "밀림없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -967,19 +723,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "끈적임없음",
-      "밀림없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1005,19 +751,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "눈시림없음",
-      "자극없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1043,19 +779,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "지속력",
-      "보습"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1077,18 +803,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [
-      "톤업"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1110,18 +827,9 @@
      ],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [
-      "톤업"
-     ],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1145,18 +853,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "산뜻함"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1180,18 +879,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "자극없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1209,18 +899,11 @@
     {
      "user": [],
      "other": [],
-     "type": "추천",
-     "carried": false
-    },
-    {
-     "user": [],
-     "other": [],
-     "type": "추천",
+     "type": "필터해석",
      "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1240,16 +923,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1273,18 +949,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "자극없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1308,18 +975,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "자극없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1339,16 +997,9 @@
      "other": [],
      "type": "기타",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [],
-     "type": "기타",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1368,16 +1019,9 @@
      "other": [],
      "type": "기타",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [],
-     "type": "기타",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1397,16 +1041,9 @@
      "other": [],
      "type": "기타",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [],
-     "type": "기타",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1426,16 +1063,9 @@
      "other": [],
      "type": "기타",
      "carried": false
-    },
-    {
-     "user": [],
-     "other": [],
-     "type": "기타",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1460,18 +1090,9 @@
      "other": [],
      "type": "추천",
      "carried": false
-    },
-    {
-     "user": [
-      "백탁없음"
-     ],
-     "other": [],
-     "type": "추천",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
@@ -1498,19 +1119,9 @@
      "other": [],
      "type": "refine",
      "carried": false
-    },
-    {
-     "user": [
-      "보습",
-      "백탁없음"
-     ],
-     "other": [],
-     "type": "refine",
-     "carried": false
     }
    ],
    "ok": [
-    true,
     true
    ],
    "unstable": false
