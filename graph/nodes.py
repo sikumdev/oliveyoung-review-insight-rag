@@ -224,11 +224,13 @@ def ask_compare_product_node(state: GraphState) -> dict:
 
 def rec_subgraph_node(state: GraphState) -> dict:
     from graph import tools
+    refine = state.get("query_type") == "refine" or wants_other_products(_last_user_text(state))
     r = tools.recommend(
         skin_type=state.get("skin_type", ""), skin_tone=state.get("skin_tone", ""),
         needs=state.get("user_needs", []), other_needs=state.get("other_needs", []),
-        exclude=state.get("recommended_products", []), question=_get_last_human_message(state),
-        query_type=state.get("query_type", "추천"), skin_type_note=state.get("skin_type_note", ""),
+        exclude=state.get("recommended_products", []) if refine else [],
+        question=_get_last_human_message(state),
+        skin_type_note=state.get("skin_type_note", ""),
         needs_carried=state.get("needs_carried", False),
     )
     return {"tool_result": r, "retrieved_docs": r["data"].get("docs", [])}
@@ -263,18 +265,41 @@ def fil_subgraph_node(state: GraphState) -> dict:
     return {"tool_result": r, "retrieved_docs": r["data"].get("docs", [])}
 
 
+OTHER_PRODUCT_WORDS = ("다른거", "다른것", "다른제품", "다른선크림", "말고", "또추천", "더추천", "다른걸")
+
+
+def wants_other_products(text: str) -> bool:
+    """'다른 거 추천해줘'처럼 이미 추천한 제품을 빼 달라는 말인지 (코드 규칙)"""
+    c = "".join(ch for ch in (text or "") if ch.isalnum())
+    return any(w in c for w in OTHER_PRODUCT_WORDS)
+
+
+def _last_user_text(state: dict) -> str:
+    for m in reversed(state.get("messages", [])):
+        if getattr(m, "type", "") == "human":
+            return m.content if isinstance(m.content, str) else str(m.content)
+    return ""
+
+
 def finish_node(state: GraphState) -> dict:
-    """도구가 만든 블록 + 안내 문구를 대화에 넣음"""
+    """도구가 만든 블록 + 안내 문구를 대화에 넣음. 추천 결과는 제품 코드로 기억"""
     r = state.get("tool_result") or {}
+    data = r.get("data", {})
     answer = r.get("markdown", "")
     if r.get("notices"):
         answer = "\n".join(f"> ℹ️ {n}" for n in r["notices"]) + "\n\n" + answer
-    recommended = r.get("data", {}).get("recommended_names", [])
-    return {
-        "messages":             [AIMessage(content=answer)],
-        "recommended_products": list(dict.fromkeys(state.get("recommended_products", []) + recommended)),
-        "skin_type_note":       "",
-    }
+    update = {"messages": [AIMessage(content=answer)], "skin_type_note": ""}
+    last = dict(state.get("last_results") or {})
+    if data.get("tool") == "recommend":
+        update["recommended_products"] = list(dict.fromkeys(state.get("recommended_products", []) + data["goods_nos"]))
+        last["recommend"] = {
+            "goods_nos": data["goods_nos"], "names": [it["name"] for it in data["items"]],
+            "needs": data.get("needs", []),
+        }
+    elif data.get("tool") in ("compare", "summarize"):
+        last[data["tool"]] = data.get("memo", {})
+    update["last_results"] = last
+    return update
 
 
 # ── 노드 7: review_insight_node ──────────────────────────────────────────────

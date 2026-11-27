@@ -14,7 +14,7 @@ class GraphState(MessagesState):
     skin_tone: NotRequired[str]
     products_mentioned: NotRequired[list[str]] # intake_node에서 추출 -> 유저가 언급한 제품명 목록 
     retrieved_docs: NotRequired[list[Document]] # 검색된 리뷰들을 담는 리스트
-    recommended_products: NotRequired[list[str]] # generate_answer_node에서 추출 -> LLM 답변 마지막에 붙는 JSON에서 파싱 
+    recommended_products: NotRequired[list[str]] # 이미 추천한 제품 코드(goods_no) — 대화 동안 누적, refine에서 제외
     product_summaries: NotRequired[list[str]] # 비교 서브그래프 제품별 LLM 요약 결과
     selected_products: NotRequired[list[str]]
     last_query_type: NotRequired[str]
@@ -28,6 +28,7 @@ class GraphState(MessagesState):
     need_quotes: NotRequired[list[str]]  # user_needs와 같은 순서의 근거 문구 (사용자 말 그대로)
     needs_carried: NotRequired[bool]  # 이번 질문에 기준이 없어 앞 기준을 이어 썼음 → 답변에서 밝힘
     other_needs: NotRequired[list[str]]
+    last_results: NotRequired[dict]  # 가장 최근 결과 종류별 1개 {"recommend": {goods_nos, names, needs}, "compare": {...}, "summarize": {...}}
     tool_result: NotRequired[dict]  # 이번 턴 도구 결과 {status, data, markdown, notices}  # 8개 기준(user_needs) 밖의 기준 원문 (예: ["향 없는"]) → 답변에서 집계 데이터 없음을 밝힘
 
 

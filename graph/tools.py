@@ -43,6 +43,110 @@ def _finish(st: dict, docs_key: str = "retrieved_docs") -> dict:
     }
 
 
+# ── 공용 표시 헬퍼 ───────────────────────────────────────────────────────────
+
+import re as _re
+
+MEDALS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
+FEW_MENTIONS = 10   # 원하는 기준 언급이 이보다 적으면 "언급 적음"
+
+
+def display_name(name: str) -> str:
+    """'[기획] 풀리 쌀 세라 수분 선크림 50ml 더블기획' → '풀리 쌀 세라 수분 선크림'"""
+    n = _re.sub(r"\[.*?\]|\(.*?\)", " ", name or "")
+    n = _re.split(r"\s\d+(\+\d+)?\s*(ml|mL|g|G)(?![가-힣a-zA-Z])", n)[0]
+    n = _re.split(r"\s(SPF|spf)\d", n)[0]
+    n = _re.sub(r"\d+(\+\d+)?\s*(ml|mL|g)\S*", " ", n)
+    n = _re.sub(r"(\s(듀오|더블|단품))?\s*기획$", "", " ".join(n.split()))
+    return " ".join(n.split())
+
+
+def product_meta(goods_no: str) -> dict:
+    from rag.retriever import load_review_summary, recent_review_note
+    item = load_review_summary().get(goods_no, {})
+    meta = item.get("metadata", {})
+    return {
+        "goods_no": goods_no,
+        "name": display_name(item.get("goods_name", goods_no)),
+        "full_name": item.get("goods_name", goods_no),
+        "rating": meta.get("stat_rating"),
+        "review_count": meta.get("stat_review_count"),
+        "recent_note": recent_review_note(goods_no),
+    }
+
+
+def metric(goods_no: str, need: str) -> dict:
+    """제품 × 기준의 원래 숫자 (전체 사용자 기준): 긍정률 · 언급 수"""
+    from rag.retriever import load_product_stats
+    from graph.needs_lexicon import NEEDS_BY_KEY
+    n = NEEDS_BY_KEY[need]
+    s = load_product_stats().get(goods_no, {})
+    mention = s.get(f"{n.stat}_mention", 0) or 0
+    pos = s.get(f"{n.stat}_pos")
+    return {"need": need, "label": n.label, "pos": pos, "mention": mention, "few": mention < FEW_MENTIONS}
+
+
+def top_metrics(goods_no: str, k: int = 3) -> list[dict]:
+    """원하는 기준이 없을 때: 언급이 많은 기준 k개"""
+    from graph.needs_lexicon import NEEDS
+    ms = [metric(goods_no, n.key) for n in NEEDS]
+    ms = [m for m in ms if m["pos"] is not None]
+    ms.sort(key=lambda m: -m["mention"])
+    return ms[:k]
+
+
+def metric_text(m: dict) -> str:
+    if m["pos"] is None:
+        return f"**{m['label']}** 언급 부족 ({m['mention']}건)"
+    t = f"**{m['label']}** {int(m['pos'] * 100)}% · {m['mention']}건"
+    return t + (" · 언급 적음" if m["few"] else "")
+
+
+def skin_label(skin_type: str, skin_tone: str) -> str:
+    parts = [p for p in (skin_type, skin_tone) if p]
+    return " · ".join(parts) + " 사용자" if parts else "전체 사용자"
+
+
+def review_ladder(skin_type: str, skin_tone: str) -> list[tuple[str, str, str]]:
+    """근거 리뷰 조건 사다리 [(피부타입 코드, 피부톤 코드, 설명)]: 피부타입+피부톤 → 피부타입 → 전체"""
+    from rag.retriever import SKIN_TYPE_MAP, SKIN_TONE_MAP
+    st, tn = SKIN_TYPE_MAP.get(skin_type, ""), SKIN_TONE_MAP.get(skin_tone, "")
+    ladder = []
+    if st and tn:
+        ladder.append((st, tn, skin_label(skin_type, skin_tone)))
+    if st:
+        ladder.append((st, "", skin_label(skin_type, "")))
+    if tn and not st:
+        ladder.append(("", tn, skin_label("", skin_tone)))
+    ladder.append(("", "", "전체 사용자"))
+    return ladder
+
+
+def _first_sentence(text: str, limit: int = 70) -> str:
+    t = " ".join((text or "").split())
+    cut = _re.split(r"(?<=[.!?~])\s|(?<=요)\s|(?<=다)\s", t)
+    t = cut[0] if cut and len(cut[0]) >= 12 else t
+    return t if len(t) <= limit else t[:limit].rstrip() + "…"
+
+
+def other_need_notices(other_needs: list[str], judged: dict | None = None) -> list[str]:
+    """8개 밖 기준 안내 (10단계 전: 판별하지 못했다고 밝힘 / 가격 · 자차 종류: 데이터 없음)"""
+    from graph.needs_lexicon import other_category, OTHER_BY_KEY
+    judged = judged or {}
+    out = []
+    for o in other_needs or []:
+        if o in judged:
+            continue
+        cat = other_category(o)
+        if cat and not OTHER_BY_KEY[cat].judgeable:
+            out.append(f"'{o}'({cat})은 제품 정보라 제가 가진 리뷰 데이터로는 알 수 없어서 빼고 봤어요.")
+        else:
+            out.append(f"'{o}'은 미리 집계한 기준이 아니라서 숫자로 반영하지 못했어요.")
+    return out
+
+
+# ── 추천 ─────────────────────────────────────────────────────────────────────
+
 def recommend(
     skin_type: str = "",
     skin_tone: str = "",
@@ -50,20 +154,154 @@ def recommend(
     other_needs: list[str] | None = None,
     exclude: list[str] | None = None,
     question: str = "",
-    query_type: str = "추천",
     skin_type_note: str = "",
     needs_carried: bool = False,
+    extra_z: dict | None = None,
+    extra_notices: list[str] | None = None,
+    top_k: int = 5,
 ) -> dict:
-    from graph.subgraphs.recommend import run_recommend_subgraph
-    st = _pseudo_state(
-        question, skin_type=skin_type, skin_tone=skin_tone, user_needs=needs or [],
-        other_needs=other_needs or [], recommended_products=exclude or [], query_type=query_type,
-        skin_type_note=skin_type_note, needs_carried=needs_carried,
-    )
-    st.update(run_recommend_subgraph(st))
-    if len(st.get("retrieved_docs", [])) < 3:
-        return {"status": "insufficient", "data": {"docs": st.get("retrieved_docs", [])}, "markdown": "", "notices": []}
-    return _finish(st)
+    """
+    추천 5개
+    - 순위: rank_products (원하는 기준 점수, 전체 사용자 기준). 피부타입 · 피부톤은 순위에 안 씀
+    - exclude: 빼고 다음 5개 ("다른 거 추천해줘")
+    - 근거 리뷰: 제품마다 내 피부타입(+피부톤) 리뷰 → 피부톤 빼고 → 전체
+        원하는 기준 있음: 기준마다 긍정 2 + 부정 1 / 없음: 질문과 비슷한 리뷰 3개
+    - LLM: 제품별 {한 줄, 장점, 주의, 추천 대상} + 마무리 문장 (구조화 출력 1번)
+    """
+    from rag.retriever import rank_products, fetch_reviews, vec_str
+    from graph.needs_lexicon import NEEDS_BY_KEY
+    from graph.prompts import RecommendWriteResult, RECOMMEND_WRITE_SYSTEM, RECOMMEND_WRITE_HUMAN
+    from graph.llm import get_llm
+
+    needs = [n for n in (needs or []) if n in NEEDS_BY_KEY]
+    other_needs = list(other_needs or [])
+    excl = set(exclude or [])
+    ranked = [(g, sc) for g, sc in rank_products(needs, extra_z=extra_z) if g not in excl]
+    top = ranked[:top_k]
+    if not top:
+        return {"status": "insufficient", "data": {}, "markdown": "", "notices": ["추천할 제품이 더 없어요."]}
+
+    ladder = review_ladder(skin_type, skin_tone)
+    qv = vec_str(question or " ".join(needs) or "선크림")
+    items = []
+    all_docs = []
+    for rank, (g, sc) in enumerate(top, 1):
+        meta = product_meta(g)
+        metrics = [metric(g, n) for n in needs] if needs else top_metrics(g)
+        docs, used_label = [], ladder[-1][2]
+        for st, tn, label in ladder:
+            got = []
+            if needs:
+                seen = set()
+                for n in needs:
+                    for sent, k in (("positive", 2), ("negative", 1)):
+                        for d in fetch_reviews(g, st, tn, aspect=NEEDS_BY_KEY[n].stat, sentiment=sent,
+                                               query_vec=qv, k=k, exclude_ids=tuple(seen)):
+                            d.metadata["need"] = n
+                            seen.add(d.metadata["id"]); got.append(d)
+            else:
+                got = fetch_reviews(g, st, tn, query_vec=qv, k=3)
+            if got:
+                docs, used_label = got, label
+                break
+        all_docs.extend(docs)
+        quote_doc = next((d for d in docs if d.metadata.get("aspect_label") != "negative"), docs[0] if docs else None)
+        items.append({
+            "rank": rank, **meta, "score": sc, "metrics": metrics,
+            "review_label": used_label,
+            "quote": _first_sentence(quote_doc.page_content) if quote_doc else "",
+            "docs": docs,
+        })
+
+    # LLM: 제품별 설명 문장 (구조화 출력 1번)
+    blocks = []
+    for it in items:
+        rv = "\n".join(
+            f"  - [{d.metadata.get('aspect_label', '') or '리뷰'}] {' '.join(d.page_content.split())[:140]}"
+            for d in it["docs"][:6]
+        )
+        blocks.append(f"[{it['goods_no']}] {it['name']}\n{rv or '  - (리뷰 없음)'}")
+    texts = {}
+    closing = ""
+    try:
+        res: RecommendWriteResult = get_llm().with_structured_output(RecommendWriteResult).invoke([
+            {"role": "system", "content": RECOMMEND_WRITE_SYSTEM},
+            {"role": "human", "content": RECOMMEND_WRITE_HUMAN.format(
+                question=question,
+                needs=", ".join(NEEDS_BY_KEY[n].label for n in needs) or "없음 (전체 평가 순)",
+                skin_type=skin_type or "모름", skin_tone=skin_tone or "모름",
+                products="\n\n".join(blocks),
+            )},
+        ])
+        texts = {t.goods_no: t for t in res.items}
+        closing = res.closing
+    except Exception:
+        pass
+    for it in items:
+        t = texts.get(it["goods_no"])
+        it["one_line"] = t.one_line if t else "리뷰 요약을 만들지 못했어요"
+        it["pros"] = t.pros if t else "리뷰에서 자주 나온 장점을 정리하지 못했어요."
+        it["caution"] = t.caution if t else "리뷰에서 눈에 띄는 단점은 적어요."
+        it["best_for"] = t.best_for if t else "원하는 기준이 맞는 분께 맞아요."
+
+    # 안내 문구 (코드)
+    notices = []
+    if skin_type_note:
+        notices.append(skin_type_note)
+    if not skin_type:
+        notices.append("피부타입을 몰라서 전체 사용자 리뷰 기준으로 골랐어요.")
+    if needs_carried and needs:
+        notices.append("앞에서 말씀하신 " + ", ".join(f"'{NEEDS_BY_KEY[n].label}'" for n in needs) + " 기준으로 봤어요.")
+    notices += other_need_notices(other_needs, extra_z)
+    if not needs and not extra_z:
+        notices.append("따로 말씀하신 기준이 없어서 전체 평가가 좋은 순으로 골랐어요.")
+    if excl:
+        notices.append(f"앞에서 추천한 {len(excl)}개는 빼고 골랐어요.")
+    notices += extra_notices or []
+
+    labels = {it["review_label"] for it in items}
+    review_who = items[0]["review_label"] if len(labels) == 1 else f"{ladder[0][2]} 리뷰 우선(없으면 넓힘)"
+    title_need = ", ".join(NEEDS_BY_KEY[n].label for n in needs) + (" · " + ", ".join(extra_z) if extra_z else "")
+    title = f"{title_need} 기준 선크림 {len(items)}개" if title_need else f"전체 평가가 좋은 선크림 {len(items)}개"
+    subtitle = f"순위는 전체 사용자 리뷰 긍정률 기준이에요. 아래 리뷰는 {review_who} 리뷰예요."
+
+    lines = [f"## 🌞 {title}", f"> {subtitle}", ""]
+    for it in items:
+        head = f"### {MEDALS[it['rank'] - 1]} {it['name']}"
+        meta = []
+        if it["rating"]:
+            meta.append(f"⭐ {it['rating']}")
+        if it["review_count"]:
+            meta.append(f"리뷰 {it['review_count']:,}개")
+        if it["recent_note"]:
+            meta.append(f"⚠️ {it['recent_note']}")
+        lines.append(head + ("  " + " · ".join(meta) if meta else ""))
+        lines.append("> " + " · ".join(metric_text(m) for m in it["metrics"]))
+        lines.append("")
+        lines.append(f"- 👍 {it['pros']}")
+        lines.append(f"- ⚠️ {it['caution']}")
+        lines.append(f"- 🎯 {it['best_for']}")
+        if it["quote"]:
+            lines.append(f"- 💬 “{it['quote']}” — {it['review_label']} 리뷰")
+        lines.append("")
+    if closing:
+        lines += ["---", f"> 💡 {closing}"]
+
+    suggest = []
+    if len(items) >= 2:
+        suggest += [f"1위 {items[0]['name']}와 2위 {items[1]['name']} 비교해줘", f"{items[0]['name']} 리뷰 요약해줘"]
+    data_items = [{k: v for k, v in it.items() if k != "docs"} for it in items]
+    return {
+        "status": "ok",
+        "data": {
+            "tool": "recommend", "title": title, "subtitle": subtitle, "items": data_items,
+            "needs": needs, "other_needs": other_needs, "skin_type": skin_type, "skin_tone": skin_tone,
+            "goods_nos": [it["goods_no"] for it in items], "closing": closing, "suggest": suggest,
+            "docs": all_docs,
+        },
+        "markdown": "\n".join(lines).strip(),
+        "notices": notices,
+    }
 
 
 def compare(

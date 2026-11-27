@@ -372,98 +372,156 @@ def _aspect_scores(rows: list[dict], weights: dict) -> dict[str, float]:
     }
 
 
-def _rank_norm(order: list[str]) -> dict[str, float]:
-    """순위 → 0~1 점수 (1위 = 1.0)"""
-    n = len(order) or 1
-    return {g: (n - i) / n for i, g in enumerate(order)}
+TIE_GAP = 0.01   # 기준 점수 차이가 이보다 작을 때만 평점·리뷰 수로 순서를 정함
+
+
+def trust_scores() -> dict[str, float]:
+    """평점(정규화) 0.5 + log 리뷰 수(정규화) 0.5 — 질문과 무관한 고정값이라 동점 처리에만 씀"""
+    import math
+    metas = {g: v.get("metadata", {}) for g, v in load_review_summary().items()}
+    ratings = [m["stat_rating"] for m in metas.values() if "stat_rating" in m]
+    counts  = [m["stat_review_count"] for m in metas.values() if "stat_review_count" in m]
+    if not ratings or not counts:
+        return {}
+    r_min, r_max = min(ratings), max(ratings)
+    r_range = (r_max - r_min) or 1.0
+    log_max = math.log(max(counts) + 1)
+    return {
+        g: ((m.get("stat_rating", r_min) - r_min) / r_range) * 0.5
+           + (math.log(m.get("stat_review_count", 0) + 1) / log_max) * 0.5
+        for g, m in metas.items()
+    }
+
+
+def rank_products(
+    user_needs: list[str],
+    extra_z: dict[str, dict[str, float]] | None = None,
+) -> list[tuple[str, float]]:
+    """
+    30개 제품 전체 순위 [(goods_no, 기준 점수)] — 추천의 유일한 순위 경로 (2단계)
+
+    - 가중치: 원하는 기준 0.85 + 기본 가중치 0.15 (calculate_weights)
+      기본 가중치는 "전체" 사용자 행을 쓴다 → 순위는 피부타입과 무관 (고정 규칙: 순위는 전체 사용자 기준)
+      원하는 기준이 없으면 "전체" 기본 가중치만 = 8개 기준 전체 점수
+    - 값: 보정 긍정률의 기준별 z (_aspect_scores)
+    - extra_z: 8개 밖 기준을 즉석 판별한 z ({기준: {goods_no: z}}, 10단계). 원하는 기준과 같은 비중으로 더함
+    - 정렬: 기준 점수 내림차순. 차이가 TIE_GAP 미만일 때만 평점·리뷰 수(trust)로
+    빼는 것 (근거 없는 보정): 주 사용 피부타입 +0.05, 피부톤 리뷰 수 0.4 블렌딩, 이미 추천한 제품 ×0.5
+    """
+    import functools
+    rows = list(load_product_stats().values())
+    if not rows:
+        return []
+    extra_z = extra_z or {}
+    n_explicit = len(user_needs) + len(extra_z)
+    if n_explicit:
+        # 원하는 기준(8개 안 + 8개 밖)을 같은 비중으로 0.85, 전체 기본 가중치 0.15
+        base = calculate_weights([], "", load_skin_type_weights())
+        weights = {k: v * 0.15 for k, v in base.items()}
+        each = 0.85 / n_explicit
+        for need in user_needs:
+            col = NEEDS_TO_STAT.get(need)
+            if col:
+                weights[col] = weights.get(col, 0) + each
+        total = sum(weights.values()) + each * len(extra_z)
+        weights = {k: v / total for k, v in weights.items()}
+        extra_w = each / total
+    else:
+        weights = calculate_weights([], "", load_skin_type_weights())
+        extra_w = 0.0
+    score = _aspect_scores(rows, weights)
+    for z in extra_z.values():
+        for g in score:
+            score[g] += extra_w * z.get(g, 0.0)
+    trust = trust_scores()
+
+    def cmp(a, b):
+        if abs(score[a] - score[b]) >= TIE_GAP:
+            return -1 if score[a] > score[b] else 1
+        ta, tb = trust.get(a, 0), trust.get(b, 0)
+        return -1 if ta > tb else (1 if ta < tb else 0)
+
+    order = sorted(score, key=functools.cmp_to_key(cmp))
+    return [(g, round(score[g], 4)) for g in order]
 
 
 def search_by_product_stats(
     user_needs: list[str],
-    skin_type: str,
+    skin_type: str = "",
     skin_tone_code: str = "",
     top_k: int = PRODUCT_K,
     already_recommended: list[str] | None = None,
 ) -> list[str]:
     """
-    1단계: product_stats 스코어링 → 상위 제품 goods_no 반환
-
-    1. aspect 점수 (피부타입 기본 가중치 0.15 + 사용자 니즈 0.85) → 상위 top_k × 3 후보
-    2. 신뢰도 블렌딩: aspect 순위 0.9 + (평점·리뷰수) 0.1
-       (질문과 무관한 고정값이라 동점 처리용으로만 — 0.2일 땐 리뷰 최다 제품이 순위를 뒤집음)
-    3. 피부타입 보정: 해당 제품의 주 사용 피부타입이 요청과 같으면 +0.05
-    4. 피부톤 블렌딩 (skin_tone_code 있을 때): 위 순위 0.6 + 피부톤 리뷰 비중 0.4
-    5. 이미 추천한 제품 × 0.5 패널티 (다양성 확보)
-       ※ 현재 동작 안 함: already_recommended에는 LLM이 쓴 제품 '이름'이 들어오는데
-         여기서는 제품 '코드'(goods_no)와 비교해서 절대 일치하지 않음 (2026-11 확인)
+    상위 제품 goods_no (eval 호환용 얇은 층 — 순위는 rank_products 하나로)
+    skin_type · skin_tone_code는 순위에 쓰지 않음 (근거 리뷰 고르기에만 씀)
+    already_recommended: 주어지면 그 제품을 빼고 다음 top_k개 ("다른 거 추천해줘")
     """
-    import math
+    exclude = set(already_recommended or [])
+    return [g for g, _ in rank_products(user_needs) if g not in exclude][:top_k]
 
-    weights = calculate_weights(user_needs, skin_type, load_skin_type_weights())
 
+REVIEW_COLS = """r.id, r.goods_no, p.goods_name, r.content, r.score,
+                 r.is_repurchase, r.skin_type, r.skin_tone, r.created_at"""
+
+
+def fetch_reviews(
+    goods_no: str,
+    skin_type_code: str = "",
+    skin_tone_code: str = "",
+    aspect: str | None = None,
+    sentiment: str | None = None,
+    query_vec: str | None = None,
+    k: int = 3,
+    exclude_ids: tuple = (),
+    max_score: int | None = None,
+) -> list[Document]:
+    """
+    한 제품의 리뷰 k개 (조건이 맞는 것만, 넓히기는 호출하는 쪽에서)
+    - skin_type_code / skin_tone_code: 그 사용자 리뷰만
+    - aspect + sentiment: 그 기준을 positive/negative로 언급한 리뷰만
+    - query_vec: 있으면 질문과 비슷한 순, 없으면 최신순
+    - max_score: 평점 이하만 (예: 3 → 아쉬운 리뷰)
+    """
+    where, params = ["r.goods_no = %s"], [goods_no]
+    if skin_type_code:
+        where.append("r.skin_type = %s"); params.append(skin_type_code)
+    if skin_tone_code:
+        where.append("r.skin_tone = %s"); params.append(skin_tone_code)
+    if aspect:
+        if aspect not in _VALID_ASPECTS:
+            raise ValueError(f"허용되지 않는 aspect 컬럼: {aspect!r}")
+        if sentiment not in ("positive", "negative"):
+            raise ValueError(f"허용되지 않는 sentiment: {sentiment!r}")
+        where.append(f"r.{aspect} = %s"); params.append(sentiment)
+    if exclude_ids:
+        where.append("NOT (r.id = ANY(%s))"); params.append(list(exclude_ids))
+    if max_score is not None:
+        where.append("r.score <= %s"); params.append(max_score)
+    order = "r.embedding <-> %s::vector" if query_vec else "r.created_at DESC"
+    if query_vec:
+        params.append(query_vec)
+    params.append(k)
+    sql = f"""SELECT {REVIEW_COLS}{(', r.' + aspect + ' AS aspect_label') if aspect else ''}
+              FROM reviews r JOIN products p ON r.goods_no = p.goods_no
+              WHERE {' AND '.join(where)} ORDER BY {order} LIMIT %s"""
     conn = get_conn()
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT * FROM product_stats")
+            cur.execute(sql, params)
             cols = [d[0] for d in cur.description]
-            rows = [dict(zip(cols, r)) for r in cur.fetchall()]
-        if not rows:
-            return []
-
-        # ── 1. aspect 점수 → 후보 풀 ──────────────────────────────────────────
-        aspect = _aspect_scores(rows, weights)
-        candidates = sorted(aspect, key=lambda g: aspect[g], reverse=True)[: top_k * 3]
-        scores = _rank_norm(candidates)
-
-        # ── 2. 신뢰도 (평점 정규화 × log 리뷰수), 동점 처리용 ────────────────
-        summary = load_review_summary()
-        metas = {g: (v.get("metadata", {}) if isinstance(v, dict) else {}) for g, v in summary.items()}
-        ratings = [m["stat_rating"] for m in metas.values() if "stat_rating" in m]
-        counts  = [m["stat_review_count"] for m in metas.values() if "stat_review_count" in m]
-        if ratings and counts:
-            r_min, r_max = min(ratings), max(ratings)
-            r_range = (r_max - r_min) or 1.0
-            log_max = math.log(max(counts) + 1)
-            for g in candidates:
-                m = metas.get(g, {})
-                norm_rating = (m.get("stat_rating", 4.5) - r_min) / r_range
-                norm_log    = math.log(m.get("stat_review_count", 0) + 1) / log_max
-                trust = norm_rating * 0.5 + norm_log * 0.5
-                scores[g] = scores[g] * 0.9 + trust * 0.1
-
-        # ── 3. 피부타입 보정 ─────────────────────────────────────────────────
-        skin_type_normalized = normalize_skin_type(skin_type) if skin_type else ""
-        if skin_type_normalized:
-            for g in candidates:
-                if metas.get(g, {}).get("stat_skin_type_top") == skin_type_normalized:
-                    scores[g] += 0.05
-
-        # ── 4. 피부톤 블렌딩 ─────────────────────────────────────────────────
-        if skin_tone_code:
-            with conn.cursor() as cur:
-                cur.execute("""
-                    SELECT goods_no, COUNT(*) as cnt
-                    FROM reviews
-                    WHERE skin_tone = %s AND goods_no = ANY(%s)
-                    GROUP BY goods_no
-                """, (skin_tone_code, candidates))
-                tone_counts = {row[0]: row[1] for row in cur.fetchall()}
-            max_tone = max(tone_counts.values()) if tone_counts else 1
-            type_rank = _rank_norm(sorted(candidates, key=lambda g: scores[g], reverse=True))
-            scores = {
-                g: type_rank[g] * 0.6 + (tone_counts.get(g, 0) / max_tone) * 0.4
-                for g in candidates
-            }
-
-        # ── 5. 이미 추천한 제품 패널티 ───────────────────────────────────────
-        if already_recommended:
-            for g in candidates:
-                if g in already_recommended:
-                    scores[g] *= 0.5
-
-        return sorted(candidates, key=lambda g: scores[g], reverse=True)[:top_k]
+            return rows_to_docs(cur.fetchall(), cols)
     finally:
         conn.close()
+
+
+def vec_str(query: str) -> str:
+    return "[" + ",".join(map(str, get_query_embedding(query))) + "]"
+
+
+SKIN_TYPE_NAME = {"A01": "지성", "A02": "건성", "A03": "복합성", "A04": "민감성", "A05": "중성", "A06": "복합건성", "A07": "복합지성"}
+SKIN_TONE_NAME = {"B01": "쿨톤", "B02": "웜톤", "B03": "뉴트럴", "B04": "봄웜", "B05": "여름쿨", "B06": "가을웜"}
+
 
 def search_balanced_by_products(
     query: str,

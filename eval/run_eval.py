@@ -34,7 +34,6 @@ sys.path.insert(0, str(ROOT))
 from eval.test_cases import TEST_CASES
 from rag.retriever import (
     search_by_product_stats,
-    search_by_skin_tone,
     resolve_goods_no,
     normalize_skin_type,
     SKIN_TYPE_MAP,
@@ -61,27 +60,9 @@ def get_recommendation(case: dict) -> list[str]:
     if is_name_case(case):
         return [resolve_goods_no(name) for name in case.get("products_mentioned", [])]
 
-    # 케이스 4: 피부톤만 있음 → skin_tone 기반 검색
-    if not skin_type and skin_tone:
-        docs = search_by_skin_tone(
-            query=case["query"],
-            skin_tone_code=skin_tone_code,
-        )
-        # 문서에서 제품 순서 추출 (중복 제거, 순서 유지)
-        seen = []
-        for doc in docs:
-            gno = doc.metadata.get("goods_no", "")
-            if gno and gno not in seen:
-                seen.append(gno)
-        return seen[:5]
-
-    # 케이스 1,2: 피부타입 있음 → product_stats 스코어링
-    return search_by_product_stats(
-        user_needs=user_needs,
-        skin_type=skin_type_normalized,
-        skin_tone_code=skin_tone_code,
-        top_k=5,
-    )
+    # 추천 순위는 한 경로 (rag.retriever.rank_products): 원하는 기준 점수, 전체 사용자 기준
+    # 피부타입 · 피부톤은 순위에 쓰지 않음 (2단계 — 피부톤만 있을 때의 별도 경로도 없앰)
+    return search_by_product_stats(user_needs=user_needs, top_k=5)
 
 
 def is_name_case(case: dict) -> bool:

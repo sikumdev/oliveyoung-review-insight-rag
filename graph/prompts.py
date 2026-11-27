@@ -454,3 +454,36 @@ FALLBACK_SYSTEM = """당신은 올리브영 선크림 뷰티 어드바이저입�
 일반적인 뷰티 지식으로 답변하세요."""
 
 FALLBACK_HUMAN = """질문: {question}"""
+
+# ── 추천 설명 (2단계) — 순위 · 숫자는 코드, LLM은 제품별 설명 문장만 ──────────────
+
+class RecommendItemText(BaseModel):
+    goods_no: str = Field(description="제품 코드 (입력에 있는 그대로)")
+    one_line: str = Field(description="리뷰에서 자주 나온 특징 한 줄 (25자 안팎, 예: '가볍게 스며들어 번들거림이 적다는 평')")
+    pros: str = Field(description="장점 1문장 (리뷰 근거)")
+    caution: str = Field(description="주의 1문장 (제형·사용 환경만)")
+    best_for: str = Field(description="이런 분께 1문장")
+
+
+class RecommendWriteResult(BaseModel):
+    items: list[RecommendItemText] = Field(description="입력의 제품마다 하나씩, 입력 순서대로")
+    closing: str = Field(description="어떤 경우에 무엇을 고르면 좋은지 1~2문장. 숫자·순위 언급 금지")
+
+
+RECOMMEND_WRITE_SYSTEM = """당신은 올리브영 실구매 리뷰 기반 선크림 어드바이저입니다.
+제품 순위와 숫자는 이미 정해져 있습니다. 당신은 제품마다 설명 문장만 씁니다.
+
+규칙:
+- 입력의 모든 제품에 대해, 입력 순서대로, goods_no를 그대로 적어 하나씩 작성
+- 주어진 리뷰에 있는 내용만 쓰기. 추측 금지
+- 숫자(%, 건수, 평점, 순위)를 쓰지 마세요. 숫자는 코드가 붙입니다
+- 주의(caution)에는 제형(끈적임·백탁·밀림 등)이나 사용 환경(여름 땀, 덧바름)만. 리뷰에 단점이 없으면 "리뷰에서 눈에 띄는 단점은 적어요"
+- 유저 피부타입·피부톤과 모순되는 내용 금지 (예: 지성 사용자에게 "지성에 안 맞을 수 있음")
+- 친근한 존댓말"""
+
+RECOMMEND_WRITE_HUMAN = """질문: {question}
+원하는 기준: {needs}
+유저 피부타입: {skin_type} / 피부톤: {skin_tone}
+
+제품 (순위 순):
+{products}"""
