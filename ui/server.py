@@ -15,14 +15,15 @@ from starlette.responses import FileResponse, RedirectResponse
 from starlette.routing import Route
 
 UI = Path(__file__).resolve().parent
+NO_CACHE = {"Cache-Control": "no-store"}
 
 
 async def chat_page(request):
-    return FileResponse(UI / "chat.html", media_type="text/html; charset=utf-8")
+    return FileResponse(UI / "chat.html", media_type="text/html; charset=utf-8", headers=NO_CACHE)
 
 
 async def chat_css(request):
-    return FileResponse(UI / "chat.css", media_type="text/css; charset=utf-8")
+    return FileResponse(UI / "chat.css", media_type="text/css; charset=utf-8", headers=NO_CACHE)
 
 
 async def to_chat(request):

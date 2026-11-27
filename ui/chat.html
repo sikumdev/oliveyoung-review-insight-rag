@@ -231,7 +231,7 @@ async function send(text) {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      buf += dec.decode(value, { stream: true });
+      buf += dec.decode(value, { stream: true }).replace(/\r\n/g, '\n');   // 서버는 CRLF로 이벤트를 나눔
       let i;
       while ((i = buf.indexOf('\n\n')) >= 0) {
         const raw = buf.slice(0, i); buf = buf.slice(i + 2);

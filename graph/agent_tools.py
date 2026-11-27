@@ -265,9 +265,13 @@ def _resolve_names(names: list[str], state: dict) -> dict:
     pending = state.get("pending_candidates") or []
     # 쓰기 전 검사: 사용자가 말한 이름이거나 앞 결과의 제품 코드여야 함 (에이전트가 지어낸 제품 거절)
     said = compact(" ".join(_texts(state)))
-    known = set(state.get("recommended_products") or []) | set(state.get("pending_goods") or [])
-    for v in (state.get("last_results") or {}).values():
-        known |= set(v.get("goods_nos", []) or []) | ({v["goods_no"]} if v.get("goods_no") else set())
+    # 앞 결과의 제품 코드는 이번 질문이 순위 · 지칭으로 가리킨 것(refs)과 되묻기 중인 제품만 인정
+    # (에이전트가 앞 추천의 다른 제품 코드를 끼워 넣는 것 방지 — 11-27 화면 확인에서 발견)
+    known = set(state.get("pending_goods") or [])
+    refs_now, _ = resolve_references(_current_text(state), state.get("last_results") or {}, state.get("turn", 0))
+    known |= set(refs_now)
+    if not refs_now:   # 지칭 없이 "그 제품" 같은 말도 없으면, 최근 단일 결과 제품은 이름이 질문에 있을 때만
+        pass
     rejected_names = []
     for name in names:
         name = (name or "").strip()
@@ -305,6 +309,28 @@ def _resolve_names(names: list[str], state: dict) -> dict:
         stale = True
     return {"resolved": resolved, "ambiguous": ambiguous, "not_found": not_found, "notices": notices, "stale": stale,
             "rejected": rejected_names}
+
+
+def products_in_text(text: str) -> list[str]:
+    """질문에 쓴 제품 이름 → 제품 코드 (이어진 단어 5개 → 1개 순으로 가장 긴 이름이 한 제품으로 확정되면)"""
+    import re
+    from rag.products import resolve_product, STOPWORDS
+    words = [re.sub(r"(이랑|랑|하고|은|는|이|가|을|를|도|요|와|과)$", "", w) for w in re.findall(r"[가-힣A-Za-z0-9]+", text or "")]
+    used, out = [False] * len(words), []
+    for size in range(5, 0, -1):
+        for i in range(len(words) - size + 1):
+            if any(used[i:i + size]):
+                continue
+            chunk = [w for w in words[i:i + size] if w]
+            if not chunk or (size == 1 and (chunk[0] in STOPWORDS or len(chunk[0]) < 2)):
+                continue
+            r = resolve_product(" ".join(chunk))
+            if r["status"] == "ok":
+                if r["goods_no"] not in out:
+                    out.append(r["goods_no"])
+                for k in range(i, i + size):
+                    used[k] = True
+    return out
 
 
 NEEDS_DESC = "원하는 기준 [{기준, 근거}]. 이번 질문에 기준이 없으면 생략(앞 기준을 코드가 이어 씀). 근거는 사용자 말 그대로"
@@ -394,6 +420,11 @@ def compare_products(
         return _ask(runtime, "ambiguous", ask_ambiguous_question(items),
                     [c for it in items for c in it["candidates"]], cond, {"pending_candidates": items})
     goods = r["resolved"]
+    # 질문에 쓴 제품 이름은 코드가 직접 찾아 넣음 (에이전트가 빠뜨리거나 다른 코드로 바꿔도)
+    if len(goods) < 2:   # 비교 대상이 모자랄 때만 채움 ("비교하고 X도 어떤지"의 X를 비교에 넣지 않게)
+        for g in products_in_text(_current_text(st)):
+            if g not in goods and len(goods) < 2:
+                goods.append(g)
     if r["not_found"] and not goods:
         return _plain(runtime, cond, "not_found", " ".join(
             f"'{x['query']}'은(는) 수집한 올리브영 선크림 30개 제품에 없어요." for x in r["not_found"]))

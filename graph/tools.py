@@ -829,7 +829,7 @@ def summarize(
     stats = focus_metrics + rest
 
     done(sid, "🔎", f"{meta['name']} · {cond_label} 리뷰 {len(docs)}건 확인")
-    sid = start("✍️", "리뷰를 요약하는 중…")
+    sid = start("✍️", f"{meta['name'].split()[0]} 리뷰를 요약하는 중…")
     # LLM 요약 1번
     reviews_txt = "\n".join(
         f"- [{d.metadata.get('aspect_label') or ('평점 ' + str(d.metadata.get('score')))}] {' '.join(d.page_content.split())[:160]}"
@@ -848,7 +848,7 @@ def summarize(
     except Exception:
         focus_line, pros, cons, others, overall = "", [], [], "", "요약을 만들지 못했어요."
 
-    done(sid, "✍️", "요약 완료")
+    done(sid, "✍️", f"{meta['name'].split()[0]} 요약 완료")
     notices = []
     if skin_type_note:
         notices.append(skin_type_note)

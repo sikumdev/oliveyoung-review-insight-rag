@@ -1,0 +1,297 @@
+[
+ {
+  "scenario": "한 가지",
+  "assistant": "oliveyoung_chatbot",
+  "turns": [
+   {
+    "turn": "지성인데 백탁 없는 선크림 추천해줘",
+    "status": [
+     [
+      0.13,
+      "start",
+      "질문을 이해하는 중…"
+     ],
+     [
+      3.7,
+      "done",
+      "조건 확인 · 지성 · 백탁 없음"
+     ],
+     [
+      3.71,
+      "start",
+      "30개 제품에 점수를 매기는 중…"
+     ],
+     [
+      3.74,
+      "done",
+      "30개 제품 점수 계산 완료"
+     ],
+     [
+      3.74,
+      "start",
+      "상위 5개 제품의 지성 사용자 리뷰를 찾는 중…"
+     ],
+     [
+      4.05,
+      "done",
+      "지성 사용자 리뷰 11건 확인"
+     ],
+     [
+      4.05,
+      "start",
+      "제품별 설명을 정리하는 중…"
+     ],
+     [
+      14.08,
+      "done",
+      "제품별 설명 정리 완료"
+     ]
+    ],
+    "first_status": 0.13,
+    "first_block": 14.09,
+    "total": 14.14,
+    "final_kind": "answer",
+    "message_events": 2
+   }
+  ],
+  "stream_equals_invoke": true
+ },
+ {
+  "scenario": "이어서",
+  "assistant": "oliveyoung_agent",
+  "turns": [
+   {
+    "turn": "지성인데 백탁 없는 거 추천해주고, 그중 1위랑 라운드랩 자작나무 수분 선크림 비교해줘",
+    "status": [
+     [
+      0.05,
+      "start",
+      "질문을 이해하는 중…"
+     ],
+     [
+      1.64,
+      "done",
+      "할 일 · 추천"
+     ],
+     [
+      1.66,
+      "start",
+      "조건을 확인하는 중…"
+     ],
+     [
+      4.81,
+      "done",
+      "조건 확인 · 지성 · 백탁 없음"
+     ],
+     [
+      4.81,
+      "start",
+      "30개 제품에 점수를 매기는 중…"
+     ],
+     [
+      4.81,
+      "done",
+      "30개 제품 점수 계산 완료"
+     ],
+     [
+      4.81,
+      "start",
+      "상위 5개 제품의 지성 사용자 리뷰를 찾는 중…"
+     ],
+     [
+      5.03,
+      "done",
+      "지성 사용자 리뷰 11건 확인"
+     ],
+     [
+      5.03,
+      "start",
+      "제품별 설명을 정리하는 중…"
+     ],
+     [
+      10.85,
+      "done",
+      "제품별 설명 정리 완료"
+     ],
+     [
+      12.54,
+      "start",
+      "풀리 · 코스알엑스를 비교하는 중…"
+     ],
+     [
+      12.54,
+      "done",
+      "풀리 · 코스알엑스 판정 완료 (1개 기준)"
+     ],
+     [
+      12.54,
+      "start",
+      "결론을 정리하는 중…"
+     ],
+     [
+      15.16,
+      "done",
+      "결론 정리 완료"
+     ]
+    ],
+    "first_status": 0.05,
+    "first_block": 10.86,
+    "total": 18.8,
+    "final_kind": "answer",
+    "message_events": 346
+   }
+  ],
+  "stream_equals_invoke": true
+ },
+ {
+  "scenario": "동시에",
+  "assistant": "oliveyoung_agent",
+  "turns": [
+   {
+    "turn": "닥터지 그린 마일드 업 선이랑 구달 어성초 선크림 각각 어떤지 알려줘",
+    "status": [
+     [
+      0.04,
+      "start",
+      "질문을 이해하는 중…"
+     ],
+     [
+      1.79,
+      "done",
+      "할 일 · 제품 평가 요약 → 제품 평가 요약"
+     ],
+     [
+      5.56,
+      "start",
+      "구달 맑은 어성초 진정 수분 선크림 리뷰를 모으는 중…"
+     ],
+     [
+      5.56,
+      "start",
+      "닥터지 그린 마일드 업 선 플러스 리뷰를 모으는 중…"
+     ],
+     [
+      5.61,
+      "done",
+      "구달 맑은 어성초 진정 수분 선크림 · 전체 사용자 리뷰 22건 확인"
+     ],
+     [
+      5.61,
+      "start",
+      "구달 리뷰를 요약하는 중…"
+     ],
+     [
+      5.61,
+      "done",
+      "닥터지 그린 마일드 업 선 플러스 · 전체 사용자 리뷰 22건 확인"
+     ],
+     [
+      5.61,
+      "start",
+      "닥터지 리뷰를 요약하는 중…"
+     ],
+     [
+      7.87,
+      "done",
+      "닥터지 요약 완료"
+     ],
+     [
+      8.51,
+      "done",
+      "구달 요약 완료"
+     ]
+    ],
+    "first_status": 0.04,
+    "first_block": 7.87,
+    "total": 12.35,
+    "final_kind": "answer",
+    "message_events": 252
+   }
+  ],
+  "stream_equals_invoke": true
+ },
+ {
+  "scenario": "되묻기",
+  "assistant": "oliveyoung_chatbot",
+  "turns": [
+   {
+    "turn": "달바 선크림 어때?",
+    "status": [
+     [
+      0.05,
+      "start",
+      "질문을 이해하는 중…"
+     ],
+     [
+      3.14,
+      "done",
+      "조건 확인 · 조건 없음"
+     ]
+    ],
+    "first_status": 0.05,
+    "first_block": null,
+    "total": 3.17,
+    "final_kind": "ask(interrupt)",
+    "message_events": 0
+   },
+   {
+    "turn": "퍼플 톤업",
+    "status": [
+     [
+      0.08,
+      "start",
+      "달바 퍼플 톤업 선크림 리뷰를 모으는 중…"
+     ],
+     [
+      0.11,
+      "done",
+      "달바 퍼플 톤업 선크림 · 전체 사용자 리뷰 25건 확인"
+     ],
+     [
+      0.11,
+      "start",
+      "달바 리뷰를 요약하는 중…"
+     ],
+     [
+      2.51,
+      "done",
+      "달바 요약 완료"
+     ]
+    ],
+    "first_status": 0.08,
+    "first_block": 2.53,
+    "total": 2.56,
+    "final_kind": "answer",
+    "message_events": 4
+   }
+  ],
+  "stream_equals_invoke": true
+ },
+ {
+  "scenario": "범위 밖",
+  "assistant": "oliveyoung_agent",
+  "turns": [
+   {
+    "turn": "선크림은 언제 발라야 해?",
+    "status": [
+     [
+      0.03,
+      "start",
+      "질문을 이해하는 중…"
+     ],
+     [
+      0.94,
+      "done",
+      "추천 · 요약 · 비교에 해당하지 않아요"
+     ]
+    ],
+    "first_status": 0.03,
+    "first_block": null,
+    "total": 0.99,
+    "final_kind": "notool",
+    "message_events": 10
+   }
+  ],
+  "stream_equals_invoke": true
+ }
+]

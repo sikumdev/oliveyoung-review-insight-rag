@@ -166,6 +166,8 @@ class MemoryMiddleware(AgentMiddleware):
         keep = [b for b in state.get("blocks", []) if b.get("turn", 0) >= turn - 1]
         msgs = state.get("messages", [])
         start = max(i for i, m in enumerate(msgs) if getattr(m, "type", "") == "human") if msgs else 0
+        from graph.events import emit
+        emit({"type": "status", "id": f"understand{turn}", "state": "start", "icon": "🧭", "text": "질문을 이해하는 중…"})
         return {"turn": turn, "blocks": {"keep": keep}, "turn_start": start, "nudged": False,
                 "skin_type_note": "", "answer_meta": {}}
 
@@ -190,31 +192,48 @@ class MemoryMiddleware(AgentMiddleware):
 class ToolGuardMiddleware(AgentMiddleware):
     """같은 도구 · 같은 인자 재호출 막기, 도구 오류는 숨기지 않고 결과로 돌려줌"""
 
-    def wrap_tool_call(self, request, handler):
+    def _precheck(self, request):
+        """되돌릴 호출이면 ToolMessage, 아니면 None"""
         state = request.state
         call = request.tool_call
         sig = (call["name"], json.dumps(call.get("args", {}), sort_keys=True, ensure_ascii=False))
         earlier = [c for c in _tool_calls_this_turn(state) if c["id"] != call["id"]]
-        # 비교를 물었는데 비교 도구 없이 요약부터 부르면 되돌림 (비교는 compare_products 한 번으로)
-        user = next((m.content for m in reversed(state.get("messages", [])) if getattr(m, "type", "") == "human"), "")
+        if any((c["name"], json.dumps(c.get("args", {}), sort_keys=True, ensure_ascii=False)) == sig for c in earlier):
+            return _tool_msg(call, {"status": "duplicate", "지시": "같은 도구를 같은 인자로 이미 불렀어요. 앞 결과의 블록을 쓰세요."})
+        user = next((m.content for m in reversed(state.get("messages", []))
+                     if getattr(m, "type", "") == "human" and getattr(m, "id", "") != "nudge"), "")
         is_cmp_q = re.search(r"비교|vs|VS|뭐가 (더 )?나아|중에 뭐", str(user))
         asks_summary = re.search(r"어때|어떤지|요약|리뷰", str(user))
         cmp_called = any(c["name"] == "compare_products" for c in _tool_calls_this_turn(state))
         # 한 턴에 추천은 한 번 ("다른 거" 같은 재추천은 다음 턴에)
         if call["name"] == "recommend_sunscreen" and any(c["name"] == "recommend_sunscreen" for c in earlier):
-            return ToolMessage(content=json.dumps({"status": "wrong_tool", "지시": "이미 이번 턴에 추천했어요. 추천 결과의 제품 코드로 요청한 다음 작업(요약 · 비교)을 하세요."},
-                                                  ensure_ascii=False), tool_call_id=call["id"])
+            return _tool_msg(call, {"status": "wrong_tool", "지시": "이미 이번 턴에 추천했어요. 추천 결과의 제품 코드로 요청한 다음 작업(요약 · 비교)을 하세요."})
+        # 비교를 물었는데 비교 도구 없이 요약부터 부르면 되돌림 (비교는 compare_products 한 번으로)
         if call["name"] == "summarize_product" and is_cmp_q and (not cmp_called or not asks_summary):
-            return ToolMessage(content=json.dumps({"status": "wrong_tool", "지시": "비교 질문입니다. 요약 대신 compare_products를 제품들과 함께 한 번 부르세요."},
-                                                  ensure_ascii=False), tool_call_id=call["id"])
-        if any((c["name"], json.dumps(c.get("args", {}), sort_keys=True, ensure_ascii=False)) == sig for c in earlier):
-            return ToolMessage(content=json.dumps({"status": "duplicate", "지시": "같은 도구를 같은 인자로 이미 불렀어요. 앞 결과의 블록을 쓰세요."},
-                                                  ensure_ascii=False), tool_call_id=call["id"])
+            return _tool_msg(call, {"status": "wrong_tool", "지시": "비교 질문입니다. 요약 대신 compare_products를 제품들과 함께 한 번 부르세요."})
+        return None
+
+    def wrap_tool_call(self, request, handler):
+        pre = self._precheck(request)
+        if pre is not None:
+            return pre
         try:
             return handler(request)
         except Exception as e:  # 도구 오류는 숨기지 않음 → 에이전트가 사용자에게 안내
-            return ToolMessage(content=json.dumps({"status": "error", "message": f"도구 오류: {type(e).__name__}: {str(e)[:200]}"},
-                                                  ensure_ascii=False), tool_call_id=call["id"])
+            return _tool_msg(request.tool_call, {"status": "error", "message": f"도구 오류: {type(e).__name__}: {str(e)[:200]}"})
+
+    async def awrap_tool_call(self, request, handler):
+        pre = self._precheck(request)
+        if pre is not None:
+            return pre
+        try:
+            return await handler(request)
+        except Exception as e:
+            return _tool_msg(request.tool_call, {"status": "error", "message": f"도구 오류: {type(e).__name__}: {str(e)[:200]}"})
+
+
+def _tool_msg(call, payload):
+    return ToolMessage(content=json.dumps(payload, ensure_ascii=False), tool_call_id=call["id"])
 
 
 IN_SCOPE_HINT = re.compile(r"추천|비교|어때|어떤|나아|좋아|백탁|끈적|촉촉|보습|순한|자극|밀림|밀리|지속|눈시림|지성|건성|복합|민감|중성|톤업|1위|2위")
@@ -227,6 +246,13 @@ class ScopeGuardMiddleware(AgentMiddleware):
     def after_model(self, state, runtime):
         msgs = state.get("messages", [])
         last = msgs[-1] if msgs else None
+        # 첫 판단이 끝나면 "질문을 이해하는 중…"을 결과로 바꿈 (진행 상태 · 실제 한 일만)
+        if isinstance(last, AIMessage) and len(_tool_calls_this_turn(state)) == len(last.tool_calls or []):
+            from graph.events import emit
+            names = {"recommend_sunscreen": "추천", "compare_products": "비교", "summarize_product": "제품 평가 요약"}
+            txt = ("할 일 · " + " → ".join(names.get(c["name"], c["name"]) for c in last.tool_calls)) if last.tool_calls \
+                else "추천 · 요약 · 비교에 해당하지 않아요"
+            emit({"type": "status", "id": f"understand{state.get('turn', 0)}", "state": "done", "icon": "🧭", "text": txt})
         if not isinstance(last, AIMessage) or last.tool_calls or state.get("nudged"):
             return None
         if _tool_calls_this_turn(state):
