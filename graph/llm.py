@@ -19,3 +19,17 @@ def get_llm() -> ChatOpenAI:
         # (2026-11: langgraph-api 0.19로 올린 뒤 내부 JSON이 대화창에 보여서 추가)
         _llm = ChatOpenAI(model="gpt-4o-mini", temperature=0, tags=["nostream"], timeout=60, max_retries=2)
     return _llm
+
+
+# 리뷰 판별(미리 집계 재분류 data/relabel_v2.py · 즉석 판별 rag/instant.py)에 쓰는 모델 — 한 곳에서 정함
+#   11-28 사용자 결정 (가): 판별 정확도 시험(eval/stage_logs/model_judge_test.md)에서 gpt-4o 87% > gpt-4o-mini 82% → gpt-4o
+#   답변 문장 · intake · 에이전트는 get_llm()의 gpt-4o-mini 그대로
+JUDGE_MODEL = "gpt-4o"
+_judge: ChatOpenAI | None = None
+
+
+def get_judge_llm() -> ChatOpenAI:
+    global _judge
+    if _judge is None:
+        _judge = ChatOpenAI(model=JUDGE_MODEL, temperature=0, tags=["nostream"], timeout=90, max_retries=2)
+    return _judge

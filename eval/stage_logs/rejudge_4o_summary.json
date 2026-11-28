@@ -1,0 +1,11 @@
+{
+ "model": "gpt-4o",
+ "reviews_total": 12215,
+ "usage": {
+  "input": 1849844,
+  "output": 100790,
+  "calls": 614
+ },
+ "usd": 5.633,
+ "stopped": null
+}

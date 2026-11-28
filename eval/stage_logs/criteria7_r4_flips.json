@@ -1,0 +1,58 @@
+{
+ "보습": {
+  "negative→positive": 32,
+  "positive→none": 52,
+  "none→positive": 41,
+  "negative→none": 22,
+  "none→negative": 10,
+  "positive→negative": 7
+ },
+ "발림성": {
+  "negative→positive": 34,
+  "positive→none": 45,
+  "none→positive": 37,
+  "positive→negative": 11,
+  "negative→none": 12,
+  "none→negative": 10
+ },
+ "자극없음": {
+  "positive→none": 97,
+  "none→negative": 3,
+  "none→positive": 29,
+  "negative→positive": 17,
+  "positive→negative": 3,
+  "negative→none": 20
+ },
+ "산뜻함": {
+  "negative→positive": 20,
+  "positive→negative": 5,
+  "positive→none": 98,
+  "none→negative": 8,
+  "none→positive": 41,
+  "negative→none": 14
+ },
+ "백탁없음": {
+  "positive→none": 51,
+  "negative→positive": 20,
+  "negative→none": 25,
+  "none→negative": 14,
+  "positive→negative": 10,
+  "none→positive": 22
+ },
+ "밀림없음": {
+  "none→positive": 19,
+  "none→negative": 11,
+  "positive→negative": 5,
+  "positive→none": 23,
+  "negative→none": 4,
+  "negative→positive": 7
+ },
+ "번들거림없음": {
+  "positive→negative": 6,
+  "none→negative": 12,
+  "negative→none": 38,
+  "positive→none": 49,
+  "negative→positive": 8,
+  "none→positive": 18
+ }
+}

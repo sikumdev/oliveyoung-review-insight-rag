@@ -247,11 +247,11 @@ def has_word(text: str, words: list[str], aspect: str = "") -> bool:
 
 
 def _judge_batch(aspect: str, words: list[str], batch: list[dict]) -> list[tuple[str, str, str]]:
-    from graph.llm import get_llm
+    from graph.llm import get_judge_llm
     text = "\n".join(f"[{i}] {excerpt(r['content'], tuple(words))}" for i, r in enumerate(batch))
     for attempt in range(3):
         try:
-            res: BatchJudgment = get_llm().with_structured_output(BatchJudgment).invoke([
+            res: BatchJudgment = get_judge_llm().with_structured_output(BatchJudgment).invoke([
                 {"role": "system", "content":
                     f"선크림 리뷰마다 기준 '{aspect}'에 대해 판별하세요: {DESC[aspect]}\n"
                     "그 기준에 대해 좋다는 말이면 positive, 나쁘다는 말이면 negative, "

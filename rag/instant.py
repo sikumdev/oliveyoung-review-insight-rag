@@ -188,13 +188,14 @@ class BatchJudgment(BaseModel):
 
 
 def _judge_batch(aspect: str, batch: list[dict]) -> list[tuple[str, str]]:
-    from graph.llm import get_llm
+    from graph.llm import get_judge_llm
+    from data.relabel_v2 import COMMON_RULE
     text = "\n".join(f"[{i}] {' '.join(r['content'].split())[:300]}" for i, r in enumerate(batch))
-    res: BatchJudgment = get_llm().with_structured_output(BatchJudgment).invoke([
+    res: BatchJudgment = get_judge_llm().with_structured_output(BatchJudgment).invoke([
         {"role": "system", "content":
             f"선크림 리뷰마다 기준 '{aspect}'에 대해 판별하세요: {ASPECT_DESC.get(aspect, aspect)}\n"
             "그 기준에 대해 좋다는 말이면 positive, 나쁘다는 말이면 negative, 그 기준 얘기가 아니거나 판단할 수 없으면 none. "
-            "모든 리뷰 번호에 하나씩."},
+            "모든 리뷰 번호에 하나씩.\n" + COMMON_RULE},
         {"role": "human", "content": text},
     ])
     got = {j.i: j.s for j in res.items}

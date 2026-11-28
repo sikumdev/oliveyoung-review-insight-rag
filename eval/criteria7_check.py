@@ -76,7 +76,7 @@ if __name__ == "__main__" and sys.argv[1] in ("stats", "samples"):
     {"stats": stats, "samples": samples}[sys.argv[1]]()
 
 
-def samples_r3():
+def samples_r3(path="eval/stage_logs/criteria7_r3_samples.json"):
     """3차(공통 규칙) 재판별 뒤: 기준마다 긍정 20 · 부정 20 (seed 1128) → stage_logs/criteria7_r3_samples.json"""
     texts = dict(q("SELECT id::text, content FROM reviews"))
     out = {}
@@ -88,14 +88,14 @@ def samples_r3():
             ids = sorted(r for r, (g, s) in lab.items() if s == sent)
             random.Random(SEED).shuffle(ids)
             out[a][sent] = [{"id": r, "text": excerpt(texts[r], w, limit=300, ctx=90)} for r in ids[:20]]
-    json.dump(out, open("eval/stage_logs/criteria7_r3_samples.json", "w"), ensure_ascii=False, indent=1)
+    json.dump(out, open(path, "w"), ensure_ascii=False, indent=1)
 
 
-def flips():
-    """2차 라벨('기준#전') → 3차 라벨 바뀐 수"""
+def flips(tag="#전"):
+    """이전 라벨('{기준}#전' = 2차, '{기준}#3차' = 3차) → 지금 라벨 바뀐 수"""
     out = {}
     for a in C7:
-        old = {r: s for r, (g, s) in labels(f"{a}#전", "review_aspects_v2_round1").items()}
+        old = {r: s for r, (g, s) in labels(f"{a}{tag}", "review_aspects_v2_round1").items()}
         new = {r: s for r, (g, s) in labels(a).items()}
         from collections import Counter
         out[a] = {f"{o}→{n}": c for (o, n), c in Counter((old.get(r, "단어 없음"), new.get(r, "단어 없음"))
@@ -104,5 +104,7 @@ def flips():
     return out
 
 
-if __name__ == "__main__" and sys.argv[1] in ("samples_r3", "flips"):
-    {"samples_r3": samples_r3, "flips": flips}[sys.argv[1]]()
+if __name__ == "__main__" and sys.argv[1] in ("samples_r3", "flips", "samples_r4", "flips_r4"):
+    {"samples_r3": samples_r3, "flips": flips,
+     "samples_r4": lambda: samples_r3("eval/stage_logs/criteria7_r4_samples.json"),
+     "flips_r4": lambda: json.dump(flips("#3차"), open("eval/stage_logs/criteria7_r4_flips.json", "w"), ensure_ascii=False, indent=1)}[sys.argv[1]]()
