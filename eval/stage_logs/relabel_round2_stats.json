@@ -1,0 +1,119 @@
+{
+ "지속력": {
+  "round1": {
+   "word_reviews": 479,
+   "positive": 280,
+   "negative": 75,
+   "none": 124,
+   "mention": 355,
+   "pos_rate": 0.789,
+   "few": 4,
+   "old_correct_kept": [
+    15,
+    24
+   ]
+  },
+  "round2": {
+   "word_reviews": 460,
+   "positive": 286,
+   "negative": 63,
+   "none": 111,
+   "mention": 349,
+   "pos_rate": 0.819,
+   "few": 5,
+   "old_correct_kept": [
+    19,
+    24
+   ]
+  },
+  "new_reviews": 37,
+  "new_positive": 25,
+  "words_added": [
+   "끄떡없",
+   "끄떡",
+   "번짐없",
+   "번지지",
+   "유지력",
+   "픽싱"
+  ]
+ },
+ "밀림없음": {
+  "round1": {
+   "word_reviews": 1035,
+   "positive": 885,
+   "negative": 104,
+   "none": 46,
+   "mention": 989,
+   "pos_rate": 0.895,
+   "few": 0,
+   "old_correct_kept": [
+    14,
+    17
+   ]
+  },
+  "round2": {
+   "word_reviews": 1196,
+   "positive": 1001,
+   "negative": 120,
+   "none": 75,
+   "mention": 1121,
+   "pos_rate": 0.893,
+   "few": 0,
+   "old_correct_kept": [
+    15,
+    17
+   ]
+  },
+  "new_reviews": 161,
+  "new_positive": 124,
+  "words_added": [
+   "밀릴",
+   "밀렸",
+   "끼임",
+   "안끼",
+   "끼지",
+   "들뜨",
+   "들뜸",
+   "화장이잘",
+   "화장잘"
+  ]
+ },
+ "보습": {
+  "round1": {
+   "word_reviews": 2401,
+   "positive": 2051,
+   "negative": 232,
+   "none": 118,
+   "mention": 2283,
+   "pos_rate": 0.898,
+   "few": 0,
+   "old_correct_kept": [
+    16,
+    18
+   ]
+  },
+  "round2": {
+   "word_reviews": 2412,
+   "positive": 2078,
+   "negative": 228,
+   "none": 106,
+   "mention": 2306,
+   "pos_rate": 0.901,
+   "few": 0,
+   "old_correct_kept": [
+    16,
+    18
+   ]
+  },
+  "new_reviews": 11,
+  "new_positive": 10,
+  "words_added": [
+   "모이스처",
+   "수분팡팡",
+   "수분가득",
+   "수분이가득",
+   "속건조",
+   "수분충전"
+  ]
+ }
+}

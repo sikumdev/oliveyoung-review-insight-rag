@@ -46,6 +46,19 @@ BASE_WORDS = {
     "눈시림없음": ["눈시", "눈이시", "눈시려", "눈따", "눈이따", "눈매", "눈이매", "눈물"],
 }
 
+# 2차 보강 (11-28, 지속력 · 밀림 · 보습만): relabel_v2_report.md 4절 "놓친 것"에서 나온 표현을 검색 단어에 더함
+#   지속력: 기존 점검 '맞음' 24건 중 9건이 단어가 없어 빠짐 (끄떡없다 · 번짐 없이 · 유지력 · 픽싱 · 유지돼 · 유지도 잘된다)
+#   밀림: 단어 없는 리뷰 20건 중 3건이 밀림을 말함 (화장 밀릴 때 · 메이크업이랑 찰떡 · 안 끼고) + 점검 '맞음'의 화장 들뜸
+#   보습: 단어 없는 리뷰 20건 중 2건 (모이스처 로션 느낌 · 수분 팡팡). "수분" 하나만은 제품 이름("수분 선크림")에 걸려 넣지 않음
+ROUND2_WORDS = {
+    # 2차 첫 실행 뒤 뺀 단어 (새로 잡힌 리뷰 표본을 읽어 보니 틀린 리뷰가 더 많이 들어옴):
+    #   지속력 '유지돼 · 유지된 · 유지도 · 남아있'(대부분 촉촉함이 유지 · 남아 있다) · '버텨 · 버티'(더위를 잘 버팀)
+    #   밀림 '찰떡'(나랑 찰떡 · 퍼프랑 찰떡)
+    "지속력":   ["끄떡없", "끄떡", "번짐없", "번지지", "유지력", "픽싱"],
+    "밀림없음": ["밀릴", "밀렸", "끼임", "안끼", "끼지", "들뜨", "들뜸", "화장이잘", "화장잘"],
+    "보습":     ["모이스처", "수분팡팡", "수분가득", "수분이가득", "속건조", "수분충전"],
+}
+
 # 판별 설명 — positive / negative 뜻 + 점검에서 나온 "다른 뜻"은 none
 DESC = {
     "산뜻함": (
@@ -74,7 +87,12 @@ DESC = {
     "지속력": (
         "바른 선크림 · 그 위 화장이 시간이 지나도 지워지거나 무너지지 않고 유지되는지 (땀 · 물에 안 지워짐 포함). "
         "positive = 오래 간다 · 안 무너진다 · 안 지워진다, negative = 금방 지워진다 · 무너진다. "
-        "다음은 none: 용량을 오래 쓴다 · 금방 다 쓴다, 촉촉함 · 보습이 오래 유지된다, 오래 써 왔다, 유통기한이 길다"),
+        "다음은 none: 용량을 오래 쓴다 · 금방 다 쓴다, 오래 써 왔다, 유통기한이 길다, "
+        "그리고 촉촉함 · 보습 · 수분감 · 산뜻함 · 시원함 · 피부 편안함이 오래 간다 · 유지된다 (선크림 막이나 화장이 남아 있는 얘기가 아니면 none). "
+        "제품 설명 · 광고 문구를 옮긴 말(예: '12시간 지속 테스트 완료')도 none. "
+        "예: '오후까지 화장이 안 무너져요' → positive, '땀 흘려도 안 지워져요' → positive, '금방 지워져요' → negative, "
+        "'촉촉함이 오래 유지돼요' → none, '저녁까지 촉촉해요' → none, '쿨링감이 오래 가요' → none, "
+        "'보송함이 오래 유지돼요' → none, '피부톤이 자연스럽게 유지돼요'(백탁 없음 얘기) → none, '용량이 많아 오래 써요' → none"),
     "눈시림없음": (
         "눈가에 발라도 눈이 시리거나 따갑지 않은지. positive = 눈시림 없다 · 눈 안 따갑다, "
         "negative = 눈이 시리다 · 따갑다 · 눈물이 난다. "
@@ -169,8 +187,19 @@ def all_reviews() -> list[dict]:
         conn.close()
 
 
-def has_word(text: str, words: list[str]) -> bool:
+# 단어 안에 우연히 들어간 경우를 지우고 찾음 (11-28 문서 세션 대조에서 발견)
+#   지속력 "무너" ← "너무너무"(공백 없이 이으면 "…무너…"), 밀림 "끼지" ← "느끼지"
+IGNORE_RE = {
+    "지속력": r"(너무)+너?",
+    "밀림없음": r"느끼",
+}
+
+
+def has_word(text: str, words: list[str], aspect: str = "") -> bool:
+    import re
     c = compact(text)
+    if aspect in IGNORE_RE:
+        c = re.sub(IGNORE_RE[aspect], " ", c)
     return any(w in c for w in words)
 
 
@@ -197,7 +226,7 @@ def run(aspect: str, reviews: list[dict]) -> dict:
     t0 = time.time()
     c0, k0 = COUNT.calls, COUNT.tokens
     words = search_words(aspect)
-    target = [r for r in reviews if has_word(r["content"], words)]
+    target = [r for r in reviews if has_word(r["content"], words, aspect)]
     conn = get_conn()
     try:
         with conn.cursor() as cur:
@@ -227,9 +256,34 @@ def run(aspect: str, reviews: list[dict]) -> dict:
     return info
 
 
+def redo_round2(aspect: str):
+    """2차 보강: 1차 라벨 · 검색 단어를 백업(review_aspects_v2_round1, 'v2r1:' 행)하고 그 기준만 지운 뒤 단어를 넓힘"""
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"CREATE TABLE IF NOT EXISTS {TABLE}_round1 (LIKE {TABLE} INCLUDING ALL)")
+            cur.execute(f"INSERT INTO {TABLE}_round1 SELECT * FROM {TABLE} WHERE aspect = %s ON CONFLICT DO NOTHING", (aspect,))
+            cur.execute("SELECT words FROM aspect_search_words WHERE aspect = %s", (f"v2:{aspect}",))
+            (old_words,) = cur.fetchone()
+            cur.execute("INSERT INTO aspect_search_words (aspect, words) VALUES (%s, %s) ON CONFLICT (aspect) DO NOTHING",
+                        (f"v2r1:{aspect}", old_words))
+            words = json.loads(old_words)
+            words += [w for w in ROUND2_WORDS[aspect] if w not in words]
+            cur.execute("UPDATE aspect_search_words SET words = %s WHERE aspect = %s",
+                        (json.dumps(words, ensure_ascii=False), f"v2:{aspect}"))
+            cur.execute(f"DELETE FROM {TABLE} WHERE aspect = %s", (aspect,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 if __name__ == "__main__":
     ensure_table()
     revs = all_reviews()
+    if sys.argv[1:2] == ["--round2"]:
+        for a in ROUND2_WORDS:
+            redo_round2(a)
+        sys.argv = sys.argv[:1] + list(ROUND2_WORDS)
     aspects = sys.argv[1:] or list(BASE_WORDS)
     log = [run(a, revs) for a in aspects]
     path = "eval/stage_logs/relabel_v2_run.json"
