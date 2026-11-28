@@ -125,6 +125,21 @@ DESC = {
 }
 
 
+# 7개 기준 공통 판별 규칙 (11-28 3차): 부정 표본에서 "그 기준은 좋다는데 다른 게 불만 → negative"가
+#   발림성 6/20 · 보습 6/20 · 화장 궁합 4/20 → 기준 문제가 아니라 판별 방식 문제 → 모든 기준 · 모든 리뷰에 같은 규칙
+COMMON_RULE = (
+    "공통 규칙: 그 기준에 대해 한 말만 보고 판별하세요. 리뷰의 전체 분위기 · 별점 · 재구매 여부, "
+    "다른 기준에 대한 불만이나 칭찬은 보지 않습니다. "
+    "그 기준은 좋다고 하고 다른 것을 불평하면 positive, 그 기준은 나쁘다고 하고 다른 것을 칭찬하면 negative. "
+    "한 리뷰 안에서 그 기준에 대한 말이 엇갈리면(예: '바를 땐 촉촉한데 오후엔 건조해요') "
+    "마지막에 내린 평가나 더 강하게 말한 쪽을 따르고, 판단이 안 서면 none. "
+    "예: '발림성은 좋은데 유분이 올라와요' → 발림성 positive, 번들거림 없음 negative / "
+    "'촉촉한데 백탁이 심해요' → 보습 positive, 백탁 없음 negative / "
+    "'부드럽게 발리는데 톤업이 안 돼요' → 발림성 positive / "
+    "'순하긴 한데 너무 건조해요' → 순함 positive, 보습 negative"
+)
+
+
 class Counter(BaseCallbackHandler):
     def __init__(self):
         self.calls = 0
@@ -219,7 +234,7 @@ IGNORE_RE = {
     "밀림없음": r"느끼",
     # 기준 7개 (11-28): 단어 속 우연 일치
     "발림성": r"발리(?=섬)|발려(?=서$)",
-    "번들거림없음": r"기름종이",
+    "번들거림없음": r"기름종이|피지오겔",   # 피지오겔: 브랜드 이름 (문서 세션 대조에서 발견)
 }
 
 
@@ -240,7 +255,7 @@ def _judge_batch(aspect: str, words: list[str], batch: list[dict]) -> list[tuple
                 {"role": "system", "content":
                     f"선크림 리뷰마다 기준 '{aspect}'에 대해 판별하세요: {DESC[aspect]}\n"
                     "그 기준에 대해 좋다는 말이면 positive, 나쁘다는 말이면 negative, "
-                    "그 기준 얘기가 아니거나 판단할 수 없으면 none. 모든 리뷰 번호에 하나씩."},
+                    "그 기준 얘기가 아니거나 판단할 수 없으면 none. 모든 리뷰 번호에 하나씩.\n" + COMMON_RULE},
                 {"role": "human", "content": text},
             ], config={"callbacks": [COUNT]})
             got = {j.i: j.s for j in res.items}
@@ -328,9 +343,28 @@ def redo_round2(aspect: str):
         conn.close()
 
 
+def redo_aspect(aspect: str):
+    """판별 설명만 바꿔 한 기준을 다시 판별 (단어는 그대로): 이전 라벨을 {TABLE}_round1에 '{기준}#전' 이름으로 백업 후 지움"""
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"CREATE TABLE IF NOT EXISTS {TABLE}_round1 (LIKE {TABLE} INCLUDING ALL)")
+            cur.execute(f"INSERT INTO {TABLE}_round1 (review_id, goods_no, aspect, sentiment, created_at) "
+                        f"SELECT review_id, goods_no, %s, sentiment, created_at FROM {TABLE} WHERE aspect = %s ON CONFLICT DO NOTHING",
+                        (f"{aspect}#전", aspect))
+            cur.execute(f"DELETE FROM {TABLE} WHERE aspect = %s", (aspect,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 if __name__ == "__main__":
     ensure_table()
     revs = all_reviews()
+    if sys.argv[1:2] == ["--redo"]:
+        for a in sys.argv[2:]:
+            redo_aspect(a)
+        sys.argv = sys.argv[:1] + sys.argv[2:]
     if sys.argv[1:2] == ["--criteria7"]:
         for a in CRITERIA7_WORDS:
             redo_criteria7(a)
