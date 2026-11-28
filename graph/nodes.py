@@ -244,6 +244,16 @@ def out_of_scope_node(state: GraphState) -> dict:
     }
 
 
+def condition_only(text: str) -> bool:
+    """제품 이름 없이 피부타입 · 기준만 들어 있는 말 ("지성 유저들은 뭘 좋아해?", "건성한테 좋은 건 뭐야?")"""
+    from graph.agent_tools import names_in_text
+    from graph.needs_lexicon import find_hits, OTHER_BY_KEY
+    if names_in_text(text):
+        return False
+    hits = [h for h in find_hits(text) if h.kind == "need" or (h.kind == "other" and OTHER_BY_KEY[h.key].judgeable)]
+    return bool(hits or _match_skin_type(text))
+
+
 def no_recommend_node(state: GraphState) -> dict:
     """추천 질문 → 검색 · 도구 · LLM 없이 정해진 안내 + 예시 버튼 (요약 · 비교)"""
     from graph.events import emit

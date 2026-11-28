@@ -57,7 +57,9 @@ def build_graph(checkpointer=None):
         "ask_skin_type": "ask_skin",
         "rec_subgraph":  "rec_sub",
         "resolve":       "resolve",
-        "fil_subgraph":  "fil_sub",
+        # 제품 없이 조건만 물은 질문("지성 유저들은 뭘 좋아해?")도 추천과 같은 안내로 (11-28 사용자 결정)
+        #   fil_sub(overview)는 답에 제품 이름이 나와 추천과 같은 일이라 경로만 끊음 (노드 · 함수는 남김)
+        "fil_subgraph":  "no_recommend",
         "out_of_scope":  "out_of_scope",
         "no_recommend":  "no_recommend",
     })

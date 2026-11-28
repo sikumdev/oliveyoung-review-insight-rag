@@ -384,6 +384,11 @@ def _linking_only(text: str, user: str) -> str:
     return "\n".join(out)
 
 
+def _condition_only(text: str) -> bool:
+    from graph.nodes import condition_only
+    return condition_only(text)
+
+
 def _non_sunscreen(text: str) -> bool:
     from graph.nodes import is_non_sunscreen_request
     return is_non_sunscreen_request(text)
@@ -431,7 +436,8 @@ class AssembleMiddleware(AgentMiddleware):
                 final = f"> ℹ️ {NO_RECOMMEND_MESSAGE}\n\n" + final   # 조합 질문의 추천 부분 안내
             meta.update(kind="ask", question=ask["question"], choices=state.get("ask_choices", []),
                         blocks=[b["id"] for b in blocks])
-        elif not calls and wants_recommend(str(_user_now(msgs))) and not _non_sunscreen(str(_user_now(msgs))):
+        elif not calls and (wants_recommend(str(_user_now(msgs))) or _condition_only(str(_user_now(msgs)))) \
+                and not _non_sunscreen(str(_user_now(msgs))):
             final = NO_RECOMMEND_MESSAGE + "\n\n이렇게 물어보세요:\n" + "\n".join(f"- {e}" for e in NO_RECOMMEND_EXAMPLES)
             meta.update(kind="no_recommend", suggest=NO_RECOMMEND_EXAMPLES)
         elif not calls:
