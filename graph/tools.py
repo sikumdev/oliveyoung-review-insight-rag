@@ -46,6 +46,7 @@ def _finish(st: dict, docs_key: str = "retrieved_docs") -> dict:
 # ── 공용 표시 헬퍼 ───────────────────────────────────────────────────────────
 
 from graph.josa import josa
+from graph.fmt import pct
 import re as _re
 
 MEDALS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"]
@@ -84,7 +85,7 @@ def metric(goods_no: str, need: str) -> dict:
     s = load_product_stats().get(goods_no, {})
     mention = s.get(f"{n.stat}_mention", 0) or 0
     pos = s.get(f"{n.stat}_pos")
-    return {"need": need, "label": n.label, "pos": pos, "mention": mention, "few": mention < FEW_MENTIONS}
+    return {"need": need, "label": n.label, "pos": pos, "pct": pct(pos), "mention": mention, "few": mention < FEW_MENTIONS}
 
 
 def top_metrics(goods_no: str, k: int = 3) -> list[dict]:
@@ -101,7 +102,7 @@ def metric_text(m: dict) -> str:
         return f"**{m['label']}** 리뷰에서 거의 언급되지 않아요"
     if m["pos"] is None:
         return f"**{m['label']}** 언급 부족 ({m['mention']}건)"
-    t = f"**{m['label']}** {int(m['pos'] * 100)}% · {m['mention']}건"
+    t = f"**{m['label']}** {pct(m['pos'])}% · {m['mention']}건"
     if m.get("instant"):
         t += " (방금 센 값)" + m.get("tone_text", "")
     return t + (" · 언급 적음" if m["few"] else "")
@@ -191,7 +192,7 @@ def tone_text(per_goods: dict, goods_no: str, skin_tone: str) -> tuple[str, str]
         return "", ""
     if not t["enough"]:
         return "", f"{t['group']}톤 사용자 리뷰가 {t['mention']}건뿐이라 전체 기준으로 봤어요"
-    return f" (내 피부톤 {t['group']} {int(t['pos'] * 100)}% · {t['mention']}건)", ""
+    return f" (내 피부톤 {t['group']} {pct(t['pos'])}% · {t['mention']}건)", ""
 
 
 # ── 추천 ─────────────────────────────────────────────────────────────────────
@@ -350,7 +351,7 @@ def recommend(
                 needs=need_desc or "없음 (전체 평가 순)",
                 skin_type=skin_type or "모름", skin_tone=skin_tone or "모름",
                 products="\n\n".join(blocks),
-            )},
+           )},
         ])
         texts = {t.goods_no: t for t in res.items}
         closing = res.closing
@@ -491,7 +492,7 @@ def judge_stat(aspect: str, goods_nos: list[str]) -> dict:
     z = (a["p"] - b["p"]) / math.sqrt(var) if var > 0 else 0.0
     v = verdict_from_z(z)
     cells = {
-        g: (f"{int(r['raw'] * 100)}% ({r['mention']}건)" if r["raw"] is not None and r["mention"] >= MIN_CELL_MENTION
+        g: (f"{pct(r['raw'])}% ({r['mention']}건)" if r["raw"] is not None and r["mention"] >= MIN_CELL_MENTION
             else "언급 부족")
         for g, r in vals
     }
@@ -515,7 +516,7 @@ def judge_official(goods_nos: list[str], column: str = "spreadability_score") ->
         winner = None if verdict == "비슷" else usable[0][0]
     return {
         "basis": "올리브영 공식", "verdict": verdict, "winner": winner, "gap": round(gap, 3),
-        "cells": {g: (f"공식 {int(v * 100)}%" if v is not None else "점수 없음") for g, v in vals},
+        "cells": {g: (f"공식 {pct(v)}%" if v is not None else "점수 없음") for g, v in vals},
         "values": {g: {"score": v} for g, v in vals},
     }
 
@@ -575,7 +576,7 @@ def compare(
                     tu = [g for g in goods_nos if g not in not_tu]
                     res = run_instant(cat, tu) if tu else {"per_goods": {}, "reviews": 0}
                     cells = {g: ("톤업 제품 아님" if g in not_tu else
-                                 (f"{int(res['per_goods'][g]['pos'] / res['per_goods'][g]['mention'] * 100)}% ({res['per_goods'][g]['mention']}건)"
+                                 (f"{pct(res['per_goods'][g]['pos'] / res['per_goods'][g]['mention'])}% ({res['per_goods'][g]['mention']}건)"
                                   if res["per_goods"].get(g, {}).get("mention", 0) >= 5 else "언급 거의 없음")) for g in goods_nos}
                     names = ", ".join(josa(metas[g]["name"], "은/는") for g in not_tu)
                     extra_judgments[raw] = {"basis": "즉석 판별", "verdict": "판정하지 않음", "winner": None, "z": 0.0,
@@ -900,7 +901,7 @@ def summarize(
     except Exception:
         focus_line, pros, cons, others, overall = "", [], [], "", "요약을 만들지 못했어요."
 
-    done(sid, "✍️", f"{meta['name'].split()[0]} 요약 완료")
+    done(sid, "✍️", "리뷰 요약 완료")
     notices = []
     if skin_type_note:
         notices.append(skin_type_note)
@@ -954,7 +955,7 @@ def summarize(
         lines.append(f"\n그 밖에: {others}")
     lines.append(f"\n> 💬 {overall}")
 
-    suggest = [f"{meta['name']}와 비슷한 제품 추천해줘", f"{meta['name']}랑 다른 제품 비교해줘"]
+    suggest = [f"{josa(meta['name'], '과/와')} 비슷한 제품 추천해줘", f"{josa(meta['name'], '이랑/랑')} 다른 제품 비교해줘"]
     if "톤업" in meta["name"] and not needs and not other_needs:
         suggest.insert(0, "톤업 효과는 어때요?")
     return {

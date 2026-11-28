@@ -89,7 +89,9 @@ function closeCard(ctx) {
   const c = ctx.card; if (!c) return;
   if (c.n < 2) c.card.classList.add('single');
   else {
-    c.fold.innerHTML = `<span class="check"></span><span>${esc(c.labels.slice(0, 3).join(' · '))}</span><small>${c.n}단계 · 과정 보기</small>`;
+    // 접힌 줄: 에이전트가 정한 할 일("추천 → 비교") + 완료. 없으면(워크플로) 마지막 단계 문구
+    const label = c.task ? `${c.task} 완료` : (c.labels[c.labels.length - 1] || '완료');
+    c.fold.innerHTML = `<span class="check"></span><span>${esc(label)}</span><small>${c.n}단계 · 과정 보기</small>`;
     c.card.classList.add('done', 'folded');
   }
   ctx.card = null;
@@ -108,28 +110,31 @@ function statusEvent(ctx, ev) {
       const wait = MIN_STATUS_MS - (performance.now() - it.t);
       if (wait > 0) await sleep(wait);
       it.li.classList.remove('run'); $('.state', it.li).innerHTML = '<span class="check"></span>';
-      $('.txt', it.li).textContent = ev.text; c.labels.push(ev.text.split('·')[0].trim());
+      $('.txt', it.li).textContent = ev.text; c.labels.push(ev.text.trim());
+      if (String(ev.id).startsWith('understand') && ev.text.startsWith('할 일 · ')) c.task = ev.text.slice('할 일 · '.length);
       log.push({ t: Date.now(), state: 'done', text: ev.text });
     }
   });
 }
 
 /* ── 답변 조각: markdown이 아니라 구조화된 data로 카드를 그림 ── */
-const pct = (p) => (p == null ? '–' : `${Math.round(p * 100)}%`);
+// 긍정률 %는 서버가 만든 값(m.pct, graph/fmt.pct)을 그대로 씀 — 본문 마크다운과 같은 반올림
+const pctOf = (m) => (m.pct != null ? m.pct : (m.pos == null ? null : Math.round(m.pos * 100)));
+const pct = (m) => (pctOf(m) == null ? '–' : `${pctOf(m)}%`);
+// 제품마다 그 제품의 인용 한 줄 (인용이 없으면 생략 — 코드 검사를 통과한 문장만 옴)
+const quoteOf = (it) => it.quote ? `<blockquote class="quote rec-quote">“${esc(it.quote)}”<cite>${esc(it.review_label)} 리뷰</cite></blockquote>` : '';
 function recCard(d) {
   const items = d.items.map((it, i) => {
     const m = it.metrics && it.metrics[0];
-    const metric = m ? `<div class="metric"><b>${pct(m.pos)}</b><span>${esc(m.label)} · ${m.mention}건</span>${m.few ? '<small>언급 적음</small>' : ''}<i class="bar"><em data-w="${m.pos == null ? 0 : Math.round(m.pos * 100)}%"></em></i></div>` : '';
-    const more = (it.metrics || []).slice(1).map(x => `${esc(x.label)} ${pct(x.pos)} · ${x.mention}건`).join(' · ');
+    const metric = m ? `<div class="metric"><b>${pct(m)}</b><span>${esc(m.label)} · ${m.mention}건</span>${m.few ? '<small>언급 적음</small>' : ''}<i class="bar"><em data-w="${pctOf(m) == null ? 0 : pctOf(m)}%"></em></i></div>` : '';
+    const more = (it.metrics || []).slice(1).map(x => `${esc(x.label)} ${pct(x)} · ${x.mention}건`).join(' · ');
     return `<li class="rec"><span class="rank">${i + 1}</span><div class="rec-main">
       <div class="rec-name">${esc(it.name)}${it.recent_note ? ` <span class="badge">${esc(it.recent_note)}</span>` : ''}</div>
       <div class="rec-meta">⭐ ${esc(it.rating ?? '–')} · 리뷰 ${(it.review_count || 0).toLocaleString()}개${more ? ' · ' + more : ''}</div>
-      <p class="rec-desc">${esc(it.one_line || '')}</p></div>${metric}</li>`;
+      <p class="rec-desc">${esc(it.one_line || '')}</p>${quoteOf(it)}</div>${metric}</li>`;
   }).join('');
-  const top = d.items[0];
-  const quote = top && top.quote ? `<blockquote class="quote">“${esc(top.quote)}”<cite>${esc(top.name)} · ${esc(top.review_label)} 리뷰</cite></blockquote>` : '';
   return `<div class="bhead"><h2>${esc(d.title)}</h2><span class="tooltag">도구 · 추천</span></div>
-    <p class="sub">${esc(d.subtitle)}</p><ol class="recs">${items}</ol>${quote}`;
+    <p class="sub">${esc(d.subtitle)}</p><ol class="recs">${items}</ol>`;
 }
 function cmpCard(d) {
   const n = d.products.length;
@@ -153,7 +158,7 @@ function cmpCard(d) {
     <div class="cmp" style="${cols}">${cells}</div><p class="note">${note}</p>`;
 }
 function sumCard(d) {
-  const stats = (d.stats || []).slice(0, 3).map(m => `<div class="stat"><b>${pct(m.pos)}</b><span>${esc(m.label)} · ${m.mention}건</span></div>`).join('');
+  const stats = (d.stats || []).slice(0, 3).map(m => `<div class="stat"><b>${pct(m)}</b><span>${esc(m.label)} · ${m.mention}건</span></div>`).join('');
   const lines = [...(d.pros || []).map(p => ['👍', p]), ...(d.cons || []).map(c => ['👎', c]), ['💬', d.overall]]
     .filter(x => x[1]).map(([i, t]) => `<li><span>${i}</span><span>${esc(t)}</span></li>`).join('');
   return `<div class="bhead"><h2>${esc(d.name)}</h2><span class="tooltag">도구 · 제품 평가 요약</span></div>

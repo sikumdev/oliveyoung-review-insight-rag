@@ -71,6 +71,16 @@ def _status(text: str, icon: str = "", done: str = "", group: int = 0, sid: str 
     emit({"type": "status", "id": sid or text, "state": "done" if done else "start", "icon": icon, "text": done or text})
 
 
+import logging
+_LOG = logging.getLogger("agent_tools")
+
+
+def _log_rejected(rejected: list[dict]):
+    """쓰기 전 검사에서 거절한 값 — 화면(진행 상태)에는 내지 않고 로그에만"""
+    for r in rejected or []:
+        _LOG.info("rejected %s", json.dumps(r, ensure_ascii=False))
+
+
 def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone_arg) -> dict:
     """
     쓰기 전 검사 ① — 반환: {skin_type, skin_tone, skin_type_note, needs_state, rejected}
@@ -269,6 +279,8 @@ def _resolve_names(names: list[str], state: dict) -> dict:
     # 앞 결과의 제품 코드는 이번 질문이 순위 · 지칭으로 가리킨 것(refs)과 되묻기 중인 제품만 인정
     # (에이전트가 앞 추천의 다른 제품 코드를 끼워 넣는 것 방지 — 11-27 화면 확인에서 발견)
     known = set(state.get("pending_goods") or [])
+    # 직전에 되물은 후보(제품 코드)도 인정 — 되묻기 답 "퍼플" 뒤에 에이전트가 후보의 전체 이름 · 코드를 넘김
+    known |= {c["goods_no"] for it in pending for c in it.get("candidates", [])}
     refs_now, _ = resolve_references(_current_text(state), state.get("last_results") or {}, state.get("turn", 0))
     known |= set(refs_now)
     if not refs_now:   # 지칭 없이 "그 제품" 같은 말도 없으면, 최근 단일 결과 제품은 이름이 질문에 있을 때만
@@ -278,9 +290,14 @@ def _resolve_names(names: list[str], state: dict) -> dict:
         name = (name or "").strip()
         if not name:
             continue
-        c = compact(name)
-        toks = [compact(t) for t in name.split() if len(compact(t)) >= 2]
-        if name not in known and not (c and c in said) and not any(t in said for t in toks):
+        # 앞에서 확정해 둔 제품(되묻기 중인 제품 · 지칭한 제품)의 전체 이름이면 인정
+        #   (R20: "닥터지랑 비교해줘" → "몰라요" 뒤 에이전트가 "닥터지 그린 마일드 업 선 플러스"를 넘김)
+        r0 = resolve_product(name) if known else {"status": ""}
+        if r0["status"] == "ok" and r0["goods_no"] in known:
+            resolved.append(r0["goods_no"]); continue
+        in_pending = any(pick_candidate(name, it["candidates"]) for it in pending) or \
+            any(name == c.get("name") for it in pending for c in it.get("candidates", []))
+        if name not in known and not in_pending and not _said_name(name, said):
             rejected_names.append({"필드": "products", "값": name, "이유": "사용자가 말하지 않은 제품"})
             continue
         if refs and any(w in name for w in ("위", "그 제품", "그거", "아까")):
@@ -305,11 +322,83 @@ def _resolve_names(names: list[str], state: dict) -> dict:
                 ambiguous.append(r)
         else:
             not_found.append(r)
+    # 에이전트가 넘긴 이름을 거절했으면 사용자가 실제로 말한 이름으로 제품 확정 (여러 개에 걸리면 되묻기)
+    if rejected_names and not resolved and not ambiguous:
+        for h in names_in_text(_current_text(state)):
+            r = h["r"]
+            if r["status"] == "ok":
+                resolved.append(r["goods_no"])
+            elif "ambiguous" in asked:
+                g = most_reviewed([c["goods_no"] for c in r["candidates"]])
+                resolved.append(g)
+                notices.append(f"{josa(h['query'], '은/는', True)} 리뷰가 가장 많은 {josa(_product_name(g), '으로/로')} 봤어요.")
+            else:
+                ambiguous.append({**r, "query": h["query"]})
     resolved = list(dict.fromkeys(refs + resolved))
     if st and not refs and not resolved:
         stale = True
     return {"resolved": resolved, "ambiguous": ambiguous, "not_found": not_found, "notices": notices, "stale": stale,
             "rejected": rejected_names}
+
+
+GENERIC_NAME_WORDS = {"선크림", "썬크림", "선세럼", "선", "크림", "세럼", "제품", "선케어"}
+EXCLUDE_RE = r"빼고|빼서|말고|제외|외에|뺀|빼줘|빼 줘"
+SIMILAR_RE = r"비슷한|비슷하게|같은 느낌|대신할"
+# 한 문장에 다른 일(비교 · 요약)도 같이 시킨 조합 질문 — 이름은 그 일의 대상이라 추천을 가로채지 않음
+COMBO_RE = r"비교|요약|어때|어떤지|그리고|해주고|알려주고|추천해 주고"
+
+
+def name_first(text: str) -> bool:
+    """제품 이름이 있는 질문을 추천보다 제품 확정으로 먼저 보낼지 (제외 · 비슷한 · 조합 질문은 아님)"""
+    import re
+    return not (re.search(EXCLUDE_RE, text or "") or re.search(SIMILAR_RE, text or "") or re.search(COMBO_RE, text or ""))
+
+
+def names_in_text(text: str) -> list[dict]:
+    """
+    사용자가 실제로 쓴 제품 · 브랜드 이름 → [{"query": 말한 이름, "r": resolve_product 결과(ok · ambiguous)}]
+    브랜드 단어(카탈로그 이름의 첫 단어)에서 시작하는 조각만 봄 ("나", "선크림" 같은 말이 제품으로 잡히지 않게)
+    조각은 4단어 → 1단어 순: 한 제품으로 확정되는 가장 긴 조각, 없으면 후보가 여럿인 가장 긴 조각
+    """
+    import re
+    from rag.products import resolve_product, catalog
+    brands = {compact(c["tokens"][0]) for c in catalog().values() if len(compact(c["tokens"][0])) >= 2}
+    words = [re.sub(r"(이랑|랑|하고|은|는|이|가|을|를|도|요|와|과|의)$", "", w)
+             for w in re.findall(r"[가-힣A-Za-z0-9]+", text or "")]
+    out, i = [], 0
+    while i < len(words):
+        if not any(compact(words[i]).startswith(b) for b in brands):
+            i += 1
+            continue
+        best, best_size = None, 1
+        for size in range(min(4, len(words) - i), 0, -1):
+            q = " ".join(w for w in words[i:i + size] if w)
+            r = resolve_product(q)
+            if r["status"] == "ok":
+                best, best_size = (q, r), size
+                break
+            if r["status"] == "ambiguous" and best is None:
+                best, best_size = (q, r), size
+        if best:
+            q, r = best
+            # 끝의 일반 단어("선크림")는 이름에서 뺌 — 되묻기 문구용
+            from rag.products import STOPWORDS
+            qs = [w for w in q.split() if w not in GENERIC_NAME_WORDS and w not in STOPWORDS] or q.split()
+            out.append({"query": " ".join(qs), "r": r})
+            i += best_size
+        else:
+            i += 1
+    return out
+
+
+def _said_name(name: str, said: str) -> bool:
+    """에이전트가 넘긴 이름이 사용자 말에 있는지: 일반 단어를 뺀 모든 단어가 사용자 말에 있어야 함
+    ('달바 화이트'는 '달바'만 말했으면 거절 — 11-28 화면 확인에서 지어낸 이름이 통과하던 문제)"""
+    c = compact(name)
+    if c and c in said:
+        return True
+    toks = [compact(t) for t in name.split() if compact(t) and t not in GENERIC_NAME_WORDS]
+    return bool(toks) and all(t in said for t in toks)
 
 
 def products_in_text(text: str) -> list[str]:
@@ -363,21 +452,54 @@ def recommend_sunscreen(
     _status("", "🔎", done="조건 확인 · " + " · ".join(
         [x for x in [cond["skin_type"] or "피부타입 모름", cond["skin_tone"]] if x]
         + [NEEDS_BY_KEY[n].label for n in ns.get("user_needs", [])] + ns.get("other_needs", [])), sid="cond")
-    for r in cond["rejected"]:
-        _status(f"⚠️ {josa(r.get('근거') or r.get('값') or '', '은/는', True)} 쓰지 않았어요: {r['이유']}", "⚠️", sid=f"rej{r.get('근거')}")
-        _status("", "⚠️", done=f"{josa(r.get('근거') or r.get('값') or '', '은/는', True)} 쓰지 않았어요: {r['이유']}", sid=f"rej{r.get('근거')}")
+    _log_rejected(cond["rejected"])   # 거절 기록은 진행 상태 줄에 내지 않고 로그에만 (11-28)
     asked = st.get("asked") or []
+    import re as _re
+    cur = _current_text(st)
+    # 질문에 브랜드 · 제품 이름이 있으면 추천보다 제품 확정이 먼저 (같은 문장이 앞 대화에 따라 추천 / 요약으로 갈리지 않게)
+    #   예외: "X 말고 · 빼고"(제외), "X와 비슷한"(비슷한 제품 추천)
+    hits = names_in_text(cur) if name_first(cur) else []
+    if hits:
+        amb = [{**h["r"], "query": h["query"]} for h in hits if h["r"]["status"] == "ambiguous"]
+        oks = list(dict.fromkeys(h["r"]["goods_no"] for h in hits if h["r"]["status"] == "ok"))
+        if amb and "ambiguous" not in asked:
+            from rag.products import ask_ambiguous_question
+            return _ask(runtime, "ambiguous", ask_ambiguous_question(amb),
+                        [c for it in amb for c in it["candidates"]], cond, {"pending_candidates": amb})
+        if amb:
+            from rag.products import most_reviewed
+            oks += [most_reviewed([c["goods_no"] for c in it["candidates"]]) for it in amb]
+        if len(oks) == 1:
+            return _summarize_one(runtime, st, cond, oks[0], [])
+        if len(oks) >= 2:
+            return Command(update={"messages": [ToolMessage(content=json.dumps(
+                {"status": "wrong_tool", "지시": "질문에 제품 이름이 여러 개 있어요. compare_products를 그 제품들로 부르세요."},
+                ensure_ascii=False), tool_call_id=runtime.tool_call_id)]})
     if not cond["skin_type"] and "skin_type" not in asked:
         with_needs = not ns.get("user_needs") and not ns.get("other_needs")
         return _ask(runtime, "skin_type", ASK_SKIN_AND_NEEDS_PROMPT if with_needs else ASK_SKIN_PROMPT, [], cond)
     excl = []
-    if wants_other_products(_current_text(st)) or exclude:
+    # 이미 추천한 제품을 전부 빼는 건 "다른 거 추천해줘"류일 때만 (exclude 인자가 있다는 이유로는 하지 않음)
+    if wants_other_products(cur):
         excl = list(st.get("recommended_products") or [])
+    # exclude 인자도 근거 검사: 사용자 말에 "빼고 · 말고 · 제외"와 그 대상 이름이 있을 때만
+    if exclude:
         from rag.products import resolve_product
-        for e in exclude or []:
+        said = compact(" ".join(_texts(st)))
+        known = set(st.get("recommended_products") or [])
+        for e in exclude:
+            ok_said = _re.search(EXCLUDE_RE, cur) and (e in known or _said_name(e, said))
+            if not ok_said:
+                cond["rejected"].append({"필드": "exclude", "값": e, "이유": "사용자가 빼 달라고 하지 않음"})
+                continue
+            if e in known:
+                excl.append(e); continue
             r = resolve_product(e)
             if r["status"] == "ok":
                 excl.append(r["goods_no"])
+            elif r["status"] == "ambiguous":   # "달바 말고" → 달바 제품 전부
+                excl += [c["goods_no"] for c in r["candidates"]]
+        _log_rejected([x for x in cond["rejected"] if x["필드"] == "exclude"])
     res = T.recommend(
         skin_type=cond["skin_type"], skin_tone=cond["skin_tone"], needs=ns.get("user_needs", []),
         other_needs=ns.get("other_needs", []), exclude=excl, question=_current_text(st),
@@ -421,6 +543,10 @@ def compare_products(
         return _ask(runtime, "ambiguous", ask_ambiguous_question(items),
                     [c for it in items for c in it["candidates"]], cond, {"pending_candidates": items})
     goods = r["resolved"]
+    # 되묻기 중이던 제품은 이번 답에서 이름을 다시 찾지 못해도 유지 (지어낸 이름만 넘어온 경우 빈 목록으로 계산하지 않게)
+    for g in st.get("pending_goods") or []:
+        if g not in goods:
+            goods.insert(0, g)
     # 질문에 쓴 제품 이름은 코드가 직접 찾아 넣음 (에이전트가 빠뜨리거나 다른 코드로 바꿔도)
     if len(goods) < 2:   # 비교 대상이 모자랄 때만 채움 ("비교하고 X도 어떤지"의 X를 비교에 넣지 않게)
         for g in products_in_text(_current_text(st)):
@@ -435,6 +561,8 @@ def compare_products(
             return _ask(runtime, "compare_products", q, [], cond, {"pending_goods": goods})
         if goods:   # 이미 물었는데도 1개 → 그 제품 요약
             return _summarize_one(runtime, st, cond, goods[0], r["notices"] + ["비교할 제품이 하나뿐이라 그 제품 요약으로 답했어요."])
+    if len(goods) < 2:   # 안전망: 비교할 제품이 모자라면 계산하지 않음
+        return _plain(runtime, cond, "not_found", "비교할 제품을 두 개 알려주세요.")
     ns = cond["needs_state"]
     res = T.compare(goods_nos=goods, needs=ns.get("user_needs", []), other_needs=ns.get("other_needs", []),
                     skin_type=cond["skin_type"], skin_tone=cond["skin_tone"], question=_current_text(st),
@@ -492,8 +620,11 @@ def summarize_product(
         items = r["ambiguous"]
         return _ask(runtime, "ambiguous", ask_ambiguous_question(items),
                     [c for it in items for c in it["candidates"]], cond, {"pending_candidates": items})
+    if not r["resolved"] and not r["not_found"]:
+        # 에이전트가 지어낸 이름만 있었고 사용자 말에서도 제품 이름을 못 찾음 → 지어낸 이름을 보여 주지 않고 물음
+        return _plain(runtime, cond, "not_found", "어떤 제품인지 이름을 알려주세요.")
     if not r["resolved"]:
-        nf = r["not_found"][0] if r["not_found"] else {"query": product, "similar": []}
+        nf = r["not_found"][0]
         msg = f"{josa(nf['query'], '은/는', True)} 수집한 올리브영 선크림 30개 제품에 없어요."
         if nf.get("similar"):
             msg += " 비슷한 이름: " + ", ".join(nf["similar"])

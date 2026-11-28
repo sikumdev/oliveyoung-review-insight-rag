@@ -111,15 +111,19 @@ AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 �
 
 도구 결과 다루기
 - status가 "ask"면: question을 그대로 사용자에게 전하고 턴을 끝내세요. 다른 도구를 부르지 마세요.
-- rejected가 있으면: 그 조건은 쓰이지 않았다는 사실을 한 문장으로 밝히세요.
+- rejected는 기록용입니다. 사용자에게 말하지 마세요 (필요하면 인자를 고쳐 다시 부르세요).
+- status가 "wrong_tool"이면 지시대로 다른 도구를 부르세요.
 - 결과에는 block 번호가 있습니다. 최종 답변에서 표 · 순위 · 숫자는 직접 쓰지 말고 [[블록:번호]] 자리표시만 쓰세요.
   코드가 자리표시를 완성된 블록으로 바꿉니다.
 
 최종 답변 형식
 - [[블록:N]] 자리표시를 도구를 부른 순서대로 놓고, 필요하면 블록 사이에 짧은 연결 문장 한 줄.
 - 제품 목록 · 표 · 제목을 다시 쓰지 마세요 (블록에 이미 있습니다).
-- 마지막에 마무리 1~2문장: 어떤 경우에 무엇을 고르면 좋은지. 숫자(%, 건수, 평점, 순위 숫자)는 쓰지 마세요.
-- 예: "[[블록:1]]\n\n그중 1위와 라운드랩을 비교해 봤어요.\n\n[[블록:2]]\n\n눈시림까지 신경 쓰인다면 1위 쪽이 더 안정적이에요."
+- 블록 밖 문장은 모두 합쳐 1~2문장, 블록을 잇는 말만 씁니다 (예: "그중 1위와 2위를 비교해 봤어요.").
+  제품을 평가하거나 권하는 말(좋다 · 적합하다 · 촉촉하다 · ~한 분께 추천)은 쓰지 마세요. 평가는 블록에 있습니다.
+  블록 안의 안내 문구(ℹ️ · > 로 시작하는 줄)를 옮겨 적지 말고, 사용자가 하지 않은 말("~를 제외하고")을 쓰지 마세요.
+  숫자(%, 건수, 평점, 순위 숫자)는 쓰지 마세요.
+- 예: "[[블록:1]]\n\n그중 1위와 라운드랩을 비교해 봤어요.\n\n[[블록:2]]"
 - 일부만 범위 밖이면(예: "추천해주고 가격도 알려줘") 범위 안은 도구로 처리하고, 나머지는 "가격은 제가 가진 데이터에 없어요"처럼 밝히세요.
 - 앞 답변에 대한 질문("표에서 '비슷'은 무슨 뜻이야?")은 이미 보여준 내용 안에서만 짧게 설명하세요.
 
@@ -253,7 +257,14 @@ class ScopeGuardMiddleware(AgentMiddleware):
         if isinstance(last, AIMessage) and len(_tool_calls_this_turn(state)) == len(last.tool_calls or []):
             from graph.events import emit
             names = {"recommend_sunscreen": "추천", "compare_products": "비교", "summarize_product": "제품 평가 요약"}
-            txt = ("할 일 · " + " → ".join(names.get(c["name"], c["name"]) for c in last.tool_calls)) if last.tool_calls \
+            seq = []   # 같은 도구가 이어지면 묶음 ("제품 평가 요약 2개")
+            for c in last.tool_calls or []:
+                n = names.get(c["name"], c["name"])
+                if seq and seq[-1][0] == n:
+                    seq[-1][1] += 1
+                else:
+                    seq.append([n, 1])
+            txt = ("할 일 · " + " → ".join(n + (f" {k}개" if k > 1 else "") for n, k in seq)) if last.tool_calls \
                 else "추천 · 요약 · 비교에 해당하지 않아요"
             emit({"type": "status", "id": f"understand{state.get('turn', 0)}", "state": "done", "icon": "🧭", "text": txt})
         if not isinstance(last, AIMessage) or last.tool_calls or state.get("nudged"):
@@ -265,8 +276,12 @@ class ScopeGuardMiddleware(AgentMiddleware):
         from rag.products import resolve_product
         names_hit = any(resolve_product(w)["status"] in ("ok", "ambiguous") for w in re.findall(r"[가-힣A-Za-z0-9]{2,}", str(user))[:6])
         # [범위 밖]이라고 했어도 제품 이름이 있으면 범위 안 (예: "닥터지 백탁 긍정률 몇 %야?" → 도구로 숫자를 가져와야 함)
-        from graph.nodes import is_non_sunscreen_request
-        if OUT_MARK in text and (not names_hit or is_non_sunscreen_request(str(user))):
+        from graph.nodes import is_non_sunscreen_request, _match_skin_type
+        from graph.needs_lexicon import find_hits
+        # 피부타입 · 8개 기준이 들어 있어도 범위 안 (워크플로 _not_out_of_scope와 같은 규칙)
+        #   S1: "저 지성이에요"를 [범위 밖]으로 끝내 피부타입이 기억되지 않던 문제 (11-28)
+        signal = names_hit or bool(_match_skin_type(str(user))) or any(h.kind == "need" for h in find_hits(str(user)))
+        if OUT_MARK in text and (not signal or is_non_sunscreen_request(str(user))):
             return None
         if IN_SCOPE_HINT.search(str(user)) or names_hit:
             from langchain_core.messages import RemoveMessage
@@ -311,6 +326,41 @@ def _only_sentences(text: str) -> str:
             continue
         keep.append(line)
     return "\n".join(keep)
+
+
+EVAL_RE = re.compile(r"추천(드려요|드립니다|해요|합니다|할게요|해 드려요)|분께|적합|어울|좋아요|좋습니다|좋을|좋은 선택|나아요|낫|"
+                     r"촉촉|산뜻|순하|순한|순해|뛰어|만족|괜찮|안정적|강점|장점|단점|아쉬|맞을 거|맞아요|효과|훌륭|탁월|우수|"
+                     r"구매해 보|사 보세요|써 보세요|고려해 보")
+EXCLUDE_WORDS_RE = re.compile(r"제외|빼고|말고")
+
+
+def _linking_only(text: str, user: str) -> str:
+    """
+    블록 밖 문장 거르기 (11-28): 블록을 잇는 말만 · 합쳐 2문장까지
+      - '>'로 시작하는 줄(블록 안내를 옮겨 적은 것) 지움
+      - 제품을 평가하거나 권하는 문장 지움 (카드는 "촉촉함이 덜하다"인데 마무리가 "촉촉함을 원하는 분께 추천"이라고 쓴 문제)
+      - 사용자가 하지 않은 "제외 · 빼고 · 말고"가 든 문장 지움
+    """
+    out, budget = [], 2
+    for line in text.split("\n"):
+        t = line.strip()
+        if re.search(r"\[\[\s*블록", t):
+            out.append(line); continue
+        if not t or t.startswith(">"):
+            continue
+        t = re.sub(r"^💡\s*", "", t)
+        kept = []
+        for sent in re.split(r"(?<=[.!?요다])\s+", t):
+            if not sent.strip() or budget <= 0:
+                continue
+            if EVAL_RE.search(sent):
+                continue
+            if EXCLUDE_WORDS_RE.search(sent) and not EXCLUDE_WORDS_RE.search(user or ""):
+                continue
+            kept.append(sent.strip()); budget -= 1
+        if kept:
+            out.append(" ".join(kept))
+    return "\n".join(out)
 
 
 class AssembleMiddleware(AgentMiddleware):
@@ -367,7 +417,9 @@ class AssembleMiddleware(AgentMiddleware):
                     return ""
                 used.add(n)
                 return "\n\n" + b["markdown"] + "\n\n"
-            text = _only_sentences(text)
+            user_now = next((m.content for m in reversed(msgs) if getattr(m, "type", "") == "human"
+                             and getattr(m, "id", "") != "nudge"), "")
+            text = _linking_only(_only_sentences(text), str(user_now))
             body = re.sub(r"\[\[\s*블록\s*:\s*(\d+)\s*\]\]", sub, text)
             missing = [b for b in blocks if b["id"] not in used]
             if missing:

@@ -15,6 +15,7 @@ rag/instant.py
    (11-27: 톤업 제품만의 반쪽 검증에서 묶음 고유 차이 상관 0.02 → 피부톤은 보여 줄 리뷰를 고르는 데만 씀)
 """
 
+from graph.fmt import pct
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -262,7 +263,8 @@ def z_scores(per_goods: dict) -> dict[str, float]:
 def metric_of(per_goods: dict, goods_no: str, label: str) -> dict:
     v = per_goods.get(goods_no, {"pos": 0, "mention": 0, "word_reviews": 0})
     m = v["mention"]
-    return {"need": label, "label": label, "pos": (v["pos"] / m) if m >= 3 else None, "mention": m,
+    return {"need": label, "label": label, "pos": (v["pos"] / m) if m >= 3 else None,
+            "pct": pct(v["pos"] / m) if m >= 3 else None, "mention": m,
             "few": m < 10, "instant": True, "rare": v["word_reviews"] < MIN_WORD_REVIEWS}
 
 
@@ -317,7 +319,7 @@ def judge_pair(per_goods: dict, goods_nos: list[str]) -> dict:
         if v["word_reviews"] < MIN_WORD_REVIEWS or v["mention"] < 5:
             cells[g] = "언급 거의 없음"
         else:
-            cells[g] = f"{int(v['pos'] / v['mention'] * 100)}% ({v['mention']}건)"
+            cells[g] = f"{pct(v['pos'] / v['mention'])}% ({v['mention']}건)"
     rare = [g for g in goods_nos if per_goods[g]["word_reviews"] < MIN_WORD_REVIEWS]
     if rare or len(goods_nos) < 2:
         return {"basis": "즉석 판별", "verdict": "판정하지 않음", "winner": None, "z": 0.0, "cells": cells, "values": {},

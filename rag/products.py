@@ -119,7 +119,8 @@ def ask_ambiguous_question(items: list[dict]) -> str:
     parts = []
     for it in items:
         labels = " / ".join(c["label"] for c in it["candidates"])
-        parts.append(f"{josa(it['query'], '은/는', True)} {labels} 중 어떤 건가요?")
+        q = " ".join(w for w in it["query"].split() if w not in ("선크림", "썬크림", "선세럼", "제품")) or it["query"]
+        parts.append(f"{josa(q, '은/는', True)} {labels} 중 어떤 건가요?")
     return " ".join(parts)
 
 

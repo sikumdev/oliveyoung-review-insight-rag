@@ -188,6 +188,10 @@ SCENARIOS = [
     ("S3", "6턴 전 추천을 가리킴 → 되물음",
      ["지성인데 백탁 없는 선크림 추천해줘", "닥터지 어때?", "구달 선크림은 어때?", "SPF가 뭐야?", "안녕",
       "달바 퍼플 어때?", "그중 1위 어때?"]),
+    # 11-28 (나): 추천 · 추천 · 비교 뒤 브랜드 이름 질문 → 추천(exclude)으로 새지 않고 제품을 되물어야 함
+    ("S4", "추천 → 추천 → 1위랑 2위 비교 → '달바 선크림 사려고' → 제품 되묻기",
+     ["나 지성인데 지속력 높은 선크림 추천해줘", "나 민감성인데 촉촉한 선크림 추천해줘", "1위랑 2위 비교해줘",
+      "나 달바 선크림 사려고 하는데 어떤거 사야할까?"]),
 ]
 
 
@@ -283,6 +287,13 @@ def run_scenario(graph, sid, desc, turns):
         last = res[-1]
         if "다시 알려주세요" not in last["answer"]:
             ok = False; why.append("오래된 지칭을 되묻지 않음")
+    elif sid == "S4":
+        last = res[-1]
+        q = (last["ask"] or "") + (last["answer"] or "")
+        if not ("달바" in q and "어떤 건가요" in q):
+            ok = False; why.append("달바 제품을 되묻지 않음")
+        if "## 🌞" in (last["answer"] or ""):
+            ok = False; why.append("제품 질문인데 추천 블록이 나옴")
     return {"id": sid, "desc": desc, "ok": ok, "why": why,
             "turns": [{"user": t["user"], "ask": t["ask"], "answer": t["answer"][:200]} for t in res],
             "seconds": round(sum(t["seconds"] for t in res), 2), "llm_calls": sum(t["llm_calls"] for t in res)}

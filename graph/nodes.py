@@ -4,6 +4,7 @@ graph/nodes.py
 """
 
 from graph.josa import josa
+from graph.fmt import pct
 import json
 import re
 from collections import defaultdict
@@ -100,6 +101,21 @@ def intake_node(state: GraphState) -> dict:
         user_needs, quotes, result.other_needs, current_text, result.products_mentioned,
     )
     query_type = result.query_type
+    # 질문에 브랜드 · 제품 이름이 있으면 추천보다 제품 확정이 먼저 (에이전트와 같은 규칙, 11-28)
+    #   "나 달바 선크림 사려고 하는데 어떤거 사야할까?"가 앞 대화(추천 기준)에 따라 추천으로 가던 문제
+    #   예외: "X 말고 · 빼고"(제외), "X와 비슷한"(비슷한 제품 추천)
+    #   제품 이름이 하나뿐이고 비교하는 말(비교 · vs · ~랑)이 없는데 "비교"로 분류한 경우도 요약으로
+    #   ("어떤거 사야할까?"를 비교로 분류 → 제품을 고른 뒤 "비교할 제품을 알려주세요"로 가던 문제)
+    named = []
+    if query_type in ("추천", "refine", "비교"):
+        from graph.agent_tools import names_in_text, name_first
+        if name_first(current_text):
+            named = [h["query"] for h in names_in_text(current_text)]
+            if query_type == "비교" and (len(named) != 1 or re.search(r"비교|vs|VS|이랑|랑|하고|중에|중 ", current_text)):
+                named = []
+            if named:
+                query_type = "비교" if len(named) >= 2 else "필터해석"
+                needs_skin_type = False
     from rag.products import resolve_product as _rp
     names_ok = any(_rp(p)["status"] in ("ok", "ambiguous") for p in result.products_mentioned)
     if query_type in ("추천", "refine") and is_non_sunscreen_request(current_text) and not names_ok:
@@ -129,8 +145,8 @@ def intake_node(state: GraphState) -> dict:
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,
         "skin_tone":          skin_tone,
-        "products_mentioned": _products_with_scan([p for p in result.products_mentioned if not is_reference_name(p)],
-                                                  current_text, query_type),
+        "products_mentioned": named or _products_with_scan([p for p in result.products_mentioned if not is_reference_name(p)],
+                                                           current_text, query_type),
         "resolved_map":       {},
         "resolve_notices":    [],
         "last_query_type":    state.get("query_type", ""),
@@ -630,7 +646,7 @@ def review_insight_node(state: GraphState) -> dict:
         {"role": "human",  "content": REVIEW_INSIGHT_HUMAN.format(
             skin_type=skin_type or "미입력",
             batch_text=batch_text,
-        )},
+       )},
     ])
 
     return {
@@ -709,7 +725,7 @@ def compose_answer(state: dict) -> tuple[str, list[str]]:
             guide=guide,
             question=_get_last_human_message(state),
             docs=docs_text,
-        )},
+       )},
     ])
 
     # 질문한 기준의 숫자를 먼저 보여주기 위한 우선순위
@@ -848,7 +864,7 @@ def _format_docs(docs: list) -> str:
 def _bar(score: float, length: int = 8) -> str:
     """0~1 스코어 → 텍스트 바 (예: ██████░░ 78%)"""
     filled = round(score * length)
-    return "█" * filled + "░" * (length - filled) + f" {int(score * 100)}%"
+    return "█" * filled + "░" * (length - filled) + f" {pct(score)}%"
 
 
 def _clean_product_name(name: str) -> str:
@@ -911,7 +927,7 @@ def _inject_mention_stats(answer: str, review_insights: dict, priority_aspects: 
                     bar = "█" * filled + "░" * (8 - filled)
                     stat_lines.append(
                         "> " + bar + " **" + kr + "** " +
-                        str(mention) + "건 언급 · 긍정률 " + str(int(pos*100)) + "%"
+                        str(mention) + "건 언급 · 긍정률 " + str(pct(pos)) + "%"
                     )
                 # 줄 끝 공백 2칸 = 인용 블록 안 줄바꿈 유지
                 # 끝의 빈 줄 = 뒤따르는 표가 인용 블록에 흡수되지 않도록 분리
@@ -1013,10 +1029,10 @@ def _build_compare_table(judgments: list, product_summaries: list) -> str:
             if j.get("basis") == "DB 긍정률":
                 v = values.get(n) or {}
                 pos, mention = v.get("pos"), v.get("mention", 0)
-                cells.append(f"{int(pos * 100)}% ({mention}건)" if pos is not None and mention >= 5 else "언급 부족")
+                cells.append(f"{pct(pos)}% ({mention}건)" if pos is not None and mention >= 5 else "언급 부족")
             elif j.get("basis") == "올리브영 공식":
                 score = (values.get(n) or {}).get("score")
-                cells.append(f"공식 {int(score * 100)}%" if score is not None else "점수 없음")
+                cells.append(f"공식 {pct(score)}%" if score is not None else "점수 없음")
             else:
                 text = llm_cells.get((n, axis), "")
                 cells.append(text[:20] + ("…" if len(text) > 20 else ""))
