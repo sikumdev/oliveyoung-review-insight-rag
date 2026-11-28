@@ -184,6 +184,8 @@ CASES = [
     ("R21", "조건만 물음(지성) → 추천 안내", ["지성 유저들은 뭘 좋아해?"], "norec", {}),
     ("R22", "조건만 물음(건성) → 추천 안내", ["건성한테 좋은 건 뭐야?"], "norec", {}),
     ("R23", "피부타입 + 제품 → 그대로 요약", ["지성인데 닥터지 어때?"], "sum", {"cond": "지성"}),
+    # 요청 A (11-28): 피부타입 · 피부톤만 말한 턴 → 기억 + 정해진 문구 (LLM 0번), 다음 요약에서 그 피부타입 리뷰
+    ("R24", "피부타입 · 피부톤만 → 기억 → 다음 요약에 씀", ["저 지성이에요", "나 쿨톤이야", "닥터지 어때?"], "remember", {}),
 ]
 
 SCENARIOS = [
@@ -252,13 +254,25 @@ def run_case(graph, cid, desc, turns, kind, opt, memo):
         ok, why = chk_out(res)
     elif kind == "norec":
         ok, why = chk_norec(res)
+    elif kind == "remember":
+        ok, why = True, []
+        for t, want in ((res[0], "지성 피부로 기억할게요"), (res[1], "지성 · 쿨톤 피부로 기억할게요")):
+            if want not in (t["answer"] or ""):
+                ok = False; why.append(f"'{want}' 없음")
+            if t["llm_calls"]:
+                ok = False; why.append(f"기억 턴에 LLM {t['llm_calls']}번")
+        v = res[2]["values"]
+        if (v.get("skin_type"), v.get("skin_tone")) != ("지성", "쿨톤"):
+            ok = False; why.append(f"피부 정보 {v.get('skin_type')} · {v.get('skin_tone')}")
+        if "지성" not in str(tool_data(res[2]).get("condition", "")):
+            ok = False; why.append("3턴 요약이 지성 리뷰가 아님")
     elif kind == "cmp_one":
         ok, why = chk_summary(res)
         if len(asks(res)) != 1:
             ok = False; why.append(f"되묻기 {len(asks(res))}번")
     else:
         ok, why = False, ["알 수 없는 검사"]
-    if kind not in ("out", "norec"):
+    if kind not in ("out", "norec", "remember"):
         o3, w3 = not_other(res)
         ok, why = ok and o3, why + w3
     if kind == "rec2":

@@ -165,6 +165,7 @@ class MemoryMiddleware(AgentMiddleware):
     """턴 시작: 턴 번호 +1 · 블록은 이번 턴 + 직전 턴만 · 문맥은 최근 5턴"""
     state_schema = AgentGraphState
 
+    @hook_config(can_jump_to=["end"])
     def before_agent(self, state, runtime):
         turn = state.get("turn", 0) + 1
         keep = [b for b in state.get("blocks", []) if b.get("turn", 0) >= turn - 1]
@@ -172,8 +173,22 @@ class MemoryMiddleware(AgentMiddleware):
         start = max(i for i, m in enumerate(msgs) if getattr(m, "type", "") == "human") if msgs else 0
         from graph.events import emit
         emit({"type": "status", "id": f"understand{turn}", "state": "start", "icon": "🧭", "text": "질문을 이해하는 중…"})
-        return {"turn": turn, "blocks": {"keep": keep}, "turn_start": start, "nudged": False,
+        base = {"turn": turn, "blocks": {"keep": keep}, "turn_start": start, "nudged": False,
                 "skin_type_note": "", "answer_meta": {}}
+        # 요청 A (11-28): 피부타입 · 피부톤만 말한 턴 → LLM 없이 기억 + 정해진 문구 (워크플로 remember_node와 같음)
+        from graph.nodes import skin_only, remember_text, REMEMBER_SUGGEST
+        cur = msgs[start].content if msgs else ""
+        so = skin_only(str(cur)) if not state.get("pending_ask") else None
+        if so:
+            st, tn = so[0] or state.get("skin_type", ""), so[1] or state.get("skin_tone", "")
+            msg = remember_text(st, tn)
+            md = msg + "\n\n이렇게 물어보세요:\n" + "\n".join(f"- {e}" for e in REMEMBER_SUGGEST)
+            emit({"type": "status", "id": f"understand{turn}", "state": "done", "icon": "🧭",
+                  "text": "피부 정보 기억 · " + " · ".join(x for x in (st, tn) if x)})
+            emit({"type": "final", "kind": "notool", "text": msg, "suggest": REMEMBER_SUGGEST})
+            return {**base, "skin_type": st, "skin_tone": tn, "messages": [AIMessage(content=md)],
+                    "answer_meta": {"kind": "remember", "tool_calls": [], "suggest": REMEMBER_SUGGEST}, "jump_to": "end"}
+        return base
 
     def wrap_model_call(self, request, handler):
         msgs = recent_turns(request.messages, MEMORY_TURNS)
@@ -403,6 +418,8 @@ class AssembleMiddleware(AgentMiddleware):
     """답변 조립 (코드): 자리표시 → 블록, 빠진 블록은 호출 순서대로, 되묻기는 코드 문구 그대로, 안전망"""
 
     def after_agent(self, state, runtime):
+        if (state.get("answer_meta") or {}).get("kind") == "remember":
+            return None   # 피부 정보만 기억한 턴 — 답은 before_agent가 이미 냄
         msgs = state.get("messages", [])
         last = next((m for m in reversed(msgs) if isinstance(m, AIMessage) and not m.tool_calls), None)
         if last is None:

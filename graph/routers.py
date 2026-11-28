@@ -30,6 +30,8 @@ def route_question_router(state: GraphState) -> str:
     from graph.memory import find_references
     needs_skin_type = state.get("needs_skin_type", False)
     query_type      = state.get("query_type", "필터해석")
+    if query_type == "기억":
+        return "remember"        # 요청 A: 피부타입 · 피부톤만 말한 턴
     if query_type == "기타":
         return "out_of_scope"
     if query_type in ("추천", "refine"):

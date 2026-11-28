@@ -48,6 +48,15 @@ def intake_node(state: GraphState) -> dict:
     """
     from graph.events import start, done
     sid            = start("🧭", "질문을 이해하는 중…")
+    cur_text = next((m.content for m in reversed(state.get("messages", [])) if getattr(m, "type", "") == "human"), "")
+    so = skin_only(str(cur_text))
+    if so:   # 요청 A: 피부타입 · 피부톤만 → LLM 없이 기억 (새로 말한 값만 덮어씀)
+        st, tn = so
+        done(sid, "🧭", "피부 정보 기억 · " + " · ".join(x for x in (st, tn) if x))
+        return {"query_type": "기억", "needs_skin_type": False,
+                "skin_type": st or state.get("skin_type", ""), "skin_tone": tn or state.get("skin_tone", ""),
+                "needs_carried": False, "products_mentioned": [], "turn": state.get("turn", 0) + 1,
+                "last_query_type": state.get("query_type", "")}
     llm            = get_llm()
     structured_llm = llm.with_structured_output(IntakeResult)
     rec_last       = (state.get("last_results") or {}).get("recommend") or {}
@@ -108,7 +117,8 @@ def intake_node(state: GraphState) -> dict:
     #   ("어떤거 사야할까?"를 비교로 분류 → 제품을 고른 뒤 "비교할 제품을 알려주세요"로 가던 문제)
     named = []
     from graph.agent_tools import names_in_text, name_first
-    if query_type in ("추천", "refine") and name_first(current_text):
+    # "추천"이라는 말이 없는데 제품 이름이 있으면 무조건 제품 확정 ("닥터지 어때?"를 LLM이 추천으로 분류한 경우, 11-28)
+    if query_type in ("추천", "refine") and (name_first(current_text) or not wants_recommend(current_text)):
         named = [h["query"] for h in names_in_text(current_text)]
         if named:
             query_type = "비교" if len(named) >= 2 else "필터해석"
@@ -252,6 +262,40 @@ def condition_only(text: str) -> bool:
         return False
     hits = [h for h in find_hits(text) if h.kind == "need" or (h.kind == "other" and OTHER_BY_KEY[h.key].judgeable)]
     return bool(hits or _match_skin_type(text))
+
+
+# 요청 A (11-28): 피부타입 · 피부톤만 말한 턴 ("저 지성이에요", "나 쿨톤이야") → 기억 + 코드 문구 + 버튼, 검색 · LLM 답변 없음
+REMEMBER_SUGGEST = ["닥터지 그린 마일드 업 선 어때?", "닥터지랑 구달 비교해줘", "라운드랩 자작나무 수분 선크림 보습 어때?"]
+_ASK_WORDS = re.compile(r"추천|비교|어때|어떤|어떻|요약|리뷰|뭐|좋은|좋아|나아|알려|골라|있어\?|있나|\?")
+
+
+def skin_only(text: str) -> tuple[str, str] | None:
+    """피부타입 · 피부톤만 말했는지 → (피부타입, 피부톤) / 아니면 None.
+    기준 · 제품 이름 · 요청하는 말(추천 · 비교 · 어때 · 물음표 등)이 있으면 지금처럼 처리"""
+    from graph.agent_tools import names_in_text
+    from graph.needs_lexicon import find_hits
+    t = text or ""
+    st, tn = _match_skin_type(t), _match_skin_tone(t)
+    if not (st or tn):
+        return None
+    if _ASK_WORDS.search(t) or names_in_text(t) or find_hits(t):
+        return None
+    return st, tn
+
+
+def remember_text(skin_type: str, skin_tone: str) -> str:
+    label = " · ".join(x for x in (skin_type, skin_tone) if x)
+    return f"{label} 피부로 기억할게요. 무엇을 도와드릴까요?"
+
+
+def remember_node(state: GraphState) -> dict:
+    """피부타입 · 피부톤만 말한 턴: state에 저장(intake가 이미 함) + 정해진 문구 + 버튼"""
+    from graph.events import emit
+    msg = remember_text(state.get("skin_type", ""), state.get("skin_tone", ""))
+    md = msg + "\n\n이렇게 물어보세요:\n" + "\n".join(f"- {e}" for e in REMEMBER_SUGGEST)
+    emit({"type": "final", "kind": "notool", "text": msg, "suggest": REMEMBER_SUGGEST})
+    return {"messages": [AIMessage(content=md)],
+            "tool_result": {"status": "ok", "data": {"tool": "remember", "suggest": REMEMBER_SUGGEST}, "markdown": md, "notices": []}}
 
 
 def no_recommend_node(state: GraphState) -> dict:
