@@ -39,6 +39,12 @@ ASPECT_DESC = {
     "톤업": "이 제품을 발랐을 때 톤업(얼굴을 화사하게 밝혀 주는 효과)이 잘 되는지 (positive = 자연스럽게 화사해짐, "
             "negative = 톤업이 약함 · 부자연스럽게 하얗거나 회색빛). "
             "톤업이 없어서 좋다, 톤업 제품이 아니라서 좋다, 톤업 싫어하는데 괜찮다처럼 톤업 효과가 없다는 말은 none",
+    # 11-28 기준 7개로 바꾸면서 미리 집계에서 내려온 기준 (판별 설명은 data/relabel_v2.py DESC와 같음)
+    "지속력": "바른 선크림 · 그 위 화장이 시간이 지나도 지워지거나 무너지지 않는지 (땀 · 물에 안 지워짐 포함). "
+              "positive = 오래 간다 · 안 무너진다 · 안 지워진다, negative = 금방 지워진다 · 무너진다. "
+              "용량을 오래 쓴다, 오래 써 왔다, 유통기한, 촉촉함 · 보습 · 산뜻함 · 시원함이 오래 간다, 제품 광고 문구는 none",
+    "눈시림": "눈가에 발라도 눈이 시리거나 따갑지 않은지 (positive = 눈시림 없다 · 눈 안 따갑다, "
+              "negative = 눈이 시리다 · 따갑다 · 눈물이 난다). 눈이 아닌 피부 자극은 none",
     # 확인용: 이미 라벨이 있는 기준을 새 기준처럼 판별해 비교 (10단계 확인)
     "백탁 없음(검증)": "바른 뒤 하얗게 뜨지 않는지 (positive = 백탁 없음, negative = 백탁 있음 · 하얗게 뜸)",
     "보습(검증)": "촉촉하고 건조하지 않은지 (positive = 촉촉함 · 보습 좋음, negative = 건조함 · 당김)",
@@ -47,6 +53,10 @@ ASPECT_DESC = {
 EXCLUDE_WORDS = {
     "향": ["영향", "방향", "향상", "지향", "성향", "경향", "취향", "향후", "향해"],
 }
+# 공백을 지운 글에서 단어를 찾는 기준 (data/relabel_v2.py와 같은 방식 — 그때 만든 라벨을 그대로 이어 쓰려고)
+#   지속력 · 눈시림: 11-28 미리 집계에서 내려오며 review_aspects_v2 라벨을 저장분(source='v2이관')으로 옮김
+COMPACT_MATCH = {"지속력": r"(너무)+너?", "눈시림": None}
+
 BASE_WORDS = {
     "흡수": ["흡수", "스며", "겉돌"],
     "피지·유분": ["피지", "유분", "번들", "개기름", "기름"],
@@ -140,6 +150,17 @@ def _reviews_with_words(goods_nos: list[str], words: list[str]) -> list[dict]:
     return rows
 
 
+def _all_reviews(goods_nos: list[str]) -> list[dict]:
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id::text, goods_no, content, skin_type, skin_tone FROM reviews WHERE goods_no = ANY(%s)",
+                        (goods_nos,))
+            return [dict(zip(["id", "goods_no", "content", "skin_type", "skin_tone"], r)) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
 def _has_word(text: str, words: list[str], exclude: list[str]) -> bool:
     for ex in exclude:
         text = text.replace(ex, " ")
@@ -189,8 +210,15 @@ def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
     t0 = time.time()
     ensure_tables()
     words = search_words(aspect)
-    reviews = [r for r in _reviews_with_words(goods_nos, words)
-               if _has_word(r["content"], words, EXCLUDE_WORDS.get(aspect, []))]
+    if aspect in COMPACT_MATCH:
+        import re as _re
+        from graph.needs import compact
+        ign = COMPACT_MATCH[aspect]
+        reviews = [r for r in _all_reviews(goods_nos)
+                   if any(w in (_re.sub(ign, " ", compact(r["content"])) if ign else compact(r["content"])) for w in words)]
+    else:
+        reviews = [r for r in _reviews_with_words(goods_nos, words)
+                   if _has_word(r["content"], words, EXCLUDE_WORDS.get(aspect, []))]
     done = _judged(aspect, [r["id"] for r in reviews])
     todo = [r for r in reviews if r["id"] not in done]
     if on_progress:

@@ -46,6 +46,19 @@ BASE_WORDS = {
     "눈시림없음": ["눈시", "눈이시", "눈시려", "눈따", "눈이따", "눈매", "눈이매", "눈물"],
 }
 
+# 기준 7개 (11-28 사용자 결정, _planning/sunscreen/10_기준-정의.md) — 새로 · 합친 기준의 검색 단어
+#   발림성: 새로 (올리브영 공식 발림성 점수 대신 리뷰 판별). "발라"(바르다)는 너무 흔해서 넣지 않음
+#   번들거림없음: 새로 (그 밖의 기준 "피지 · 유분"을 올림)
+#   산뜻함: 산뜻함 + 끈적임 없음을 합침 → 두 기준 단어를 합쳐 다시 판별
+CRITERIA7_WORDS = {
+    "발림성":       ["발림", "발리", "발려", "펴발", "펴바르", "펴바름", "펴지", "펴져", "뻑뻑", "퍽퍽", "뻣뻣", "밀착되게발"],
+    "번들거림없음": ["번들", "번질", "반들", "유분", "기름", "개기름", "피지", "유수분"],
+    "산뜻함":       ["산뜻", "보송", "가볍", "가벼", "가뿐", "무겁", "무거", "답답", "텁텁",
+                     "끈적", "끈끈", "달라붙", "쩍쩍"],
+    # "붙지 · 붙는 · 붙어"는 뺌: 단어로만 걸린 16건 대부분이 "피부에 착 붙는다"(밀착 칭찬 · 화장 궁합 얘기)인데
+    #   판별 LLM이 10건을 산뜻함 positive로 붙임 (11-28 표본 확인)
+}
+
 # 2차 보강 (11-28, 지속력 · 밀림 · 보습만): relabel_v2_report.md 4절 "놓친 것"에서 나온 표현을 검색 단어에 더함
 #   지속력: 기존 점검 '맞음' 24건 중 9건이 단어가 없어 빠짐 (끄떡없다 · 번짐 없이 · 유지력 · 픽싱 · 유지돼 · 유지도 잘된다)
 #   밀림: 단어 없는 리뷰 20건 중 3건이 밀림을 말함 (화장 밀릴 때 · 메이크업이랑 찰떡 · 안 끼고) + 점검 '맞음'의 화장 들뜸
@@ -61,11 +74,13 @@ ROUND2_WORDS = {
 
 # 판별 설명 — positive / negative 뜻 + 점검에서 나온 "다른 뜻"은 none
 DESC = {
-    "산뜻함": (
-        "바른 뒤 가볍고 산뜻 · 보송하게 마무리되는 사용감. positive = 가볍다 · 산뜻하다 · 보송하다 · 답답하지 않다, "
-        "negative = 무겁다 · 답답하다 · 텁텁하다. "
+    "산뜻함": (   # 11-28: 산뜻함 + 끈적임 없음을 합침
+        "바른 뒤 가볍고 산뜻 · 보송하며 끈적이지 않는 마무리감. "
+        "positive = 가볍다 · 산뜻하다 · 보송하다 · 답답하지 않다 · 끈적이지 않다 · 달라붙지 않다, "
+        "negative = 무겁다 · 답답하다 · 텁텁하다 · 끈적인다 · 쩍쩍 붙는다. "
         "기준 뜻을 직접 말하지 않으면 none (예: 발림성이 좋다 · 촉촉하다 · 부드럽다만 있음). "
-        "유분 · 피지 · 번들거림 조절은 이 기준이 아님 → none"),
+        "유분 · 피지 · 번들거림은 이 기준이 아님 → none (그건 번들거림 없음). "
+        "'달라붙는다'를 피부에 잘 밀착된다는 칭찬으로 쓴 말도 none"),
     "끈적임없음": (
         "바른 뒤 끈적이거나 달라붙지 않는지. positive = 끈적이지 않다 · 달라붙지 않다, negative = 끈적인다 · 쩍쩍 붙는다. "
         "발림성이 좋다 · 촉촉하다 · 가볍다만 있고 끈적임 · 달라붙음 이야기가 없으면 none"),
@@ -80,10 +95,20 @@ DESC = {
     "백탁없음": (
         "바른 뒤 하얗게 뜨지 않는지. positive = 백탁 없다 · 하얗게 안 뜬다, negative = 백탁 있다 · 하얗게 뜬다 · 허옇다. "
         "톤업(일부러 밝게 보정) · 화사해짐은 이 기준이 아님 → none. 화장 들뜸 · 각질 들뜸도 none"),
-    "밀림없음": (
-        "바른 뒤 때처럼 밀리거나 뭉치지 않고 위에 화장이 잘 먹는지. positive = 안 밀린다 · 뭉치지 않는다 · 화장이 잘 먹는다, "
-        "negative = 밀린다 · 때처럼 나온다 · 뭉친다. "
-        "시간이 지나 화장이 무너진다 · 지워진다는 지속력이지 이 기준이 아님 → none"),
+    "밀림없음": (   # 화면 이름 "화장 궁합" (11-28: 밀림 없음 + 들뜸 · 끼임)
+        "바른 뒤 밀리거나 뭉치지 않고, 위에 올린 화장이 들뜨거나 끼지 않고 잘 먹는지. "
+        "positive = 안 밀린다 · 뭉치지 않는다 · 화장이 잘 먹는다 · 들뜨지 않는다 · 모공 · 각질에 끼지 않는다, "
+        "negative = 밀린다 · 때처럼 나온다 · 뭉친다 · 들뜬다 · 낀다. "
+        "시간이 지나 화장이 무너진다 · 지워진다는 지속력이지 이 기준이 아님 → none. 백탁을 '하얗게 뜬다'고 한 말도 none"),
+    "발림성": (
+        "펴 바를 때 부드럽게 잘 펴지는지. positive = 부드럽게 발린다 · 잘 펴진다 · 발림성이 좋다, "
+        "negative = 뻑뻑하다 · 잘 안 펴진다 · 뭉쳐서 발린다. "
+        "흡수 · 끈적임 · 화장 밀림만 말한 리뷰는 none. 제형 설명만 있는 리뷰('로션 타입이에요')도 none"),
+    "번들거림없음": (
+        "바른 뒤 유분 · 피지로 번들거리지 않는지. positive = 번들거리지 않는다 · 유분이 안 올라온다 · 피지를 잡아 준다 · 기름지지 않다, "
+        "negative = 번들거린다 · 유분이 많다 · 기름지다 · 개기름이 돈다. "
+        "다음은 none: 자기 피부 소개만 있는 말('지성이라 유분이 많은데'), 일부러 낸 광 · 윤기를 좋게 말한 것('물광이 예뻐요', '은은한 광'), "
+        "다른 제품의 유분 얘기"),
     "지속력": (
         "바른 선크림 · 그 위 화장이 시간이 지나도 지워지거나 무너지지 않고 유지되는지 (땀 · 물에 안 지워짐 포함). "
         "positive = 오래 간다 · 안 무너진다 · 안 지워진다, negative = 금방 지워진다 · 무너진다. "
@@ -192,6 +217,9 @@ def all_reviews() -> list[dict]:
 IGNORE_RE = {
     "지속력": r"(너무)+너?",
     "밀림없음": r"느끼",
+    # 기준 7개 (11-28): 단어 속 우연 일치
+    "발림성": r"발리(?=섬)|발려(?=서$)",
+    "번들거림없음": r"기름종이",
 }
 
 
@@ -256,6 +284,29 @@ def run(aspect: str, reviews: list[dict]) -> dict:
     return info
 
 
+def redo_criteria7(aspect: str):
+    """기준 7개: 새 기준은 단어만 넣고, 합친 산뜻함은 기존 산뜻함 · 끈적임없음 라벨을 백업한 뒤 지움"""
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"CREATE TABLE IF NOT EXISTS {TABLE}_round1 (LIKE {TABLE} INCLUDING ALL)")
+            if aspect == "산뜻함":
+                for old in ("산뜻함", "끈적임없음"):
+                    cur.execute(f"INSERT INTO {TABLE}_round1 SELECT * FROM {TABLE} WHERE aspect = %s ON CONFLICT DO NOTHING", (old,))
+                    cur.execute("SELECT words FROM aspect_search_words WHERE aspect = %s", (f"v2:{old}",))
+                    row = cur.fetchone()
+                    if row:
+                        cur.execute("INSERT INTO aspect_search_words (aspect, words) VALUES (%s, %s) ON CONFLICT (aspect) DO NOTHING",
+                                    (f"v2r1:{old}", row[0]))
+                cur.execute(f"DELETE FROM {TABLE} WHERE aspect = '산뜻함'")
+            cur.execute("INSERT INTO aspect_search_words (aspect, words) VALUES (%s, %s) "
+                        "ON CONFLICT (aspect) DO UPDATE SET words = EXCLUDED.words",
+                        (f"v2:{aspect}", json.dumps(CRITERIA7_WORDS[aspect], ensure_ascii=False)))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def redo_round2(aspect: str):
     """2차 보강: 1차 라벨 · 검색 단어를 백업(review_aspects_v2_round1, 'v2r1:' 행)하고 그 기준만 지운 뒤 단어를 넓힘"""
     conn = get_conn()
@@ -280,6 +331,10 @@ def redo_round2(aspect: str):
 if __name__ == "__main__":
     ensure_table()
     revs = all_reviews()
+    if sys.argv[1:2] == ["--criteria7"]:
+        for a in CRITERIA7_WORDS:
+            redo_criteria7(a)
+        sys.argv = sys.argv[:1] + list(CRITERIA7_WORDS)
     if sys.argv[1:2] == ["--round2"]:
         for a in ROUND2_WORDS:
             redo_round2(a)
