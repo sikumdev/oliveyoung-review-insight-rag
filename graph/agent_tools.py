@@ -394,11 +394,31 @@ def names_in_text(text: str) -> list[dict]:
 def _said_name(name: str, said: str) -> bool:
     """에이전트가 넘긴 이름이 사용자 말에 있는지: 일반 단어를 뺀 모든 단어가 사용자 말에 있어야 함
     ('달바 화이트'는 '달바'만 말했으면 거절 — 11-28 화면 확인에서 지어낸 이름이 통과하던 문제)"""
+    toks = [compact(t) for t in name.split() if compact(t) and t not in GENERIC_NAME_WORDS]
+    if not toks:   # "선크림"처럼 일반 단어뿐이면 제품 이름이 아님 (추천을 요약 도구로 돌려 쓰는 것 방지, 11-28)
+        return False
     c = compact(name)
     if c and c in said:
         return True
-    toks = [compact(t) for t in name.split() if compact(t) and t not in GENERIC_NAME_WORDS]
     return bool(toks) and all(t in said for t in toks)
+
+
+def _stop(runtime, status: str, instruction: str) -> Command:
+    """계산하지 않고 끝냄 (블록 없음). 답변 조립은 이 호출을 불린 도구로 세지 않음"""
+    return Command(update={"messages": [ToolMessage(content=json.dumps(
+        {"status": status, "지시": instruction}, ensure_ascii=False), tool_call_id=runtime.tool_call_id)]})
+
+
+def _recommend_only(st) -> bool:
+    """추천을 묻는 말인데 사용자가 제품 이름을 말하지 않음 → 요약 · 비교 도구로 돌려 쓰지 않음 (11-28 추천 제거)"""
+    from graph.nodes import wants_recommend
+    cur = _current_text(st)
+    return wants_recommend(cur) and not names_in_text(cur)
+
+
+NO_REC_INSTRUCTION = "추천은 하지 않습니다. 도구를 더 부르지 말고 아무 말 없이 끝내세요 (안내는 코드가 붙입니다)."
+NO_PRODUCT_INSTRUCTION = ("사용자가 제품 이름을 말하지 않았어요. 도구를 더 부르지 마세요. "
+                          "범위 밖 질문이면 [범위 밖]만 출력하세요.")
 
 
 def products_in_text(text: str) -> list[str]:
@@ -533,9 +553,15 @@ def compare_products(
     from graph.nodes import _product_name, ASK_COMPARE_PROMPT
     from rag.products import ask_ambiguous_question
     st = runtime.state
+    if _recommend_only(st) and not st.get("pending_goods"):
+        return _stop(runtime, "no_recommend", NO_REC_INSTRUCTION)
     cond = check_conditions(st, _dump(needs), other_needs, _dump(skin_type), _dump(skin_tone))
     r = _resolve_names(products, st)
     cond["rejected"] = cond["rejected"] + r["rejected"]
+    if r["rejected"] and not (r["resolved"] or r["ambiguous"] or r["not_found"] or st.get("pending_goods")
+                              or products_in_text(_current_text(st))):
+        _log_rejected(cond["rejected"])
+        return _stop(runtime, "no_product", NO_PRODUCT_INSTRUCTION)
     if r["stale"]:
         return _plain(runtime, cond, "stale", "말씀하신 제품이 최근 대화에서 찾을 수 없어요. 제품 이름을 다시 알려주세요.")
     if r["ambiguous"]:
@@ -611,6 +637,8 @@ def summarize_product(
     """한 제품의 리뷰만 요약 (평가 요약). 기준별 숫자는 코드가 붙인다. 피부타입이 없어도 묻지 않는다."""
     from rag.products import ask_ambiguous_question
     st = runtime.state
+    if _recommend_only(st) and not st.get("pending_candidates"):
+        return _stop(runtime, "no_recommend", NO_REC_INSTRUCTION)
     cond = check_conditions(st, _dump(needs), other_needs, _dump(skin_type), _dump(skin_tone))
     r = _resolve_names([product], st)
     cond["rejected"] = cond["rejected"] + r["rejected"]
@@ -621,8 +649,9 @@ def summarize_product(
         return _ask(runtime, "ambiguous", ask_ambiguous_question(items),
                     [c for it in items for c in it["candidates"]], cond, {"pending_candidates": items})
     if not r["resolved"] and not r["not_found"]:
-        # 에이전트가 지어낸 이름만 있었고 사용자 말에서도 제품 이름을 못 찾음 → 지어낸 이름을 보여 주지 않고 물음
-        return _plain(runtime, cond, "not_found", "어떤 제품인지 이름을 알려주세요.")
+        # 에이전트가 지어낸 · 일반 이름만 있었고 사용자 말에서도 제품 이름을 못 찾음 → 블록 없이 끝냄
+        _log_rejected(cond["rejected"])
+        return _stop(runtime, "no_product", NO_PRODUCT_INSTRUCTION)
     if not r["resolved"]:
         nf = r["not_found"][0]
         msg = f"{josa(nf['query'], '은/는', True)} 수집한 올리브영 선크림 30개 제품에 없어요."
@@ -637,4 +666,5 @@ def summarize_product(
     return _summarize_one(runtime, st, cond, g, r["notices"])
 
 
-AGENT_TOOLS = [recommend_sunscreen, compare_products, summarize_product]
+# 추천 도구는 뺌 (11-28 추천 기능 제거) — recommend_sunscreen 함수는 기록 · 비교용으로 남김
+AGENT_TOOLS = [compare_products, summarize_product]

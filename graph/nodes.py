@@ -107,15 +107,18 @@ def intake_node(state: GraphState) -> dict:
     #   제품 이름이 하나뿐이고 비교하는 말(비교 · vs · ~랑)이 없는데 "비교"로 분류한 경우도 요약으로
     #   ("어떤거 사야할까?"를 비교로 분류 → 제품을 고른 뒤 "비교할 제품을 알려주세요"로 가던 문제)
     named = []
-    if query_type in ("추천", "refine", "비교"):
-        from graph.agent_tools import names_in_text, name_first
-        if name_first(current_text):
-            named = [h["query"] for h in names_in_text(current_text)]
-            if query_type == "비교" and (len(named) != 1 or re.search(r"비교|vs|VS|이랑|랑|하고|중에|중 ", current_text)):
-                named = []
-            if named:
-                query_type = "비교" if len(named) >= 2 else "필터해석"
-                needs_skin_type = False
+    from graph.agent_tools import names_in_text, name_first
+    if query_type in ("추천", "refine") and name_first(current_text):
+        named = [h["query"] for h in names_in_text(current_text)]
+        if named:
+            query_type = "비교" if len(named) >= 2 else "필터해석"
+            needs_skin_type = False
+    elif query_type == "비교" and not re.search(r"비교|vs|VS|이랑|랑|하고|중에|중 ", current_text):
+        named = [h["query"] for h in names_in_text(current_text)]
+        if len(named) == 1:
+            query_type = "필터해석"   # 제품 하나 + 비교하는 말 없음 → 요약 ("달바 퍼플 어떤지 알려주고, 그것 말고 …")
+        else:
+            named = []
     from rag.products import resolve_product as _rp
     names_ok = any(_rp(p)["status"] in ("ok", "ambiguous") for p in result.products_mentioned)
     if query_type in ("추천", "refine") and is_non_sunscreen_request(current_text) and not names_ok:
@@ -208,8 +211,20 @@ def is_non_sunscreen_request(text: str) -> bool:
     return bool(NON_SUNSCREEN.search(text or "")) and not re.search(r"선크림|선세럼|선스틱|썬|자외선", text or "")
 
 
-OUT_OF_SCOPE_MESSAGE = "저는 올리브영 선크림 30개의 리뷰를 바탕으로 추천 · 제품 평가 요약 · 비교만 도와드려요."
-OUT_OF_SCOPE_EXAMPLES = ["지성인데 백탁 없는 거 추천해줘", "라운드랩 수분 선크림 어때?", "닥터지랑 구달 비교해줘"]
+OUT_OF_SCOPE_MESSAGE = "저는 올리브영 선크림 30개의 리뷰를 바탕으로 제품 평가 요약 · 비교만 도와드려요."
+OUT_OF_SCOPE_EXAMPLES = ["닥터지 그린 마일드 업 선 백탁 어때?", "라운드랩 수분 선크림 어때?", "닥터지랑 구달 비교해줘"]
+
+# 추천 기능을 뺌 (11-28 사용자 결정): 기준 점수로 줄 세우면 상위가 대부분 만점 · "비슷"이라 1등을 가릴 수 없음
+#   → 추천을 묻는 말에는 검색 · 도구 · LLM 답변 없이 코드가 만든 안내 + 실제로 되는 예시(요약 · 비교)
+#   추천 코드(tools.recommend · rec_subgraph_node · 측정 스크립트 · 로그)는 지우지 않고 경로만 끊음
+NO_RECOMMEND_MESSAGE = "추천은 하지 않아요. 제품을 말해 주시면 리뷰 평가를 요약하거나, 두 제품을 비교해 드려요."
+NO_RECOMMEND_EXAMPLES = ["닥터지 그린 마일드 업 선 어때?", "라운드랩 자작나무 수분 선크림 백탁 어때?", "닥터지랑 구달 비교해줘"]
+
+
+def wants_recommend(text: str) -> bool:
+    """추천을 해 달라는 말이 들어 있는지 ("추천" · "골라 줘") — 조합 질문의 추천 부분 안내에도 씀"""
+    c = "".join(ch for ch in (text or "") if ch.isalnum())
+    return "추천" in c or "골라줘" in c or "골라주" in c
 
 
 def out_of_scope_node(state: GraphState) -> dict:
@@ -220,6 +235,18 @@ def out_of_scope_node(state: GraphState) -> dict:
     return {
         "messages": [AIMessage(content=md)],
         "tool_result": {"status": "ok", "data": {"tool": "notool", "suggest": OUT_OF_SCOPE_EXAMPLES},
+                        "markdown": md, "notices": []},
+    }
+
+
+def no_recommend_node(state: GraphState) -> dict:
+    """추천 질문 → 검색 · 도구 · LLM 없이 정해진 안내 + 예시 버튼 (요약 · 비교)"""
+    from graph.events import emit
+    md = NO_RECOMMEND_MESSAGE + "\n\n이렇게 물어보세요:\n" + "\n".join(f"- {e}" for e in NO_RECOMMEND_EXAMPLES)
+    emit({"type": "final", "kind": "notool", "text": NO_RECOMMEND_MESSAGE, "suggest": NO_RECOMMEND_EXAMPLES})
+    return {
+        "messages": [AIMessage(content=md)],
+        "tool_result": {"status": "ok", "data": {"tool": "no_recommend", "suggest": NO_RECOMMEND_EXAMPLES},
                         "markdown": md, "notices": []},
     }
 
@@ -585,6 +612,10 @@ def finish_node(state: GraphState) -> dict:
     r = state.get("tool_result") or {}
     data = r.get("data", {})
     answer = r.get("markdown", "") or "답변할 결과를 만들지 못했어요."
+    # 조합 질문에 추천이 끼어 있으면(요약 · 비교는 처리) 추천 부분만 안내
+    if wants_recommend(_last_user_text(state)) and not is_non_sunscreen_request(_last_user_text(state)) \
+            and NO_RECOMMEND_MESSAGE not in (r.get("notices") or []):
+        r = {**r, "notices": list(r.get("notices") or []) + [NO_RECOMMEND_MESSAGE]}
     if r.get("notices"):
         answer = "\n".join(f"> ℹ️ {n}" for n in r["notices"]) + "\n\n" + answer
     if data.get("say"):

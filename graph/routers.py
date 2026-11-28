@@ -7,8 +7,7 @@ LangGraph 라우터 함수 모음 (순수 로직 — LLM 호출 없음)
       │
     route_question_router
       ├─ 기타 (범위 밖 · 인사)                → out_of_scope (정해진 안내 문구) → END
-      ├─ 추천인데 피부타입 없음 · 아직 안 물음 → ask_skin (한 번) → rec_sub
-      ├─ 추천 / refine                         → rec_sub
+      ├─ 추천 / refine                         → no_recommend (추천은 하지 않는다는 안내, 11-28에 추천 기능을 뺌)
       ├─ 비교 · 제품 평가 요약                 → resolve (제품 확정)
       │     └─ after_resolve_router → stale / ask_product(한 번) / ask_compare(한 번) / cmp_sub / sum_sub / not_found
       └─ 제품 없이 조건만 물은 질문            → fil_sub
@@ -33,10 +32,10 @@ def route_question_router(state: GraphState) -> str:
     query_type      = state.get("query_type", "필터해석")
     if query_type == "기타":
         return "out_of_scope"
+    if query_type in ("추천", "refine"):
+        return "no_recommend"     # 추천 기능을 뺌 (11-28) — 피부타입 되묻기도 추천에만 있었으므로 함께 끊김
     if needs_skin_type:
         return "ask_skin_type"
-    if query_type in ("추천", "refine"):
-        return "rec_subgraph"
     if query_type == "비교":
         return "resolve"
     text = ""

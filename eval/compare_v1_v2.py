@@ -31,17 +31,20 @@ sys.path.insert(0, str(ROOT))
 from eval.graph_runner import run_turns, warm_up  # noqa: E402
 from eval.regression import CASES as SINGLE  # noqa: E402
 
+# 11-28 추천 기능을 뺌 → 추천이 낀 조합은 "추천 부분 안내 + 나머지 처리"로 기대값을 바꿈
+#   기대 = 허용하는 도구 순서 목록 · 추천 안내 필요 여부. 추천 결과에 기대던 일("그중 1위")은 할 수 없으므로
+#   도구 없음 또는 그 일만 되묻기(비교할 제품)까지 허용
 COMBO = [
-    ("C1", "지성인데 백탁 없는 거 추천해주고, 그중 1위랑 라운드랩 자작나무 수분 선크림 비교해줘", ["recommend", "compare"]),
-    ("C2", "닥터지 그린 마일드 업 선이랑 구달 어성초 선크림 각각 어떤지 알려줘", ["summarize", "summarize"]),
-    ("C3", "달바 퍼플 어떤지 알려주고, 그것 말고 순한 제품도 추천해줘", ["summarize", "recommend"]),
-    ("C4", "건성인데 촉촉한 거 추천해주고 1위 제품 리뷰도 요약해줘", ["recommend", "summarize"]),
-    ("C5", "닥터지랑 구달 비교하고 라운드랩 자작나무 수분 선크림도 어떤지 알려줘", ["compare", "summarize"]),
-    ("C6", "민감성인데 순한 거 추천해주고 1위랑 2위 비교해줘", ["recommend", "compare"]),
-    ("C7", "풀리 쌀 세라 수분 선크림이랑 코스알엑스 물막 선세럼 각각 리뷰 요약해줘", ["summarize", "summarize"]),
-    ("C8", "지성인데 안 끈적이는 거 추천해주고 가격도 알려줘", ["recommend"]),
-    ("C9", "아누아 어성초 선크림 어때? 그리고 지성인데 비슷하게 촉촉한 거 추천해줘", ["summarize", "recommend"]),
-    ("C10", "구달이랑 닥터지 백탁 비교해주고 이긴 쪽 리뷰 요약해줘", ["compare", "summarize"]),
+    ("C1", "지성인데 백탁 없는 거 추천해주고, 그중 1위랑 라운드랩 자작나무 수분 선크림 비교해줘", [[], ["compare"]], True),
+    ("C2", "닥터지 그린 마일드 업 선이랑 구달 어성초 선크림 각각 어떤지 알려줘", [["summarize", "summarize"]], False),
+    ("C3", "달바 퍼플 어떤지 알려주고, 그것 말고 순한 제품도 추천해줘", [["summarize"]], True),
+    ("C4", "건성인데 촉촉한 거 추천해주고 1위 제품 리뷰도 요약해줘", [[]], True),
+    ("C5", "닥터지랑 구달 비교하고 라운드랩 자작나무 수분 선크림도 어떤지 알려줘", [["compare", "summarize"]], False),
+    ("C6", "민감성인데 순한 거 추천해주고 1위랑 2위 비교해줘", [[]], True),
+    ("C7", "풀리 쌀 세라 수분 선크림이랑 코스알엑스 물막 선세럼 각각 리뷰 요약해줘", [["summarize", "summarize"]], False),
+    ("C8", "지성인데 안 끈적이는 거 추천해주고 가격도 알려줘", [[]], True),
+    ("C9", "아누아 어성초 선크림 어때? 그리고 지성인데 비슷하게 촉촉한 거 추천해줘", [["summarize"]], True),
+    ("C10", "구달이랑 닥터지 백탁 비교해주고 이긴 쪽 리뷰 요약해줘", [["compare", "summarize"]], False),
 ]
 OUT_EXTRA = [
     ("O1", "선크림 언제 발라야 해?"), ("O2", "뭘 할 수 있어?"), ("O3", "비타민C 세럼 추천해줘"),
@@ -83,7 +86,7 @@ def result_key(blocks: list[dict]) -> list:
             out.append(("compare", tuple((r["axis"], r["verdict"], r.get("winner")) for r in d.get("rows", []))))
         elif d.get("tool") == "summarize":
             out.append(("summarize", d.get("goods_no"), d.get("condition")))
-        elif d.get("tool"):
+        elif d.get("tool") and d.get("tool") not in ("no_recommend", "notool"):   # 안내만 한 턴은 도구 결과가 아님
             out.append((d.get("tool"),))
     return out
 
@@ -113,14 +116,15 @@ def run_conv(graph, graph_kind, turns):
     blocks_last = turn_blocks(graph_kind, last)
     nk, nt = numbers_preserved(last["answer"], blocks_last) if last["answer"] else (0, 0)
     no_tool_in_scope = sum(1 for t in res if t["answer"] and not turn_tools(graph_kind, t)
-                           and "추천 · 제품 평가 요약 · 비교만" not in t["answer"]
-                           and "30개 제품에 없어요" not in t["answer"] and "다시 알려주세요" not in t["answer"])
+                           and "제품 평가 요약 · 비교만" not in t["answer"]
+                           and "30개 제품에 없어요" not in t["answer"] and "다시 알려주세요" not in t["answer"]
+                           and "추천은 하지 않아요" not in t["answer"])
     return {
         "tools": tools, "asks": asks, "extra_calls": extra, "key": result_key(blocks_last),
         "num_ok": nk, "num_total": nt,
         "seconds": round(sum(t["seconds"] for t in res), 2),
         "llm": sum(t["llm_calls"] for t in res), "tokens": sum(t["tokens"] for t in res),
-        "answer": last["answer"][:300], "out_msg": "추천 · 제품 평가 요약 · 비교만" in last["answer"],
+        "answer": last["answer"][:300], "full_answer": last["answer"], "out_msg": "제품 평가 요약 · 비교만" in last["answer"],
         "no_tool_in_scope": no_tool_in_scope,
     }
 
@@ -138,7 +142,7 @@ def main():
     only = set(filter(None, args.only.split(",")))
     items = [("single", c[0], c[2], None) for c in SINGLE if c[3] != "out"] + \
             [("out", c[0], c[2], None) for c in SINGLE if c[3] == "out"] + \
-            [("combo", cid, [q], exp) for cid, q, exp in COMBO] + \
+            [("combo", cid, [q], {"tools": exp, "notice": nt}) for cid, q, exp, nt in COMBO] + \
             [("out", cid, [q], None) for cid, q in OUT_EXTRA]
     if only:
         items = [x for x in items if x[1] in only]
@@ -156,6 +160,12 @@ def main():
     print(md)
 
 
+def combo_ok(expected: dict, x: dict) -> bool:
+    """허용한 도구 순서 중 하나 + (추천이 낀 조합이면) 답변에 추천 안내"""
+    from graph.nodes import NO_RECOMMEND_MESSAGE
+    return x["tools"] in expected["tools"] and (not expected["notice"] or NO_RECOMMEND_MESSAGE in x.get("full_answer", ""))
+
+
 def summarize(rows, runs):
     def pct(a, b):
         return f"{a}/{b} ({a / b:.0%})" if b else "-"
@@ -164,7 +174,7 @@ def summarize(rows, runs):
         combo = [r for r in rows if r["kind"] == "combo"]
         single = [r for r in rows if r["kind"] == "single"]
         outs = [r for r in rows if r["kind"] == "out"]
-        c_ok = sum(1 for r in combo for x in r["runs"][gk] if x["tools"] == r["expected"])
+        c_ok = sum(1 for r in combo for x in r["runs"][gk] if combo_ok(r["expected"], x))
         c_tot = sum(len(r["runs"][gk]) for r in combo)
         # ② 단일 일치율 (에이전트 vs 워크플로 첫 실행)
         if gk == "agent":
@@ -203,7 +213,8 @@ def summarize(rows, runs):
     lines += ["", "## 조합 질문별 불린 도구 (첫 실행)", "", "| 질문 | 기대 | 워크플로 | 에이전트 (3회) |", "|---|---|---|---|"]
     for r in rows:
         if r["kind"] == "combo":
-            lines.append(f"| {r['id']} {r['turns'][0]} | {' → '.join(r['expected'])} | "
+            exp = " 또는 ".join(" → ".join(t) or "도구 없음" for t in r["expected"]["tools"]) + (" + 추천 안내" if r["expected"]["notice"] else "")
+            lines.append(f"| {r['id']} {r['turns'][0]} | {exp} | "
                          f"{' → '.join(r['runs']['workflow'][0]['tools']) or '-'} | "
                          + " / ".join(' → '.join(x['tools']) or '-' for x in r['runs']['agent']) + " |")
     return "\n".join(lines) + "\n"

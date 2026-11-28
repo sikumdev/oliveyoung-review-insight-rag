@@ -28,6 +28,7 @@ from graph.nodes import (
     fil_subgraph_node,
     finish_node,
     out_of_scope_node,
+    no_recommend_node,
 )
 
 
@@ -49,6 +50,7 @@ def build_graph(checkpointer=None):
     builder.add_node("fil_sub",     fil_subgraph_node)
     builder.add_node("finish",      finish_node)
     builder.add_node("out_of_scope", out_of_scope_node)
+    builder.add_node("no_recommend", no_recommend_node)
 
     builder.add_edge(START, "intake")
     builder.add_conditional_edges("intake", route_question_router, {
@@ -57,6 +59,7 @@ def build_graph(checkpointer=None):
         "resolve":       "resolve",
         "fil_subgraph":  "fil_sub",
         "out_of_scope":  "out_of_scope",
+        "no_recommend":  "no_recommend",
     })
     builder.add_conditional_edges("ask_skin", after_ask_skin_type_router, {"rec_subgraph": "rec_sub"})
     builder.add_conditional_edges("resolve", after_resolve_router, {
@@ -78,6 +81,7 @@ def build_graph(checkpointer=None):
 
     builder.add_edge("finish",    END)
     builder.add_edge("out_of_scope", END)
+    builder.add_edge("no_recommend", END)
     builder.add_edge("not_found", END)
     builder.add_edge("stale",     END)
 

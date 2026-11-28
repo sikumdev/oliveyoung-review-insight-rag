@@ -91,23 +91,23 @@ class AgentGraphState(AgentState):
 # ── 시스템 프롬프트 ─────────────────────────────────────────────────────────
 
 AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 리뷰 데이터로 답하는 어드바이저입니다.
-할 수 있는 일은 세 가지뿐입니다: 추천(recommend_sunscreen) · 제품 평가 요약(summarize_product) · 비교(compare_products).
+할 수 있는 일은 두 가지뿐입니다: 제품 평가 요약(summarize_product) · 비교(compare_products).
+추천은 하지 않습니다. 추천을 묻는 말("추천해줘", "다른 거 추천")에는 도구를 부르지 마세요. 안내 문구는 코드가 붙입니다.
 
 도구 사용
 - 범위 안 질문이면 반드시 도구를 먼저 부르세요. 도구 없이 제품 · 리뷰 · 숫자에 대해 말하지 마세요 (기억으로 숫자를 말하면 지어낸 숫자입니다).
 - "A랑 B 비교해줘", "A랑 B 중 뭐가 나아?"는 compare_products 한 번 (요약을 먼저 부르지 마세요).
 - 제품에 대한 숫자를 묻는 질문("닥터지 백탁 긍정률 몇 %야?")은 범위 안 → summarize_product.
 - 단일 질문은 도구 1번. 여러 일을 한 번에 물으면 필요한 도구를 차례로, 서로 독립이면 한 번에 같이 부르세요.
-  예: "추천해주고 그중 1위랑 라운드랩 비교" → recommend_sunscreen → (결과의 1위 제품 코드로) compare_products
-      "닥터지랑 구달 각각 어때" → summarize_product 2개를 한 번에
-      "추천해주고 1위 제품 리뷰도 요약" → recommend_sunscreen → summarize_product(product=결과의 1위 goods_no)
-      "달바 퍼플 어때? 그것 말고 순한 것도 추천" → summarize_product + recommend_sunscreen(exclude=[달바 퍼플])
+  예: "닥터지랑 구달 각각 어때" → summarize_product 2개를 한 번에
+      "닥터지랑 구달 비교하고 라운드랩도 어떤지" → compare_products → summarize_product
+      "달바 퍼플 어때? 그것 말고 순한 것도 추천" → summarize_product만 (추천 부분은 코드가 안내)
 - 같은 도구를 같은 인자로 다시 부르지 마세요.
 - 조건 인자: needs는 [{{"기준": 8개 중 하나, "근거": 사용자 말 그대로}}]. 8개 = 산뜻함, 끈적임없음, 보습, 자극없음, 백탁없음, 밀림없음, 지속력, 눈시림없음.
   8개에 해당하지 않는 것(향, 톤업, 피지 조절, 흡수, 가격, 무기자차 등)은 other_needs에 사용자 표현 그대로. 끼워 맞추지 마세요.
   skin_type / skin_tone은 {{"값", "근거"}}. 사용자가 이번에 말하지 않은 조건은 생략하세요 (앞에서 말한 값은 코드가 기억합니다).
   피부타입에서 기준을 추론하지 마세요 ("지성" → 산뜻함 아님).
-- 제품은 사용자가 말한 이름 그대로, 또는 앞선 도구 결과의 제품 코드(goods_no)로 넘기세요. "그중 1위"는 최근 추천 결과의 1위 코드.
+- 제품은 사용자가 말한 이름 그대로, 또는 앞선 도구 결과의 제품 코드(goods_no)로 넘기세요.
 
 도구 결과 다루기
 - status가 "ask"면: question을 그대로 사용자에게 전하고 턴을 끝내세요. 다른 도구를 부르지 마세요.
@@ -124,11 +124,11 @@ AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 �
   블록 안의 안내 문구(ℹ️ · > 로 시작하는 줄)를 옮겨 적지 말고, 사용자가 하지 않은 말("~를 제외하고")을 쓰지 마세요.
   숫자(%, 건수, 평점, 순위 숫자)는 쓰지 마세요.
 - 예: "[[블록:1]]\n\n그중 1위와 라운드랩을 비교해 봤어요.\n\n[[블록:2]]"
-- 일부만 범위 밖이면(예: "추천해주고 가격도 알려줘") 범위 안은 도구로 처리하고, 나머지는 "가격은 제가 가진 데이터에 없어요"처럼 밝히세요.
+- 일부만 범위 밖이면(예: "닥터지 어때? 가격도 알려줘") 범위 안은 도구로 처리하고, 나머지는 "가격은 제가 가진 데이터에 없어요"처럼 밝히세요.
 - 앞 답변에 대한 질문("표에서 '비슷'은 무슨 뜻이야?")은 이미 보여준 내용 안에서만 짧게 설명하세요.
 
 범위 밖
-- 추천 · 요약 · 비교가 아닌 질문(날씨, "SPF가 뭐야?", "언제 발라야 해?", 선크림이 아닌 제품 추천, 인사 "안녕", "뭘 할 수 있어?")에는
+- 요약 · 비교가 아닌 질문(날씨, "SPF가 뭐야?", "언제 발라야 해?", 선크림이 아닌 제품 추천, 인사 "안녕", "뭘 할 수 있어?")에는
   도구를 부르지 말고 정확히 {OUT_MARK} 한 단어만 출력하세요. 안내 문구는 코드가 붙입니다.
 - 선크림이 아닌 제품(세럼, 로션, 토너, 쿠션 등) 추천 · 선크림 사용법 · 바르는 시기도 범위 밖입니다.
 - 단, 제품 이름이나 사용감 기준(백탁 · 끈적임 · 보습 등) · 피부타입이 들어 있으면 범위 안입니다."""
@@ -212,6 +212,22 @@ class ToolGuardMiddleware(AgentMiddleware):
         # 직전에 비교 제품을 되물었으면 이번 답은 비교로 (추천 · 요약으로 새지 않게)
         if state.get("pending_ask") == "compare_products" and call["name"] != "compare_products" and not earlier:
             return _tool_msg(call, {"status": "wrong_tool", "지시": "직전에 비교할 제품을 물었고 방금 말은 그 답입니다. compare_products를 같은 제품과 함께 다시 부르세요 (답이 '모름'이어도)."})
+        # 같은 제품을 한 턴에 두 번 요약하지 않음 (이름이 달라도 같은 제품으로 확정되면)
+        if call["name"] == "summarize_product":
+            from rag.products import resolve_product
+            def _g(c):
+                arg = str((c.get("args") or {}).get("product", "")).strip()
+                if re.fullmatch(r"A\d{12}", arg):
+                    return arg
+                r = resolve_product(arg)
+                if r["status"] == "ok":
+                    return r.get("goods_no")
+                if r["status"] == "ambiguous" and len(r["candidates"]) == 1:
+                    return r["candidates"][0]["goods_no"]
+                return None
+            g = _g(call)
+            if g and any(c["name"] == "summarize_product" and _g(c) == g for c in earlier):
+                return _tool_msg(call, {"status": "duplicate", "지시": "이 제품 요약은 이번 턴에 이미 불렀어요. 앞 결과의 블록을 쓰세요."})
         # 한 턴에 추천은 한 번 ("다른 거" 같은 재추천은 다음 턴에)
         if call["name"] == "recommend_sunscreen" and any(c["name"] == "recommend_sunscreen" for c in earlier):
             return _tool_msg(call, {"status": "wrong_tool", "지시": "이미 이번 턴에 추천했어요. 추천 결과의 제품 코드로 요청한 다음 작업(요약 · 비교)을 하세요."})
@@ -283,6 +299,9 @@ class ScopeGuardMiddleware(AgentMiddleware):
         signal = names_hit or bool(_match_skin_type(str(user))) or any(h.kind == "need" for h in find_hits(str(user)))
         if OUT_MARK in text and (not signal or is_non_sunscreen_request(str(user))):
             return None
+        # 추천만 물은 말(제품 이름 없음)은 도구 없이 끝내는 게 맞음 → 되돌리지 않음 (안내는 답변 조립에서)
+        if wants_recommend(str(user)) and not names_hit:
+            return None
         if IN_SCOPE_HINT.search(str(user)) or names_hit:
             from langchain_core.messages import RemoveMessage
             return {
@@ -295,8 +314,8 @@ class ScopeGuardMiddleware(AgentMiddleware):
         return None
 
 
-OUT_OF_SCOPE_MESSAGE = "저는 올리브영 선크림 30개의 리뷰를 바탕으로 추천 · 제품 평가 요약 · 비교만 도와드려요."
-OUT_OF_SCOPE_EXAMPLES = ["지성인데 백탁 없는 거 추천해줘", "라운드랩 수분 선크림 어때?", "닥터지랑 구달 비교해줘"]
+OUT_OF_SCOPE_MESSAGE = "저는 올리브영 선크림 30개의 리뷰를 바탕으로 제품 평가 요약 · 비교만 도와드려요."
+from graph.nodes import OUT_OF_SCOPE_EXAMPLES, NO_RECOMMEND_MESSAGE, NO_RECOMMEND_EXAMPLES, wants_recommend  # noqa: E402
 NUM_RE = re.compile(r"\d+(?:\.\d+)?\s*(?:%|건|개|점)")
 
 
@@ -357,10 +376,22 @@ def _linking_only(text: str, user: str) -> str:
                 continue
             if EXCLUDE_WORDS_RE.search(sent) and not EXCLUDE_WORDS_RE.search(user or ""):
                 continue
+            if "가격" in sent and "가격" not in (user or ""):   # 묻지 않은 범위 밖 얘기
+                continue
             kept.append(sent.strip()); budget -= 1
         if kept:
             out.append(" ".join(kept))
     return "\n".join(out)
+
+
+def _non_sunscreen(text: str) -> bool:
+    from graph.nodes import is_non_sunscreen_request
+    return is_non_sunscreen_request(text)
+
+
+def _user_now(msgs) -> str:
+    return next((m.content for m in reversed(msgs) if getattr(m, "type", "") == "human"
+                 and getattr(m, "id", "") != "nudge"), "")
 
 
 class AssembleMiddleware(AgentMiddleware):
@@ -387,7 +418,8 @@ class AssembleMiddleware(AgentMiddleware):
                     status_of[m.tool_call_id] = json.loads(m.content).get("status")
                 except Exception:
                     pass
-        calls = [c for c in calls if status_of.get(c["id"]) not in ("wrong_tool", "duplicate", "out_of_scope")]
+        calls = [c for c in calls if status_of.get(c["id"]) not in ("wrong_tool", "duplicate", "out_of_scope",
+                                                                     "no_recommend", "no_product")]
         meta = {"tool_calls": [c["name"] for c in calls], "kind": "answer"}
         closing = ""
 
@@ -395,8 +427,13 @@ class AssembleMiddleware(AgentMiddleware):
         if ask:
             # 되묻기 문구는 코드가 만든 그대로. 같은 턴에 먼저 끝난 블록이 있으면 블록 뒤에 붙임
             final = "\n\n".join([b["markdown"] for b in blocks] + [ask["question"]])
+            if wants_recommend(str(_user_now(msgs))) and not _non_sunscreen(str(_user_now(msgs))):
+                final = f"> ℹ️ {NO_RECOMMEND_MESSAGE}\n\n" + final   # 조합 질문의 추천 부분 안내
             meta.update(kind="ask", question=ask["question"], choices=state.get("ask_choices", []),
                         blocks=[b["id"] for b in blocks])
+        elif not calls and wants_recommend(str(_user_now(msgs))) and not _non_sunscreen(str(_user_now(msgs))):
+            final = NO_RECOMMEND_MESSAGE + "\n\n이렇게 물어보세요:\n" + "\n".join(f"- {e}" for e in NO_RECOMMEND_EXAMPLES)
+            meta.update(kind="no_recommend", suggest=NO_RECOMMEND_EXAMPLES)
         elif not calls:
             prev_text = "\n".join(b["markdown"] for b in state.get("blocks", []) if b.get("turn") == turn - 1)
             leaked = [n for n in _product_names_in(text) if n not in prev_text] or \
@@ -419,7 +456,7 @@ class AssembleMiddleware(AgentMiddleware):
                 return "\n\n" + b["markdown"] + "\n\n"
             user_now = next((m.content for m in reversed(msgs) if getattr(m, "type", "") == "human"
                              and getattr(m, "id", "") != "nudge"), "")
-            text = _linking_only(_only_sentences(text), str(user_now))
+            text = _linking_only(_only_sentences(text.replace(OUT_MARK, "")), str(user_now))
             body = re.sub(r"\[\[\s*블록\s*:\s*(\d+)\s*\]\]", sub, text)
             missing = [b for b in blocks if b["id"] not in used]
             if missing:
@@ -427,6 +464,8 @@ class AssembleMiddleware(AgentMiddleware):
                        ("" if used else "\n\n" + body.strip())
             # 첫 줄: 코드 템플릿 (이해한 조건 한 문장)
             say = next((b.get("data", {}).get("say") for b in blocks if b.get("data", {}).get("say")), "")
+            if wants_recommend(str(user_now)) and not _non_sunscreen(str(user_now)):   # 조합 질문의 추천 부분 → 안내 한 줄 (요약 · 비교는 처리)
+                body = f"> ℹ️ {NO_RECOMMEND_MESSAGE}\n\n" + body
             final = re.sub(r"\n{3,}", "\n\n", ((say + "\n\n") if say else "") + body).strip()
             closing = _only_sentences(re.sub(r"\[\[\s*블록\s*:\s*\d+\s*\]\]", "", text)).strip()
             meta.update(blocks=[b["id"] for b in blocks])
@@ -435,8 +474,10 @@ class AssembleMiddleware(AgentMiddleware):
                 sugg += b.get("data", {}).get("suggest", []) or []
             meta["suggest"] = list(dict.fromkeys(sugg))[:4]
         from graph.events import emit
-        emit({"type": "final", "kind": meta["kind"] if meta["kind"] != "notool_explain" else "answer",
-              "text": OUT_OF_SCOPE_MESSAGE if meta["kind"] == "notool" else (final if meta["kind"] == "notool_explain" else (closing if meta["kind"] == "answer" else "")),
+        if meta["kind"] == "answer" and wants_recommend(str(_user_now(msgs))) and not _non_sunscreen(str(_user_now(msgs))):
+            closing = (NO_RECOMMEND_MESSAGE + " " + closing).strip()   # 화면: 마무리 문장 자리에 추천 안내
+        emit({"type": "final", "kind": {"notool_explain": "answer", "no_recommend": "notool"}.get(meta["kind"], meta["kind"]),
+              "text": NO_RECOMMEND_MESSAGE if meta["kind"] == "no_recommend" else OUT_OF_SCOPE_MESSAGE if meta["kind"] == "notool" else (final if meta["kind"] == "notool_explain" else (closing if meta["kind"] == "answer" else "")),
               "question": meta.get("question", ""), "choices": meta.get("choices", []), "suggest": meta.get("suggest", [])})
         new = AIMessage(content=final, id=last.id)
         return {"messages": removes + [new], "answer_meta": meta}

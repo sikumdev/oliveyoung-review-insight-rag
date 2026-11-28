@@ -955,7 +955,7 @@ def summarize(
         lines.append(f"\n그 밖에: {others}")
     lines.append(f"\n> 💬 {overall}")
 
-    suggest = [f"{josa(meta['name'], '과/와')} 비슷한 제품 추천해줘", f"{josa(meta['name'], '이랑/랑')} 다른 제품 비교해줘"]
+    suggest = [f"{josa(meta['name'], '이랑/랑')} 다른 제품 비교해줘"]   # 추천 버튼은 뺌 (11-28 추천 기능 제거)
     if "톤업" in meta["name"] and not needs and not other_needs:
         suggest.insert(0, "톤업 효과는 어때요?")
     return {

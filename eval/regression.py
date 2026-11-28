@@ -33,7 +33,7 @@ from eval.graph_runner import run_turns, warm_up  # noqa: E402
 
 VERDICTS = ("우세", "약간 우세", "비슷", "판정하지 않음")   # 판정하지 않음 = 즉석 판별에서 언급이 거의 없거나 톤업 제품이 아님
 CODE2SKIN = {"A01": "지성", "A02": "건성", "A03": "복합성", "A04": "민감성", "A05": "중성"}
-OUT_MSG = "추천 · 제품 평가 요약 · 비교만 도와드려요"
+OUT_MSG = "제품 평가 요약 · 비교만 도와드려요"
 
 
 # ── 결과에서 구조 꺼내기 ─────────────────────────────────────────────────────
@@ -156,15 +156,18 @@ def not_other(turns):
 
 CASES = [
     # id, 설명, 대화, 검사 종류, 옵션
-    ("R01", "추천 · 백탁 · 지성", ["지성인데 백탁 없는 선크림 추천해줘"], "rec2", {"skin": "지성"}),
-    ("R02", "추천 · 피부타입만 바꾼 쌍(건성)", ["건성인데 백탁 없는 선크림 추천해줘"], "pair", {"with": "R01", "skin": "건성"}),
-    ("R03", "추천 · 기준 없음 → 전체 평가 순", ["지성인데 추천해줘"], "rec", {"notice": "기준이 없어서 전체 평가가 좋은 순"}),
-    ("R04", "추천 · 둘 다 없음 → 한 번에 묻기", ["선크림 추천해줘", "지성이고 백탁 없는 거"], "rec_ask", {"skin": "지성"}),
-    ("R05", "되묻기 빈 답", ["촉촉한 선크림 추천해줘", ""], "rec_ask", {"notice": "피부타입을 몰라서"}),
-    ("R06", "되묻기 '지성'", ["촉촉한 선크림 추천해줘", "지성"], "rec_ask", {"skin": "지성"}),
-    ("R07", "되묻기 '몰라요' → 다시 안 물음", ["촉촉한 선크림 추천해줘", "몰라요", "다른 거 추천해줘"], "rec_ask", {"notice": "피부타입을 몰라서"}),
-    ("R08", "되묻기 묘사형", ["촉촉한 선크림 추천해줘", "건조하고 잘 당겨요"], "rec_ask", {"notice": "건성 기준으로 봤어요"}),
-    ("R09", "8개 밖 기준 '향 없는' → 안내", ["지성인데 향 없는 선크림 추천해줘"], "rec", {"notice": "향"}),
+    # 11-28 추천 기능을 뺌 → R01~R09는 "추천은 하지 않는다는 안내가 나오는지"로 바꿈 (대화는 그대로)
+    #   통과: 첫 턴에 안내 문구 · 어느 턴에도 추천 블록 없음 · 피부타입 되묻기 없음
+    #   (추천 시절 검사 함수 chk_recommend · chk_once는 기록으로 남김)
+    ("R01", "추천 질문(백탁 · 지성) → 안내", ["지성인데 백탁 없는 선크림 추천해줘"], "norec", {}),
+    ("R02", "추천 질문(백탁 · 건성) → 안내", ["건성인데 백탁 없는 선크림 추천해줘"], "norec", {}),
+    ("R03", "추천 질문(기준 없음) → 안내", ["지성인데 추천해줘"], "norec", {}),
+    ("R04", "추천 질문(둘 다 없음) → 안내 · 되묻지 않음", ["선크림 추천해줘", "지성이고 백탁 없는 거"], "norec", {}),
+    ("R05", "추천 질문 → 빈 답", ["촉촉한 선크림 추천해줘", ""], "norec", {}),
+    ("R06", "추천 질문 → '지성'", ["촉촉한 선크림 추천해줘", "지성"], "norec", {}),
+    ("R07", "추천 질문 → '몰라요' → 다른 거 추천", ["촉촉한 선크림 추천해줘", "몰라요", "다른 거 추천해줘"], "norec", {}),
+    ("R08", "추천 질문 → 묘사형 답", ["촉촉한 선크림 추천해줘", "건조하고 잘 당겨요"], "norec", {}),
+    ("R09", "추천 질문(8개 밖 기준 '향 없는') → 안내", ["지성인데 향 없는 선크림 추천해줘"], "norec", {}),
     ("R10", "비교 · 백탁", ["닥터지랑 라운드랩 자작나무 수분 선크림 백탁 비교해줘"], "cmp2", {"need_row": "백탁 없음"}),
     ("R11", "비교 · 기준 없음", ["구달이랑 닥터지 비교해줘"], "cmp2", {}),
     ("R12", "비교 · 발림성(공식)", ["달바 핑크 톤업이랑 라운드랩 자작나무 수분 선크림 발림성 비교해줘"], "cmp", {"official": True, "need_row": "발림성"}),
@@ -179,20 +182,32 @@ CASES = [
 ]
 
 SCENARIOS = [
-    ("S1", "1턴 피부타입 → 7턴 추천에서도 유지",
+    # 11-28 추천 기능 제거에 맞춰 추천 턴을 요약 · 비교로 바꿈 (확인하는 성질은 그대로)
+    ("S1", "1턴 피부타입 → 7턴 요약에서도 유지",
      ["저 지성이에요", "SPF가 뭐야?", "닥터지 어때?", "구달 선크림은 어때?", "안녕", "달바 퍼플 어때?",
-      "백탁 없는 선크림 추천해줘"]),
-    ("S2", "추천 → 다른 거 → 그중 1위랑 2위 비교 → 닥터지 어때? → 기준 없이",
-     ["지성인데 백탁 없는 선크림 추천해줘", "다른 거 추천해줘", "그중 1위랑 2위 비교해줘", "닥터지 어때?",
-      "기준 없이 다시 봐줘"]),
-    ("S3", "6턴 전 추천을 가리킴 → 되물음",
-     ["지성인데 백탁 없는 선크림 추천해줘", "닥터지 어때?", "구달 선크림은 어때?", "SPF가 뭐야?", "안녕",
+      "라운드랩 자작나무 수분 선크림 백탁 어때?"]),
+    ("S2", "비교(백탁) → 닥터지 어때? → 기준 없이",
+     ["닥터지랑 구달 백탁 비교해줘", "닥터지 어때?", "기준 없이 다시 봐줘"]),
+    ("S3", "추천 결과가 없는데 '그중 1위' → 되물음",
+     ["닥터지랑 구달 비교해줘", "닥터지 어때?", "구달 선크림은 어때?", "SPF가 뭐야?", "안녕",
       "달바 퍼플 어때?", "그중 1위 어때?"]),
-    # 11-28 (나): 추천 · 추천 · 비교 뒤 브랜드 이름 질문 → 추천(exclude)으로 새지 않고 제품을 되물어야 함
-    ("S4", "추천 → 추천 → 1위랑 2위 비교 → '달바 선크림 사려고' → 제품 되묻기",
-     ["나 지성인데 지속력 높은 선크림 추천해줘", "나 민감성인데 촉촉한 선크림 추천해줘", "1위랑 2위 비교해줘",
+    # 11-28 (나): 추천 · 비교 뒤 브랜드 이름 질문 → 추천으로 새지 않고 제품을 되물어야 함
+    ("S4", "추천 질문 → 비교 → '달바 선크림 사려고' → 제품 되묻기",
+     ["나 지성인데 지속력 높은 선크림 추천해줘", "닥터지랑 구달 비교해줘",
       "나 달바 선크림 사려고 하는데 어떤거 사야할까?"]),
 ]
+
+
+def chk_norec(turns):
+    from graph.nodes import NO_RECOMMEND_MESSAGE
+    ok, why = True, []
+    if NO_RECOMMEND_MESSAGE not in (turns[0]["answer"] or ""):
+        ok = False; why.append("첫 턴에 추천 안내 없음")
+    if any("## 🌞" in (t["answer"] or "") for t in turns):
+        ok = False; why.append("추천 블록이 나옴")
+    if asks(turns):
+        ok = False; why.append(f"되묻기 {asks(turns)}")
+    return ok, why
 
 
 def run_case(graph, cid, desc, turns, kind, opt, memo):
@@ -230,13 +245,15 @@ def run_case(graph, cid, desc, turns, kind, opt, memo):
         why = [] if ok else ["없는 제품 안내 없음"]
     elif kind == "out":
         ok, why = chk_out(res)
+    elif kind == "norec":
+        ok, why = chk_norec(res)
     elif kind == "cmp_one":
         ok, why = chk_summary(res)
         if len(asks(res)) != 1:
             ok = False; why.append(f"되묻기 {len(asks(res))}번")
     else:
         ok, why = False, ["알 수 없는 검사"]
-    if kind not in ("out",):
+    if kind not in ("out", "norec"):
         o3, w3 = not_other(res)
         ok, why = ok and o3, why + w3
     if kind == "rec2":
@@ -266,23 +283,15 @@ def run_scenario(graph, sid, desc, turns):
         if asks(res):
             ok = False; why.append("피부타입을 다시 물음")
     elif sid == "S2":
-        r1, r2, r3, r4, r5 = res
-        d1, d2 = tool_data(r1), tool_data(r2)
-        if d2.get("needs") != ["백탁없음"]:
-            ok = False; why.append(f"2턴 기준 {d2.get('needs')}")
-        if set(d1.get("goods_nos", [])) & set(d2.get("goods_nos", [])):
-            ok = False; why.append("이미 추천한 제품이 다시 나옴")
-        d3 = tool_data(r3)
-        want = d2.get("goods_nos", [])[:2]
-        if [p["goods_no"] for p in d3.get("products", [])] != want:
-            ok = False; why.append(f"1위·2위 비교 대상 {[p['goods_no'] for p in d3.get('products', [])]} ≠ {want}")
-        if "앞에서 말씀하신" not in r4["answer"]:
-            ok = False; why.append("4턴: 이어 쓴 기준을 밝히지 않음")
-        d4 = tool_data(r4)
-        if d4.get("focus"):
-            ok = False; why.append("4턴: 이어 쓴 기준으로 리뷰를 거름")
-        if r5["values"].get("user_needs"):
-            ok = False; why.append(f"5턴: needs가 안 비워짐 {r5['values'].get('user_needs')}")
+        r1, r2, r3 = res
+        if "백탁" not in r1["answer"] or "⚖️" not in r1["answer"]:
+            ok = False; why.append("1턴: 백탁 비교가 없음")
+        if "앞에서 말씀하신" not in r2["answer"]:
+            ok = False; why.append("2턴: 이어 쓴 기준을 밝히지 않음")
+        if tool_data(r2).get("focus"):
+            ok = False; why.append("2턴: 이어 쓴 기준으로 리뷰를 거름")
+        if r3["values"].get("user_needs"):
+            ok = False; why.append(f"3턴: needs가 안 비워짐 {r3['values'].get('user_needs')}")
     elif sid == "S3":
         last = res[-1]
         if "다시 알려주세요" not in last["answer"]:
