@@ -109,9 +109,7 @@ def run_conv(graph, graph_kind, turns):
             extra += max(0, len(tt) - 1)    # 한 턴에 도구 2번 이상 (되묻기 턴은 제외)
         if t["ask"]:
             asks.append(("interrupt", t["ask"]))
-        meta = t["values"].get("answer_meta") or {}
-        if graph_kind == "agent" and meta.get("kind") == "ask":
-            asks.append((t["values"].get("pending_ask") or "ask", meta.get("question")))
+        # 에이전트 되묻기는 graph_runner가 t["ask"]에 넣음 (요청 C) — 두 번 세지 않음
     last = res[-1]
     blocks_last = turn_blocks(graph_kind, last)
     nk, nt = numbers_preserved(last["answer"], blocks_last) if last["answer"] else (0, 0)

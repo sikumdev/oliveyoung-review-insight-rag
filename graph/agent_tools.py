@@ -279,6 +279,11 @@ def _resolve_names(names: list[str], state: dict) -> dict:
     # 앞 결과의 제품 코드는 이번 질문이 순위 · 지칭으로 가리킨 것(refs)과 되묻기 중인 제품만 인정
     # (에이전트가 앞 추천의 다른 제품 코드를 끼워 넣는 것 방지 — 11-27 화면 확인에서 발견)
     known = set(state.get("pending_goods") or [])
+    # 직전 턴에 요약 · 비교한 제품도 인정 ("기준 없이 다시 봐줘"처럼 이름 없이 앞 제품을 다시 볼 때)
+    for k in ("summarize", "compare"):
+        lr = (state.get("last_results") or {}).get(k) or {}
+        if lr.get("turn") == state.get("turn", 0) - 1:
+            known |= set([lr.get("goods_no")] if lr.get("goods_no") else []) | set(lr.get("goods_nos") or [])
     # 직전에 되물은 후보(제품 코드)도 인정 — 되묻기 답 "퍼플" 뒤에 에이전트가 후보의 전체 이름 · 코드를 넘김
     known |= {c["goods_no"] for it in pending for c in it.get("candidates", [])}
     refs_now, _ = resolve_references(_current_text(state), state.get("last_results") or {}, state.get("turn", 0))
@@ -410,10 +415,13 @@ def _stop(runtime, status: str, instruction: str) -> Command:
 
 
 def _recommend_only(st) -> bool:
-    """추천을 묻는 말인데 사용자가 제품 이름을 말하지 않음 → 요약 · 비교 도구로 돌려 쓰지 않음 (11-28 추천 제거)"""
-    from graph.nodes import wants_recommend
+    """추천을 묻는 말 · 제품 없이 조건만 물은 말인데 사용자가 제품 이름을 말하지 않음
+    → 요약 · 비교 도구로 돌려 쓰지 않음 (11-28 추천 제거, "지성 유저들은 뭘 좋아해?"에 summarize("지성")을 부르던 것)"""
+    from graph.nodes import wants_recommend, condition_only
     cur = _current_text(st)
-    return wants_recommend(cur) and not names_in_text(cur)
+    if names_in_text(cur) or resolve_references(cur, st.get("last_results") or {}, st.get("turn", 0))[0]:
+        return False
+    return wants_recommend(cur) or condition_only(cur)
 
 
 NO_REC_INSTRUCTION = "추천은 하지 않습니다. 도구를 더 부르지 말고 아무 말 없이 끝내세요 (안내는 코드가 붙입니다)."

@@ -125,6 +125,18 @@ def run_turns(graph, turns: list[str], thread_id: str | None = None) -> list[dic
                 v = it.value
                 ask = v.get("question", "") if isinstance(v, dict) else str(v)
         values = snap.values
+        if "answer_meta" in values or "blocks" in values:
+            # 에이전트 그래프 (요청 C, 11-28): 워크플로와 같은 키로 읽게 맞춤
+            #   되묻기 = answer_meta.kind == "ask"의 question (에이전트는 interrupt를 쓰지 않음)
+            #   tool_result = 이번 턴 마지막 블록 (워크플로는 한 턴에 도구 결과가 하나)
+            values = dict(values)
+            meta = values.get("answer_meta") or {}
+            if meta.get("kind") == "ask" and not ask:
+                ask = meta.get("question", "")
+            blocks = [b for b in values.get("blocks", []) if b.get("turn") == values.get("turn")]
+            values["tool_result"] = ({"status": "ok", "data": blocks[-1]["data"], "markdown": blocks[-1]["markdown"],
+                                      "notices": blocks[-1].get("notices", [])} if blocks else {})
+            values["agent_blocks"] = blocks
         ais = [m for m in values.get("messages", []) if getattr(m, "type", "") == "ai"]
         answer = last_ai_text(values) if len(ais) > n_ai_before else ""
         n_ai_before = len(ais)
