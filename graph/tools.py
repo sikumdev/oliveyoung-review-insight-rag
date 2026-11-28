@@ -129,7 +129,7 @@ def review_ladder(skin_type: str, skin_tone: str) -> list[tuple[str, str, str]]:
 
 
 def other_need_notices(other_needs: list[str], judged: dict | None = None) -> list[str]:
-    """8개 밖 기준 안내 (10단계 전: 판별하지 못했다고 밝힘 / 가격 · 자차 종류: 데이터 없음)"""
+    """7개 밖 기준 안내 (10단계 전: 판별하지 못했다고 밝힘 / 가격 · 자차 종류: 데이터 없음)"""
     from graph.needs_lexicon import other_category, OTHER_BY_KEY
     judged = judged or {}
     out = []
@@ -144,7 +144,7 @@ def other_need_notices(other_needs: list[str], judged: dict | None = None) -> li
     return out
 
 
-# ── 8개 밖 기준 즉석 판별 (10단계) ───────────────────────────────────────────
+# ── 7개 밖 기준 즉석 판별 (10단계) ───────────────────────────────────────────
 
 def judgeable_others(other_needs: list[str]) -> list[tuple[str, str]]:
     """other_needs 중 리뷰로 판별할 수 있는 것 → [(사용자 표현, 사전 ② 범주)]"""
@@ -174,7 +174,10 @@ def run_instant(cat: str, goods_nos: list[str]) -> dict:
 
 
 def instant_notice(raw: str, cat: str, res: dict) -> str:
-    return f"{josa(raw, '은/는', True)} 미리 집계한 기준이 아니라 리뷰 {res['reviews']:,}건을 방금 판별한 결과예요."
+    """즉석 판별 안내 — 이름은 범주(지속력 · 눈시림 · 향 …)로. 사용자 표현 조각('땀에 안 지')을 그대로 보여 주지 않음 (11-28)
+    이번에 새로 판별한 리뷰가 없으면(저장분만 씀) '방금 판별'이라고 하지 않음"""
+    how = "방금 판별한" if res.get("judged_now") else "판별해 둔"
+    return f"{josa(cat or raw, '은/는', True)} 미리 집계한 기준이 아니라 리뷰 {res['reviews']:,}건을 {how} 결과예요."
 
 
 # 톤업 답변에 "같은 피부톤 사용자 숫자"를 붙일지 (11-27 사용자 결정: 붙이지 않음)
@@ -253,7 +256,7 @@ def recommend(
     needs = [n for n in (needs or []) if n in NEEDS_BY_KEY]
     other_needs = list(other_needs or [])
     excl = set(exclude or [])
-    # 8개 밖 기준 → 30개 제품 전부 즉석 판별 → 원하는 기준처럼 점수에 포함
+    # 7개 밖 기준 → 30개 제품 전부 즉석 판별 → 원하는 기준처럼 점수에 포함
     instant = {}
     if extra_z is None:
         from rag.retriever import load_product_stats
@@ -305,7 +308,7 @@ def recommend(
                             d.metadata["need"] = n
                             seen.add(d.metadata["id"]); got.append(d)
             if instant:
-                # 8개 밖 기준: 즉석 판별 결과에서 긍정 2 + 부정 1 (톤업은 내 피부톤 묶음 사용자 것)
+                # 7개 밖 기준: 즉석 판별 결과에서 긍정 2 + 부정 1 (톤업은 내 피부톤 묶음 사용자 것)
                 from rag.instant import fetch_judged, TONE_GROUPS, TONE_TO_GROUP
                 seen = {d.metadata["id"] for d in got}
                 for v in instant.values():
@@ -434,7 +437,7 @@ def recommend(
     suggest = []
     if not needs and not extra_z:
         # 기준 버튼 (누르면 그 기준으로 다시 추천). 피부타입이 특히 자주 말하는 기준이 있으면 첫 번째로
-        order = ["백탁없음", "끈적임없음", "보습"]
+        order = ["백탁없음", "산뜻함", "보습"]
         if tendency:
             order = [tendency] + [n for n in order if n != tendency]
         suggest += [NEEDS_BY_KEY[n].button + (" 다시 보기" if n == tendency else "") for n in order[:3]]
@@ -478,7 +481,7 @@ def verdict_from_z(z: float) -> str:
 
 def judge_stat(aspect: str, goods_nos: list[str]) -> dict:
     """
-    8개 기준 판정 (집계 기준, 전체 사용자)
+    기준 7개 판정 (집계 기준, 전체 사용자)
       보정 긍정률 p = (긍정 + 20 × 전체 평균) ÷ (언급 + 20)
       z = (pA − pB) ÷ sqrt(pA(1−pA)/(nA+20) + pB(1−pB)/(nB+20))   (1위 vs 2위)
     """
@@ -524,7 +527,8 @@ def judge_official(goods_nos: list[str], column: str = "spreadability_score") ->
 def compare_axes(needs: list[str], other_needs: list[str]) -> tuple[list[tuple[str, str]], bool]:
     """
     비교 기준 (COMPARE_AXIS LLM 호출 없이 intake 결과로)
-    → ([(종류, 기준)], 자동 여부)   종류: "stat"(8개 기준) | "official"(공식 발림성) | "other"(그 밖 8개 밖)
+    → ([(종류, 기준)], 자동 여부)   종류: "stat"(기준 7개) | "other"(7개 밖)
+    11-28: 발림성은 리뷰 판별 기준이 됨 → 올리브영 공식 발림성 점수로 판정하던 경로(judge_official)는 쓰지 않음
     """
     from graph.needs_lexicon import other_category, OTHER_BY_KEY
     axes = [("stat", n) for n in needs]
@@ -532,7 +536,7 @@ def compare_axes(needs: list[str], other_needs: list[str]) -> tuple[list[tuple[s
         cat = other_category(o)
         if cat and not OTHER_BY_KEY[cat].judgeable:
             continue     # 가격 · 자차 종류 등 제품 정보 → 판정하지 않고 안내만
-        axes.append(("official", "발림성") if "발림" in o else ("other", o))
+        axes.append(("other", o))
     return axes, not axes
 
 
@@ -549,10 +553,10 @@ def compare(
 ) -> dict:
     """
     비교 — 기준별 우세 / 약간 우세 / 비슷 (전체 사용자 기준). 피부타입은 예시 리뷰에만
-    - 물은 기준: 8개 기준 → 집계 판정 / '발림' → 공식 발림성 / 그 밖 → 리뷰 요약 판정("집계 데이터 없음 · 리뷰 요약 기준")
-    - 물은 기준이 없으면: 8개 기준 + 공식 발림성을 전부 계산해 "비슷"이 아닌 것만(최대 5개), 전부 비슷이면 차이 큰 순 3개
-    - extra_judgments: 8개 밖 기준을 즉석 판별한 판정 {기준: judge 결과} (10단계)
-    - LLM: 한 줄 결론 + 제품별 "이런 분께" (+ 8개 밖 기준 리뷰 판정) — 1번
+    - 물은 기준: 기준 7개 → 집계 판정 / 그 밖 → 리뷰 요약 판정("집계 데이터 없음 · 리뷰 요약 기준")
+    - 물은 기준이 없으면: 기준 7개를 전부 계산해 "비슷"이 아닌 것만(최대 5개), 전부 비슷이면 차이 큰 순 3개
+    - extra_judgments: 7개 밖 기준을 즉석 판별한 판정 {기준: judge 결과} (10단계)
+    - LLM: 한 줄 결론 + 제품별 "이런 분께" (+ 7개 밖 기준 리뷰 판정) — 1번
     """
     from rag.retriever import fetch_reviews, vec_str
     from graph.needs_lexicon import NEEDS_BY_KEY, NEEDS
@@ -565,7 +569,7 @@ def compare(
     metas = {g: product_meta(g) for g in goods_nos}
     instant_notes = []
     if extra_judgments is None:
-        # 8개 밖 기준(리뷰로 판별 가능) → 두 제품만 즉석 판별 → 4단계와 같은 3단계 판정
+        # 7개 밖 기준(리뷰로 판별 가능) → 두 제품만 즉석 판별 → 4단계와 같은 3단계 판정
         from rag.instant import judge_pair
         extra_judgments = {}
         for raw, cat in judgeable_others(other_needs):
@@ -607,7 +611,6 @@ def compare(
     rows = []
     if auto:
         cand = [("stat", n.key, judge_stat(n.stat, goods_nos)) for n in NEEDS]
-        cand.append(("official", "발림성", judge_official(goods_nos)))
         diff = [c for c in cand if c[2]["verdict"] != "비슷"]
         strength = lambda c: abs(c[2].get("z", 0)) if c[0] == "stat" else c[2].get("gap", 0) / 0.05
         if diff:
@@ -662,7 +665,7 @@ def compare(
     table_for_llm = "\n".join(
         f"- {row_label(k, ax)}: " + (
             f"{j['verdict']}" + (f" → {metas[j['winner']]['name']}" if j.get("winner") else "")
-            if j else "(8개 밖 기준 — 리뷰로 판정해 주세요)")
+            if j else "(7개 밖 기준 — 리뷰로 판정해 주세요)")
         for k, ax, j in rows
     )
     others = [ax for k, ax, j in rows if k == "other"]
@@ -730,7 +733,7 @@ def compare(
     if recent:
         note.append("> ⚠️ " + " · ".join(recent))
     if auto:
-        note.append("> 물은 기준이 없어서 8개 기준 + 공식 발림성 중 차이가 나는 기준만 골랐어요.")
+        note.append("> 물은 기준이 없어서 기준 7개 중 차이가 나는 기준만 골랐어요.")
     lines += [""] + ["  \n".join(note)] + ["", "### 👤 이런 분께"]
     lines += [f"- **{metas[g]['name']}**: {best_for.get(g, '리뷰에서 뚜렷한 차이를 찾기 어려워요')}" for g in goods_nos]
     if conclusion:
@@ -784,7 +787,7 @@ def summarize(
     - asked_now=True (이번 질문에서 기준을 물음): 그 기준 숫자를 맨 위에 크게, 리뷰는 라벨로
         (그 기준을 언급한 리뷰에서 긍정·부정을 실제 비율대로 최대 12개 + 질문과 비슷한 리뷰 8개)
     - asked_now=False (앞에서 이어 쓴 기준 / 기준 없음): 숫자 순서만. 리뷰는 질문과 비슷한 20개 + 평점 3점 이하 5개
-    - 8개 밖 기준만 물음("향 어때?"): 유사도로 고르고 "집계 데이터 없음 · 리뷰 요약 기준"을 밝힘
+    - 7개 밖 기준만 물음("향 어때?"): 유사도로 고르고 "집계 데이터 없음 · 리뷰 요약 기준"을 밝힘
     """
     from rag.retriever import fetch_reviews, count_reviews, vec_str
     from graph.needs_lexicon import NEEDS_BY_KEY, NEEDS, other_category
@@ -816,7 +819,7 @@ def summarize(
         condition = (f"{widened[0]} 리뷰가 {dict(counts)[widened[0]]}건뿐이라 "
                      f"{cond_label} 리뷰 {n_level}건으로 넓혀서 요약했어요")
 
-    # 8개 밖 기준을 이번에 물었으면: 그 제품 리뷰만 즉석 판별 (10단계)
+    # 7개 밖 기준을 이번에 물었으면: 그 제품 리뷰만 즉석 판별 (10단계)
     instant = {}
     not_toneup_note = ""
     if asked_now:

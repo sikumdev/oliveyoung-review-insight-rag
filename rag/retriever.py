@@ -48,42 +48,38 @@ SKIN_TONE_MAP = {
     "갈웜":    "B06",
 }
 
-NEEDS_TO_STAT = {
-    "산뜻함":    "fresh_pos",
-    "끈적임없음": "non_sticky_pos",
-    "보습":      "moisture_pos",
-    "자극없음":  "mild_pos",
-    "백탁없음":  "no_whitecast_pos",
-    "밀림없음":  "no_pilling_pos",
-    "지속력":    "longevity_pos",
-    "눈시림없음": "no_eye_irritation_pos",
+NEEDS_TO_STAT = {   # 기준 7개 (11-28) — graph/needs_lexicon.py NEEDS의 key → product_stats 컬럼
+    "보습":        "moisture_pos",
+    "발림성":      "spreadability_pos",
+    "자극없음":    "mild_pos",
+    "산뜻함":      "fresh_pos",
+    "백탁없음":    "no_whitecast_pos",
+    "밀림없음":    "no_pilling_pos",
+    "번들거림없음": "non_oily_pos",
 }
 
-AXES_TO_ASPECT: dict[str, str | None] = {
+AXES_TO_ASPECT: dict[str, str | None] = {   # 기준 7개 (11-28). 발림성은 리뷰 판별 컬럼이 생김 (공식 점수 판정은 뺌)
     "보습력":  "moisture",
     "보습":    "moisture",
     "촉촉함":  "moisture",
-    "끈적임":  "non_sticky",
+    "발림성":  "spreadability",
+    "끈적임":  "fresh",
     "산뜻함":  "fresh",
-    # 발림성은 리뷰 집계 컬럼이 없음 → 비교에서 올리브영 공식 발림성 점수로 판정 (compare.OFFICIAL_AXES)
-    # (이전에는 no_pilling(밀림)으로 판정했는데, 잘 펴 발리는 것과 화장이 밀리는 것은 다른 개념)
-    "발림성":  None,
-    # 흡수력은 리뷰 집계 컬럼도 공식 점수도 없음 → 비교에서 리뷰 요약으로 LLM이 판정 (향과 같음)
-    # (이전에는 no_pilling(밀림) 긍정률로 판정 — 다른 개념)
     "흡수력":  None,
     "자극":    "mild",
     "자극없음": "mild",
     "백탁":    "no_whitecast",
-    "지속력":  "longevity",
-    "눈시림":  "no_eye_irritation",
-    "눈시림없음": "no_eye_irritation",
+    "백탁없음": "no_whitecast",
     "밀림":    "no_pilling",
     "밀림없음": "no_pilling",
-    "백탁없음": "no_whitecast",
+    "화장 궁합": "no_pilling",
+    "번들거림": "non_oily",
+    "번들거림없음": "non_oily",
     "향":      None,
 }
 
-_VALID_ASPECTS    = frozenset(["fresh","non_sticky","moisture","mild","no_whitecast","no_pilling","longevity","no_eye_irritation"])
+
+_VALID_ASPECTS    = frozenset(["moisture","spreadability","mild","fresh","no_whitecast","no_pilling","non_oily"])
 _VALID_SENTIMENTS = frozenset(["positive","negative","both"])
 
 DB_CONFIG = {
@@ -330,8 +326,8 @@ def resolve_goods_nos(product_name: str, limit: int = 3) -> list[str]:
         return []
 
 ASPECT_POS_COLS = [
-    "fresh_pos", "non_sticky_pos", "moisture_pos", "mild_pos",
-    "no_whitecast_pos", "no_pilling_pos", "longevity_pos", "no_eye_irritation_pos",
+    "moisture_pos", "spreadability_pos", "mild_pos", "fresh_pos",
+    "no_whitecast_pos", "no_pilling_pos", "non_oily_pos",
 ]
 # 베이지안 평활화 강도: 언급 수가 이 값보다 적으면 긍정률이 평균 쪽으로 크게 당겨짐
 SMOOTHING_K = 20
