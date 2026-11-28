@@ -1,0 +1,240 @@
+"""
+data/relabel_v2.py
+8개 기준 다시 분류 — A안 1단계 (2026-11-28). 새 테이블에만 저장하고 아무것도 바꾸지 않는다.
+
+  - 기존 reviews 라벨 컬럼 · product_stats · 순위 · 답변은 그대로
+  - 방식: 즉석 판별(rag/instant.py)과 같음
+      1) 기준 검색 단어가 든 리뷰 전부 (30개 제품 · 전체 사용자)
+         검색 단어 = 기본 단어(표현 사전 ①의 어간 + 그 기준을 나쁘게 말할 때의 어간) + LLM 보충 단어
+         보충 단어 규칙은 10단계와 같음: 기본 단어를 품은 표현만 받음
+      2) LLM이 리뷰마다 positive / negative / none (20개씩, 병렬)
+         리뷰는 앞 N자 자르기 대신 전체 (길면 기준 단어 앞뒤 — graph/review_text.excerpt)
+      3) 저장: review_aspects_v2(review_id, goods_no, aspect, sentiment, created_at)
+              aspect_search_words의 'v2:{기준}' 행
+  - 판별 설명에 라벨 점검(label_audit.md)에서 나온 "다른 뜻"을 none으로 적음
+
+    python data/relabel_v2.py            # 8개 전부 (이미 판별한 리뷰는 건너뜀)
+    python data/relabel_v2.py 지속력      # 하나만
+"""
+
+import json
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, ".")
+from langchain_core.callbacks import BaseCallbackHandler  # noqa: E402
+
+from rag.retriever import get_conn  # noqa: E402
+from rag.instant import BatchJudgment, MoreWords  # noqa: E402
+from graph.needs import compact  # noqa: E402
+from graph.review_text import excerpt  # noqa: E402
+
+BATCH = 20
+WORKERS = 8
+TABLE = "review_aspects_v2"
+
+# 기본 단어 — 표현 사전 ①(graph/needs_lexicon.py NEEDS.patterns)의 어간 + 나쁘게 말할 때의 어간 (공백 없이 대조)
+BASE_WORDS = {
+    "산뜻함":     ["산뜻", "보송", "가볍", "가벼", "가뿐", "무겁", "무거", "답답"],
+    "끈적임없음": ["끈적", "끈끈", "달라붙", "쩍쩍", "붙지", "붙는", "붙어"],
+    "보습":       ["촉촉", "수분감", "보습", "당기", "당김", "건조"],
+    "자극없음":   ["순한", "순하", "순해", "자극", "따갑", "따가", "따끔", "트러블", "뒤집"],
+    "백탁없음":   ["백탁", "하얗", "허옇", "허여", "하얘"],
+    "밀림없음":   ["밀리", "밀림", "밀려", "화잘먹", "잘먹", "뭉치", "뭉쳐", "때처럼"],
+    "지속력":     ["지속", "오래가", "오래지속", "오래유지", "오래버티", "무너", "지워", "유지되", "오후까지"],
+    "눈시림없음": ["눈시", "눈이시", "눈시려", "눈따", "눈이따", "눈매", "눈이매", "눈물"],
+}
+
+# 판별 설명 — positive / negative 뜻 + 점검에서 나온 "다른 뜻"은 none
+DESC = {
+    "산뜻함": (
+        "바른 뒤 가볍고 산뜻 · 보송하게 마무리되는 사용감. positive = 가볍다 · 산뜻하다 · 보송하다 · 답답하지 않다, "
+        "negative = 무겁다 · 답답하다 · 텁텁하다. "
+        "기준 뜻을 직접 말하지 않으면 none (예: 발림성이 좋다 · 촉촉하다 · 부드럽다만 있음). "
+        "유분 · 피지 · 번들거림 조절은 이 기준이 아님 → none"),
+    "끈적임없음": (
+        "바른 뒤 끈적이거나 달라붙지 않는지. positive = 끈적이지 않다 · 달라붙지 않다, negative = 끈적인다 · 쩍쩍 붙는다. "
+        "발림성이 좋다 · 촉촉하다 · 가볍다만 있고 끈적임 · 달라붙음 이야기가 없으면 none"),
+    "보습": (
+        "촉촉함 · 수분감, 건조하거나 당기지 않는지. positive = 촉촉하다 · 건조하지 않다 · 안 당긴다, "
+        "negative = 건조하다 · 당긴다 · 각질이 일어난다. "
+        "다른 제품(기초 · 수분크림)의 보습 얘기, 아직 안 써 보고 기대만 하는 말은 none"),
+    "자극없음": (
+        "피부 자극 · 따가움 · 트러블 없이 순한지. positive = 순하다 · 자극 없다 · 트러블 없다, "
+        "negative = 따갑다 · 트러블이 났다 · 뒤집어졌다 · 화끈거린다. "
+        "눈 시림 · 눈 따가움은 이 기준이 아님 → none (눈 얘기와 피부 얘기가 같이 있으면 피부 얘기만 봄)"),
+    "백탁없음": (
+        "바른 뒤 하얗게 뜨지 않는지. positive = 백탁 없다 · 하얗게 안 뜬다, negative = 백탁 있다 · 하얗게 뜬다 · 허옇다. "
+        "톤업(일부러 밝게 보정) · 화사해짐은 이 기준이 아님 → none. 화장 들뜸 · 각질 들뜸도 none"),
+    "밀림없음": (
+        "바른 뒤 때처럼 밀리거나 뭉치지 않고 위에 화장이 잘 먹는지. positive = 안 밀린다 · 뭉치지 않는다 · 화장이 잘 먹는다, "
+        "negative = 밀린다 · 때처럼 나온다 · 뭉친다. "
+        "시간이 지나 화장이 무너진다 · 지워진다는 지속력이지 이 기준이 아님 → none"),
+    "지속력": (
+        "바른 선크림 · 그 위 화장이 시간이 지나도 지워지거나 무너지지 않고 유지되는지 (땀 · 물에 안 지워짐 포함). "
+        "positive = 오래 간다 · 안 무너진다 · 안 지워진다, negative = 금방 지워진다 · 무너진다. "
+        "다음은 none: 용량을 오래 쓴다 · 금방 다 쓴다, 촉촉함 · 보습이 오래 유지된다, 오래 써 왔다, 유통기한이 길다"),
+    "눈시림없음": (
+        "눈가에 발라도 눈이 시리거나 따갑지 않은지. positive = 눈시림 없다 · 눈 안 따갑다, "
+        "negative = 눈이 시리다 · 따갑다 · 눈물이 난다. "
+        "눈이 아닌 피부 자극 · 따가움은 이 기준이 아님 → none"),
+}
+
+
+class Counter(BaseCallbackHandler):
+    def __init__(self):
+        self.calls = 0
+        self.tokens = 0
+
+    def on_chat_model_start(self, *a, **k):
+        self.calls += 1
+
+    def on_llm_end(self, response, **k):
+        for gens in response.generations:
+            for g in gens:
+                um = getattr(getattr(g, "message", None), "usage_metadata", None) or {}
+                self.tokens += um.get("total_tokens", 0)
+
+
+COUNT = Counter()
+
+
+def ensure_table():
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"""
+                CREATE TABLE IF NOT EXISTS {TABLE} (
+                    review_id  TEXT NOT NULL,
+                    goods_no   VARCHAR(20) NOT NULL,
+                    aspect     VARCHAR(40) NOT NULL,
+                    sentiment  VARCHAR(10) NOT NULL,
+                    created_at TIMESTAMP DEFAULT NOW(),
+                    PRIMARY KEY (review_id, aspect)
+                )""")
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS aspect_search_words (
+                    aspect VARCHAR(40) PRIMARY KEY, words TEXT NOT NULL, created_at TIMESTAMP DEFAULT NOW())""")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def search_words(aspect: str) -> list[str]:
+    """기본 단어 + LLM 보충 (기본 단어를 품은 표현만) — 처음 한 번 만들고 저장"""
+    key = f"v2:{aspect}"
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT words FROM aspect_search_words WHERE aspect = %s", (key,))
+            row = cur.fetchone()
+        if row:
+            return json.loads(row[0])
+        words = list(BASE_WORDS[aspect])
+        from graph.llm import get_llm
+        for attempt in range(3):
+            try:
+                r: MoreWords = get_llm().with_structured_output(MoreWords).invoke([
+                    {"role": "system", "content": "선크림 리뷰에서 아래 기준을 말할 때 쓰는 단어를 보충하세요. "
+                                                  "검색용이라 2~4글자 어간으로. 너무 흔한 단어('좋', '선크림')는 빼세요."},
+                    {"role": "human", "content": f"기준: {aspect} — {DESC[aspect]}\n이미 있는 단어: {words}"},
+                ], config={"callbacks": [COUNT]})
+                break
+            except Exception:
+                if attempt == 2:
+                    raise
+                time.sleep(3)
+        base = [compact(b) for b in words]
+        for w in r.words:
+            w = compact(w)
+            if 2 <= len(w) <= 6 and w not in words and any(b in w for b in base):
+                words.append(w)
+        with conn.cursor() as cur:
+            cur.execute("INSERT INTO aspect_search_words (aspect, words) VALUES (%s, %s) ON CONFLICT (aspect) DO NOTHING",
+                        (key, json.dumps(words, ensure_ascii=False)))
+        conn.commit()
+        return words
+    finally:
+        conn.close()
+
+
+def all_reviews() -> list[dict]:
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id::text, goods_no, content FROM reviews")
+            return [{"id": a, "goods_no": b, "content": c or ""} for a, b, c in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def has_word(text: str, words: list[str]) -> bool:
+    c = compact(text)
+    return any(w in c for w in words)
+
+
+def _judge_batch(aspect: str, words: list[str], batch: list[dict]) -> list[tuple[str, str, str]]:
+    from graph.llm import get_llm
+    text = "\n".join(f"[{i}] {excerpt(r['content'], tuple(words))}" for i, r in enumerate(batch))
+    for attempt in range(3):
+        try:
+            res: BatchJudgment = get_llm().with_structured_output(BatchJudgment).invoke([
+                {"role": "system", "content":
+                    f"선크림 리뷰마다 기준 '{aspect}'에 대해 판별하세요: {DESC[aspect]}\n"
+                    "그 기준에 대해 좋다는 말이면 positive, 나쁘다는 말이면 negative, "
+                    "그 기준 얘기가 아니거나 판단할 수 없으면 none. 모든 리뷰 번호에 하나씩."},
+                {"role": "human", "content": text},
+            ], config={"callbacks": [COUNT]})
+            got = {j.i: j.s for j in res.items}
+            return [(r["id"], r["goods_no"], got.get(i, "none")) for i, r in enumerate(batch)]
+        except Exception:
+            time.sleep(2 * (attempt + 1))
+    return []   # 실패한 묶음은 저장하지 않음 → 다시 돌리면 그 리뷰만 판별
+
+
+def run(aspect: str, reviews: list[dict]) -> dict:
+    t0 = time.time()
+    c0, k0 = COUNT.calls, COUNT.tokens
+    words = search_words(aspect)
+    target = [r for r in reviews if has_word(r["content"], words)]
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT review_id FROM {TABLE} WHERE aspect = %s", (aspect,))
+            done = {x for (x,) in cur.fetchall()}
+    finally:
+        conn.close()
+    todo = [r for r in target if r["id"] not in done]
+    batches = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        results = list(ex.map(lambda b: _judge_batch(aspect, words, b), batches))
+    rows = [x for res in results for x in res]
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.executemany(
+                f"INSERT INTO {TABLE} (review_id, goods_no, aspect, sentiment) VALUES (%s, %s, %s, %s) "
+                "ON CONFLICT (review_id, aspect) DO NOTHING",
+                [(rid, g, aspect, s) for rid, g, s in rows])
+        conn.commit()
+    finally:
+        conn.close()
+    info = {"aspect": aspect, "words": words, "word_reviews": len(target), "judged_now": len(rows),
+            "failed": len(todo) - len(rows), "seconds": round(time.time() - t0, 1),
+            "llm_calls": COUNT.calls - c0, "tokens": COUNT.tokens - k0}
+    print(json.dumps(info, ensure_ascii=False), flush=True)
+    return info
+
+
+if __name__ == "__main__":
+    ensure_table()
+    revs = all_reviews()
+    aspects = sys.argv[1:] or list(BASE_WORDS)
+    log = [run(a, revs) for a in aspects]
+    path = "eval/stage_logs/relabel_v2_run.json"
+    try:
+        old = json.load(open(path))
+    except Exception:
+        old = []
+    json.dump(old + log, open(path, "w"), ensure_ascii=False, indent=1)

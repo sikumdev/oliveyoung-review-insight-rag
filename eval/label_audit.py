@@ -5,7 +5,7 @@ eval/label_audit.py
   맞음      : 그 기준의 뜻(needs_lexicon 설명)을 좋게 말함
   다른 뜻   : 기준 단어는 나오지만 다른 뜻 (지속력: 용량을 오래 씀 · 촉촉함/보습이 유지됨 등)
   언급 없음 : 그 기준을 말하지 않음
-분류는 gpt-4o가 하고, 사람이 전부 읽어 고친 결과를 stage_logs/label_audit.md에 남김
+분류는 LLM 없이 코딩 세션이 표본을 전부 읽어서 함. 결과는 stage_logs/label_audit.md에 남김
 """
 import json, random, sys
 sys.path.insert(0, ".")

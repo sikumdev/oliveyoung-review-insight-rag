@@ -1,7 +1,7 @@
 """
 eval/quote_check.py
 추천 인용 확인 (11-28): 기준 8개마다 "지성인데 {기준} 좋은 거 추천해줘" → 5개 제품의 인용 · 한 줄 · 장점 출력
-인용이 그 기준을 말하는지는 사람이 읽고 판단 (stage_logs/quote_check.md)
+인용이 그 기준을 말하는지는 코딩 세션이 읽고 판단 (stage_logs/quote_check.md)
 """
 import json
 import sys
