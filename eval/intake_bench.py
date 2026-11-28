@@ -1,6 +1,6 @@
 """
 eval/intake_bench.py
-intake 전용 eval: 질문 → user_needs(8개 기준) · other_needs(8개 밖) · query_type 추출이 정답과 맞는지
+intake 전용 eval: 질문 → user_needs(기준 7개) · other_needs(7개 밖) · query_type 추출이 정답과 맞는지
 
 실행:
     python eval/intake_bench.py                 # 43문항 × 2회
@@ -11,7 +11,7 @@ intake 전용 eval: 질문 → user_needs(8개 기준) · other_needs(8개 밖) 
 정답 파일: eval/intake_cases.json
     group: out(8개 밖) · mix(섞인 질문) · para(돌려 말한 표현) · rec/edge(run_eval 추천 문항)
            · scope(범위 밖 질문) · carry(앞 기준을 이어 쓰는 2턴 질문)
-    user_needs: 정답 기준 집합 / other: 8개 밖 기준이 있어야 하는지 (null = 채점 안 함)
+    user_needs: 정답 기준 집합 / other: 7개 밖 기준이 있어야 하는지 (null = 채점 안 함)
     query_type: 정답 질문 유형 (null = 채점 안 함)
 
 채점: 한 번 실행이 맞으려면 user_needs 집합이 같고, other 있음/없음이 같고, query_type이 같아야 함
@@ -97,7 +97,7 @@ def main():
         by[r["group"]][0] += sum(r["ok"])
         by[r["group"]][1] += len(r["ok"])
     print("\n묶음별 (맞은 실행 수 / 전체 실행 수)")
-    for g in ["out", "mix", "para", "rec", "edge", "scope", "carry"]:
+    for g in ["out", "mix", "para", "rec", "edge", "scope", "carry", "crit7"]:
         if g in by:
             print(f"  {g:6s} {by[g][0]}/{by[g][1]}")
     tot = [sum(v[0] for v in by.values()), sum(v[1] for v in by.values())]

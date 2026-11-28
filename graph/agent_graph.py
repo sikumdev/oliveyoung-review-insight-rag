@@ -103,8 +103,8 @@ AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 �
       "닥터지랑 구달 비교하고 라운드랩도 어떤지" → compare_products → summarize_product
       "달바 퍼플 어때? 그것 말고 순한 것도 추천" → summarize_product만 (추천 부분은 코드가 안내)
 - 같은 도구를 같은 인자로 다시 부르지 마세요.
-- 조건 인자: needs는 [{{"기준": 8개 중 하나, "근거": 사용자 말 그대로}}]. 8개 = 산뜻함, 끈적임없음, 보습, 자극없음, 백탁없음, 밀림없음, 지속력, 눈시림없음.
-  8개에 해당하지 않는 것(향, 톤업, 피지 조절, 흡수, 가격, 무기자차 등)은 other_needs에 사용자 표현 그대로. 끼워 맞추지 마세요.
+- 조건 인자: needs는 [{{"기준": 7개 중 하나, "근거": 사용자 말 그대로}}]. 7개 = 보습, 발림성, 자극없음(순함), 산뜻함(안 끈적임 포함), 백탁없음, 밀림없음(화장 궁합: 밀림 · 들뜸 · 끼임), 번들거림없음.
+  7개에 해당하지 않는 것(향, 톤업, 눈시림, 지속력, 흡수, 가격, 무기자차 등)은 other_needs에 사용자 표현 그대로. 끼워 맞추지 마세요.
   skin_type / skin_tone은 {{"값", "근거"}}. 사용자가 이번에 말하지 않은 조건은 생략하세요 (앞에서 말한 값은 코드가 기억합니다).
   피부타입에서 기준을 추론하지 마세요 ("지성" → 산뜻함 아님).
 - 제품은 사용자가 말한 이름 그대로, 또는 앞선 도구 결과의 제품 코드(goods_no)로 넘기세요.
@@ -294,7 +294,7 @@ class ScopeGuardMiddleware(AgentMiddleware):
         # [범위 밖]이라고 했어도 제품 이름이 있으면 범위 안 (예: "닥터지 백탁 긍정률 몇 %야?" → 도구로 숫자를 가져와야 함)
         from graph.nodes import is_non_sunscreen_request, _match_skin_type
         from graph.needs_lexicon import find_hits
-        # 피부타입 · 8개 기준이 들어 있어도 범위 안 (워크플로 _not_out_of_scope와 같은 규칙)
+        # 피부타입 · 기준 7개가 들어 있어도 범위 안 (워크플로 _not_out_of_scope와 같은 규칙)
         #   S1: "저 지성이에요"를 [범위 밖]으로 끝내 피부타입이 기억되지 않던 문제 (11-28)
         signal = names_hit or bool(_match_skin_type(str(user))) or any(h.kind == "need" for h in find_hits(str(user)))
         if OUT_MARK in text and (not signal or is_non_sunscreen_request(str(user))):

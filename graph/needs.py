@@ -9,7 +9,7 @@ graph/needs.py
      - requested=true + 근거 문구가 사용자 말에 실제로 있음
      - 질문 전체를 통째로 근거로 쓴 것, 같은 문구를 여러 기준에 쓴 것은 버림
   2. 표현 사전으로 보충 · 정리 (refine_needs)
-     - 근거 문구가 사전 ②(8개 밖) 표현이면 그 기준을 버리고 other_needs로 ("피지 조절" → 밀림없음 같은 끼워 맞춤)
+     - 근거 문구가 사전 ②(7개 밖) 표현이면 그 기준을 버리고 other_needs로 ("피지 조절" → 밀림없음 같은 끼워 맞춤)
      - 이번 질문에 사전 ① 표현이 있는데 그 기준이 빠졌으면 추가 (근거 = 질문에 있는 그 표현 그대로)
      - 이번 질문에 사전 ② 표현이 있는데 other_needs에 없으면 추가
      - other_needs 중 채택된 기준의 근거 문구와 글자가 많이 겹치거나, 사전 ①로 채택된 기준을 가리키는 것은 버림
@@ -43,7 +43,7 @@ def compact(text: str) -> str:
 
 def needs_from_breakdown(breakdown, user_texts: list[str]) -> tuple[list[str], list[str]]:
     """
-    NeedsBreakdown(8개 기준 필드) 또는 {기준: {requested, quote}} → (user_needs, 채택된 근거 문구)
+    NeedsBreakdown(기준 7개 필드) 또는 {기준: {requested, quote}} → (user_needs, 채택된 근거 문구)
     채택 조건 (하나라도 어기면 그 기준은 버림):
     - requested=true 이고 근거 문구(quote)가 사용자 말에 실제로 있음 (지어내거나 바꿔 쓰면 버림)
     - quote가 사용자 메시지 한 개 전체가 아님 (질문 통째 인용 = 특정 근거가 아님)
@@ -58,6 +58,12 @@ def needs_from_breakdown(breakdown, user_texts: list[str]) -> tuple[list[str], l
     return [n for n, _ in accepted], [q for _, q in accepted]
 
 
+def _belongs_elsewhere(need: str, raw: str) -> bool:
+    """근거 문구에 사전 ① 표현이 있는데 모두 다른 기준이면 끼워 맞춤 (예: '피지 조절 잘 되는'을 산뜻함 근거로 씀, 11-28)"""
+    hits = [h for h in find_hits(raw) if h.kind == "need"]
+    return bool(hits) and all(h.key != need for h in hits)
+
+
 def check_need_claims(claims: list[tuple[str, str]], user_texts: list[str]) -> tuple[list[tuple[str, str]], list[dict]]:
     """
     (기준, 근거 문구) 목록 검사 → (채택 [(기준, 문구)], 거절 [{기준, 근거, 이유}])
@@ -69,13 +75,15 @@ def check_need_claims(claims: list[tuple[str, str]], user_texts: list[str]) -> t
     for need, raw in claims:
         q = compact(raw)
         if need not in NEEDS_BY_KEY:
-            rejected.append({"기준": need, "근거": raw, "이유": "8개 기준이 아님"})
+            rejected.append({"기준": need, "근거": raw, "이유": "7개 기준이 아님"})
         elif not q or q not in source:
             rejected.append({"기준": need, "근거": raw, "이유": "근거 문구가 사용자 말에 없음"})
         elif q in whole:
             rejected.append({"기준": need, "근거": raw, "이유": "질문 전체를 근거로 씀"})
         elif is_skin_word_only(raw):
             rejected.append({"기준": need, "근거": raw, "이유": "피부타입 · 피부톤에서 추론함"})
+        elif _belongs_elsewhere(need, raw):
+            rejected.append({"기준": need, "근거": raw, "이유": "근거 문구가 사전 ①의 다른 기준 표현"})
         else:
             ok.append((need, q, raw))
     used = Counter(q for _, q, _ in ok)

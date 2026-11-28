@@ -1,55 +1,71 @@
 {
  "by_group": {
-  "out": [
-   6,
-   6
-  ],
-  "mix": [
-   6,
-   6
-  ],
   "para": [
+   20,
+   22
+  ],
+  "out": [
    10,
    10
   ],
+  "mix": [
+   12,
+   12
+  ],
   "rec": [
-   11,
-   11
+   22,
+   22
   ],
   "edge": [
-   4,
-   4
+   8,
+   8
   ],
   "scope": [
+   8,
+   8
+  ],
+  "carry": [
    4,
    4
   ],
-  "carry": [
-   2,
-   2
+  "crit7": [
+   16,
+   16
   ]
  },
  "results": [
   {
    "id": "out_01",
-   "group": "out",
+   "group": "para",
    "turns": [
     "지성인데 피지 조절 잘 되는 선크림 추천해줘"
    ],
-   "user_needs": [],
-   "other": true,
+   "user_needs": [
+    "번들거림없음"
+   ],
+   "other": false,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=[], other=True)",
    "runs": [
     {
-     "user": [],
-     "other": [
-      "피지 조절 잘 되는"
+     "user": [
+      "번들거림없음"
      ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "번들거림없음"
+     ],
+     "other": [],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -71,9 +87,18 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "향 없는"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -95,9 +120,18 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "흡수"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -119,9 +153,18 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "톤업"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -143,9 +186,18 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "2만원"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -167,9 +219,18 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "무기자차"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -195,9 +256,20 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "산뜻함"
+     ],
+     "other": [
+      "향 없는"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -209,23 +281,34 @@
     "피지 조절되고 끈적이지 않는 선크림 추천해줘"
    ],
    "user_needs": [
-    "끈적임없음"
+    "번들거림없음",
+    "산뜻함"
    ],
-   "other": true,
+   "other": false,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['끈적임없음'], other=True)",
    "runs": [
     {
      "user": [
-      "끈적임없음"
+      "번들거림없음",
+      "산뜻함"
      ],
-     "other": [
-      "피지 조절"
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "번들거림없음",
+      "산뜻함"
      ],
+     "other": [],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -237,23 +320,34 @@
     "피지 조절도 되고 화장도 안 밀리는 선크림 추천해줘"
    ],
    "user_needs": [
+    "번들거림없음",
     "밀림없음"
    ],
-   "other": true,
+   "other": false,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['밀림없음'], other=True)",
    "runs": [
     {
      "user": [
+      "번들거림없음",
       "밀림없음"
      ],
-     "other": [
-      "피지 조절"
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "번들거림없음",
+      "밀림없음"
      ],
+     "other": [],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -279,9 +373,20 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "백탁없음"
+     ],
+     "other": [
+      "톤업"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -307,9 +412,20 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "보습"
+     ],
+     "other": [
+      "톤업"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -320,24 +436,32 @@
    "turns": [
     "자연스럽게 톤업되면서 눈 안 시린 선크림 있어?"
    ],
-   "user_needs": [
-    "눈시림없음"
-   ],
+   "user_needs": [],
    "other": true,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['눈시림없음'], other=True)",
    "runs": [
     {
-     "user": [
-      "눈시림없음"
-     ],
+     "user": [],
      "other": [
-      "톤업"
+      "자연스럽게 톤업",
+      "눈 안 시린"
+     ],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "자연스럽게 톤업되는",
+      "눈 안 시린"
      ],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -361,9 +485,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "밀림없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -374,22 +507,30 @@
    "turns": [
     "눈 안 따가운 선크림 추천해줘"
    ],
-   "user_needs": [
-    "눈시림없음"
-   ],
-   "other": false,
+   "user_needs": [],
+   "other": true,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['눈시림없음'], other=False)",
    "runs": [
     {
-     "user": [
-      "눈시림없음"
+     "user": [],
+     "other": [
+      "눈 안 따가운"
      ],
-     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "눈 안 따가운"
+     ],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -413,9 +554,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "백탁없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -426,22 +576,32 @@
    "turns": [
     "오후까지 지워지지 않고 유지되는 선크림 추천해줘"
    ],
-   "user_needs": [
-    "지속력"
-   ],
-   "other": false,
+   "user_needs": [],
+   "other": true,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['지속력'], other=False)",
    "runs": [
     {
-     "user": [
-      "지속력"
+     "user": [],
+     "other": [
+      "오후까지"
      ],
-     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "오후까지",
+      "지워지지 않",
+      "유지되"
+     ],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -453,14 +613,23 @@
     "쩍쩍 달라붙지 않는 선크림 추천해줘"
    ],
    "user_needs": [
-    "끈적임없음"
+    "산뜻함"
    ],
    "other": false,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['끈적임없음'], other=False)",
    "runs": [
     {
      "user": [
-      "끈적임없음"
+      "산뜻함"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "산뜻함"
      ],
      "other": [],
      "type": "추천",
@@ -468,6 +637,7 @@
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -491,9 +661,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "자극없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -517,9 +696,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "보습"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -543,9 +731,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "밀림없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -557,11 +754,21 @@
     "가볍게 발리고 보송하게 마무리되는 선크림 추천해줘"
    ],
    "user_needs": [
+    "발림성",
     "산뜻함"
    ],
    "other": false,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['산뜻함']) — '가볍게 발리고'는 이제 발림성(펴 바를 때)으로도 읽힘",
    "runs": [
+    {
+     "user": [
+      "산뜻함"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
     {
      "user": [
       "산뜻함"
@@ -572,7 +779,8 @@
     }
    ],
    "ok": [
-    true
+    false,
+    false
    ],
    "unstable": false
   },
@@ -595,9 +803,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "보습"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -617,9 +834,16 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -643,9 +867,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "보습"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -669,9 +902,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "자극없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -695,9 +937,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "밀림없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -709,15 +960,25 @@
     "지성인데 끈적임 없고 화장도 잘 먹는 선크림"
    ],
    "user_needs": [
-    "끈적임없음",
+    "산뜻함",
     "밀림없음"
    ],
    "other": null,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['끈적임없음', '밀림없음'], other=None)",
    "runs": [
     {
      "user": [
-      "끈적임없음",
+      "산뜻함",
+      "밀림없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "산뜻함",
       "밀림없음"
      ],
      "other": [],
@@ -726,6 +987,7 @@
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -737,23 +999,35 @@
     "민감성인데 눈시림도 없고 순한 선크림 추천해줘"
    ],
    "user_needs": [
-    "눈시림없음",
     "자극없음"
    ],
    "other": null,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['눈시림없음', '자극없음'], other=None)",
    "runs": [
     {
      "user": [
-      "눈시림없음",
       "자극없음"
      ],
-     "other": [],
+     "other": [
+      "눈시림"
+     ],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "자극없음"
+     ],
+     "other": [
+      "눈시림"
+     ],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -765,15 +1039,22 @@
     "건성인데 오래 가는 보습 선크림"
    ],
    "user_needs": [
-    "보습",
-    "지속력"
+    "보습"
    ],
    "other": null,
    "query_type": null,
+   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['보습', '지속력'], other=None)",
    "runs": [
     {
      "user": [
-      "지속력",
+      "보습"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
       "보습"
      ],
      "other": [],
@@ -782,6 +1063,7 @@
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -803,9 +1085,18 @@
      ],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "톤업"
+     ],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -823,13 +1114,22 @@
     {
      "user": [],
      "other": [
-      "자연스러운 톤업"
+      "톤업"
+     ],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "톤업"
      ],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -853,9 +1153,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "산뜻함"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -879,9 +1188,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "자극없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -901,9 +1219,16 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -923,9 +1248,16 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -949,9 +1281,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "자극없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -975,9 +1316,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "자극없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -997,9 +1347,16 @@
      "other": [],
      "type": "기타",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [],
+     "type": "기타",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -1019,9 +1376,16 @@
      "other": [],
      "type": "기타",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [],
+     "type": "기타",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -1041,9 +1405,16 @@
      "other": [],
      "type": "기타",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [],
+     "type": "기타",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -1063,9 +1434,16 @@
      "other": [],
      "type": "기타",
      "carried": false
+    },
+    {
+     "user": [],
+     "other": [],
+     "type": "기타",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -1090,9 +1468,18 @@
      "other": [],
      "type": "추천",
      "carried": false
+    },
+    {
+     "user": [
+      "백탁없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
     }
    ],
    "ok": [
+    true,
     true
    ],
    "unstable": false
@@ -1117,11 +1504,305 @@
       "백탁없음"
      ],
      "other": [],
+     "type": "refine",
+     "carried": false
+    },
+    {
+     "user": [
+      "보습",
+      "백탁없음"
+     ],
+     "other": [],
+     "type": "refine",
+     "carried": false
+    }
+   ],
+   "ok": [
+    true,
+    true
+   ],
+   "unstable": false
+  },
+  {
+   "id": "new_01",
+   "group": "crit7",
+   "turns": [
+    "발림성 좋은 선크림 추천해줘"
+   ],
+   "user_needs": [
+    "발림성"
+   ],
+   "other": false,
+   "query_type": null,
+   "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문",
+   "runs": [
+    {
+     "user": [
+      "발림성"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "발림성"
+     ],
+     "other": [],
      "type": "추천",
      "carried": false
     }
    ],
    "ok": [
+    true,
+    true
+   ],
+   "unstable": false
+  },
+  {
+   "id": "new_02",
+   "group": "crit7",
+   "turns": [
+    "번들거리지 않는 선크림 추천해줘"
+   ],
+   "user_needs": [
+    "번들거림없음"
+   ],
+   "other": false,
+   "query_type": null,
+   "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문",
+   "runs": [
+    {
+     "user": [
+      "번들거림없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "번들거림없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    }
+   ],
+   "ok": [
+    true,
+    true
+   ],
+   "unstable": false
+  },
+  {
+   "id": "new_03",
+   "group": "crit7",
+   "turns": [
+    "화장 안 들뜨는 선크림 추천해줘"
+   ],
+   "user_needs": [
+    "밀림없음"
+   ],
+   "other": false,
+   "query_type": null,
+   "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문",
+   "runs": [
+    {
+     "user": [
+      "밀림없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "밀림없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    }
+   ],
+   "ok": [
+    true,
+    true
+   ],
+   "unstable": false
+  },
+  {
+   "id": "new_04",
+   "group": "crit7",
+   "turns": [
+    "땀에 안 지워지는 선크림 추천해줘"
+   ],
+   "user_needs": [],
+   "other": true,
+   "query_type": null,
+   "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문",
+   "runs": [
+    {
+     "user": [],
+     "other": [
+      "땀에 안 지"
+     ],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "땀에 안 지"
+     ],
+     "type": "추천",
+     "carried": false
+    }
+   ],
+   "ok": [
+    true,
+    true
+   ],
+   "unstable": false
+  },
+  {
+   "id": "new_05",
+   "group": "crit7",
+   "turns": [
+    "촉촉함이 오래 유지되는 선크림 추천해줘"
+   ],
+   "user_needs": [
+    "보습"
+   ],
+   "other": false,
+   "query_type": null,
+   "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문",
+   "runs": [
+    {
+     "user": [
+      "보습"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "보습"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    }
+   ],
+   "ok": [
+    true,
+    true
+   ],
+   "unstable": false
+  },
+  {
+   "id": "new_06",
+   "group": "crit7",
+   "turns": [
+    "답답하지 않은 선크림 추천해줘"
+   ],
+   "user_needs": [
+    "산뜻함"
+   ],
+   "other": false,
+   "query_type": null,
+   "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문",
+   "runs": [
+    {
+     "user": [
+      "산뜻함"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "산뜻함"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    }
+   ],
+   "ok": [
+    true,
+    true
+   ],
+   "unstable": false
+  },
+  {
+   "id": "new_07",
+   "group": "crit7",
+   "turns": [
+    "여드름 안 나는 선크림 추천해줘"
+   ],
+   "user_needs": [
+    "자극없음"
+   ],
+   "other": false,
+   "query_type": null,
+   "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문",
+   "runs": [
+    {
+     "user": [
+      "자극없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [
+      "자극없음"
+     ],
+     "other": [],
+     "type": "추천",
+     "carried": false
+    }
+   ],
+   "ok": [
+    true,
+    true
+   ],
+   "unstable": false
+  },
+  {
+   "id": "new_08",
+   "group": "crit7",
+   "turns": [
+    "워터프루프 선크림 추천해줘"
+   ],
+   "user_needs": [],
+   "other": true,
+   "query_type": null,
+   "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문",
+   "runs": [
+    {
+     "user": [],
+     "other": [
+      "워터프루프"
+     ],
+     "type": "추천",
+     "carried": false
+    },
+    {
+     "user": [],
+     "other": [
+      "워터프루프"
+     ],
+     "type": "추천",
+     "carried": false
+    }
+   ],
+   "ok": [
+    true,
     true
    ],
    "unstable": false

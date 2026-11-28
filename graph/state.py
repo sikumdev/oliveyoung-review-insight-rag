@@ -36,7 +36,7 @@ class GraphState(MessagesState):
     not_found: NotRequired[list[dict]]  # 30개에 없는 이름과 비슷한 후보
     stale_reference: NotRequired[bool]  # 기억 범위 밖 결과를 가리킴
     resolve_notices: NotRequired[list[str]]  # 제품 확정 과정에서 밝힐 안내
-    tool_result: NotRequired[dict]  # 이번 턴 도구 결과 {status, data, markdown, notices}  # 8개 기준(user_needs) 밖의 기준 원문 (예: ["향 없는"]) → 답변에서 집계 데이터 없음을 밝힘
+    tool_result: NotRequired[dict]  # 이번 턴 도구 결과 {status, data, markdown, notices}  # 기준 7개(user_needs) 밖의 기준 원문 (예: ["향 없는"]) → 답변에서 집계 데이터 없음을 밝힘
 
 
 

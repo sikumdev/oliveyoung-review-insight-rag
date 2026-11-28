@@ -32,19 +32,19 @@ class NeedEvidence(BaseModel):
 
 class NeedsBreakdown(BaseModel):
     """
-    user_needs 8개 기준을 각각 필드로 둠 (예전: 8개 중 고르는 목록)
-    → 기준마다 '질문의 어떤 말 때문에 골랐는지'를 따로 적게 해서, 8개 밖 기준을 끼워 맞추는 것을 줄임
+    user_needs 기준 7개를 각각 필드로 둠 (예전: 8개 중 고르는 목록)
+    → 기준마다 '질문의 어떤 말 때문에 골랐는지'를 따로 적게 해서, 7개 밖 기준을 끼워 맞추는 것을 줄임
     필드 이름 = user_needs 값 그대로 (graph.needs.needs_from_breakdown이 목록으로 변환)
     필드 설명 · 예시는 graph/needs_lexicon.py(표현 사전 ①)와 같은 출처
     """
-    산뜻함: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("산뜻함"))
-    끈적임없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("끈적임없음"))
+    # 기준 7개 (11-28) — 필드 이름 = user_needs 값 (graph/needs_lexicon.py NEEDS의 key)
     보습: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("보습"))
+    발림성: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("발림성"))
     자극없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("자극없음"))
+    산뜻함: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("산뜻함"))
     백탁없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("백탁없음"))
     밀림없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("밀림없음"))
-    지속력: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("지속력"))
-    눈시림없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("눈시림없음"))
+    번들거림없음: NeedEvidence = Field(default_factory=NeedEvidence, description=prompt_field_description("번들거림없음"))
 
 
 class IntakeResult(BaseModel):
@@ -55,28 +55,28 @@ class IntakeResult(BaseModel):
     products_mentioned: list[str] = Field(default_factory=list)
     rewritten_question: str
     # other_needs를 needs보다 먼저 둠: 구조화 출력은 필드 순서대로 생성되므로
-    # "8개 밖인지"를 먼저 정하게 해서 8개 안으로 끼워 맞추는 것을 줄임
+    # "7개 밖인지"를 먼저 정하게 해서 7개 안으로 끼워 맞추는 것을 줄임
     other_needs: list[str] = Field(
         default_factory=list,
-        description="유저가 원하는 기준 중 8개 기준 어디에도 해당하지 않는 것 (질문 표현 그대로, 예: '향 없는', '톤업', '피지 조절')"
+        description="유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것 (질문 표현 그대로, 예: '향 없는', '톤업', '눈 안 시린', '오래 가는')"
     )
     needs: NeedsBreakdown = Field(
         default_factory=NeedsBreakdown,
-        description="8개 기준 각각의 요청 여부와 근거 문구 (이번 사용자 말 기준)"
+        description="7개 기준 각각의 요청 여부와 근거 문구 (이번 사용자 말 기준)"
     )
 
 
 
 class NeedsOnlyResult(BaseModel):
     """되묻기 답에서 원하는 기준만 뽑을 때 (intake와 같은 필드 구조)"""
-    other_needs: list[str] = Field(default_factory=list, description="8개 기준 밖의 원하는 기준 (표현 그대로)")
+    other_needs: list[str] = Field(default_factory=list, description="7개 기준 밖의 원하는 기준 (표현 그대로)")
     needs: NeedsBreakdown = Field(default_factory=NeedsBreakdown)
 
 
-NEEDS_ONLY_SYSTEM = """유저가 선크림에서 중요하게 보는 점을 답했습니다. 8개 기준마다 직접 말했는지 판단하세요.
+NEEDS_ONLY_SYSTEM = """유저가 선크림에서 중요하게 보는 점을 답했습니다. 7개 기준마다 직접 말했는지 판단하세요.
 - requested: 그 기준의 사용감을 직접 말했을 때만 true (피부타입에서 추론하지 말 것)
 - quote: 그 기준을 말한 부분을 짧게 그대로 인용
-- 8개 밖 기준(향 · 톤업 · 피지 조절 · 가격 등)은 other_needs에 표현 그대로"""
+- 7개 밖 기준(향 · 톤업 · 눈시림 · 지속력 · 가격 등)은 other_needs에 표현 그대로"""
 
 
 # ── ReviewInsightResult ───────────────────────────────────────────────────────
@@ -188,8 +188,8 @@ INTAKE_SYSTEM = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드�
     예시: "얼굴에 노란끼가 많아" → "웜톤", "피부가 파란끼 도는 편" → "쿨톤"
 - products_mentioned: 비교/필터해석 시 언급된 제품명 목록, 없으면 [] (최대 4개까지 추출)
 - rewritten_question: 대화 이력을 반영해 단독으로 이해 가능한 질문으로 재작성
-- needs: 유저가 원하는 속성. 8개 기준(산뜻함, 끈적임없음, 보습, 자극없음,
-    백탁없음, 밀림없음, 지속력, 눈시림없음)마다 따로 판단
+- needs: 유저가 원하는 속성. 7개 기준(보습, 발림성, 자극없음, 산뜻함,
+    백탁없음, 밀림없음(화장 궁합), 번들거림없음)마다 따로 판단
     - requested: 사용자가 그 기준의 사용감을 직접 말했을 때만 true
       (피부타입·피부톤에서 추론하지 마세요. 예: "지성" → 산뜻함 아님, "oily skin" → 아무 기준도 아님)
     - quote: requested=true일 때만, 그 기준을 말한 부분을 짧게 그대로 인용 (바꿔 쓰거나 요약하지 말 것)
@@ -198,12 +198,14 @@ INTAKE_SYSTEM = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드�
 {synonyms}
     애매하거나 언급 없으면 requested=false
     질문 유형과 상관없이 이번 사용자 말에 기준이 있으면 표시 (비교 "백탁은 뭐가 나아?" → 백탁없음)
-    주의: 8개 중 하나에 명확히 해당할 때만 requested=true. 비슷해 보인다고 끼워 맞추지 마세요.
-      예: "향 없는" → 8개 밖 (자극없음·눈시림없음 아님)
-          "톤업" → 8개 밖 (백탁없음 아님)
-          "피지 조절" → 8개 밖 (산뜻함·밀림없음 아님)
-- other_needs: 유저가 원하는 기준 중 8개 기준 어디에도 해당하지 않는 것을 질문 표현 그대로
-    예: "향 없는 선크림" → ["향 없는"], "톤업 선크림" → ["톤업"], "피지 조절 잘 되는" → ["피지 조절"]
+    주의: 7개 중 하나에 명확히 해당할 때만 requested=true. 비슷해 보인다고 끼워 맞추지 마세요.
+      예: "향 없는" → 7개 밖 (자극없음 아님)
+          "톤업" → 7개 밖 (백탁없음 아님)
+          "눈 안 시린" → 7개 밖 (자극없음 아님), "오래 가는 · 땀에 안 지워지는" → 7개 밖 (지속력)
+          "촉촉함이 오래 유지되는" → 보습 (지속력 아님)
+          "피지 조절 · 번들거리지 않는" → 번들거림없음 (산뜻함 아님), "안 끈적이는" → 산뜻함
+- other_needs: 유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것을 질문 표현 그대로
+    예: "향 없는 선크림" → ["향 없는"], "톤업 선크림" → ["톤업"], "눈 안 시린" → ["눈 안 시린"]
     "선크림", 피부타입, 피부톤, 제품명은 기준이 아니므로 넣지 마세요
     없으면 빈 리스트 []
 """.replace("{synonyms}", prompt_synonyms())
@@ -528,7 +530,7 @@ SUMMARY_WRITE_HUMAN = """제품: {name}
 # ── 비교 문장 (4단계) — 판정 · 숫자 · 표는 코드, LLM은 한 줄 결론과 "이런 분께"만 ─────────
 
 class CompareOtherJudgment(BaseModel):
-    axis: str = Field(description="판정할 8개 밖 기준 (입력 그대로)")
+    axis: str = Field(description="판정할 7개 밖 기준 (입력 그대로)")
     winner_goods_no: str = Field(default="", description="리뷰로 보아 더 나은 제품 코드. 근거가 엇갈리거나 부족하면 빈 문자열")
     reason: str = Field(description="판정 근거 한 문장 (숫자 쓰지 말 것)")
 
@@ -540,7 +542,7 @@ class CompareProductText(BaseModel):
 
 class CompareWriteResult(BaseModel):
     products: list[CompareProductText] = Field(description="입력의 제품마다 하나씩")
-    other_judgments: list[CompareOtherJudgment] = Field(default_factory=list, description="'8개 밖 기준'이 주어졌을 때만, 기준마다 하나")
+    other_judgments: list[CompareOtherJudgment] = Field(default_factory=list, description="'7개 밖 기준'이 주어졌을 때만, 기준마다 하나")
     conclusion: str = Field(description="한 줄 결론. 물은 기준이 있으면 그 기준의 판정을 첫마디로. 판정을 바꾸거나 숫자를 쓰지 말 것")
 
 
@@ -548,7 +550,7 @@ COMPARE_WRITE_SYSTEM = """당신은 올리브영 실구매 리뷰 기반 선크�
 판정표(우세 / 약간 우세 / 비슷)는 코드가 숫자로 이미 정했습니다. 판정을 바꾸지 마세요.
 - conclusion: 한 줄 결론. 물은 기준이 있으면 그 기준의 판정부터 ("백탁은 라운드랩이 우세해요"). "비슷"이면 "차이가 크지 않아요"
 - products: 제품마다 "이런 분께" 1문장 (리뷰 근거)
-- other_judgments: '8개 밖 기준'이 있을 때만, 주어진 리뷰만 보고 판정. 엇갈리거나 부족하면 winner_goods_no 빈 문자열
+- other_judgments: '7개 밖 기준'이 있을 때만, 주어진 리뷰만 보고 판정. 엇갈리거나 부족하면 winner_goods_no 빈 문자열
 - 숫자(%, 건수)를 쓰지 마세요. 친근한 존댓말"""
 
 COMPARE_WRITE_HUMAN = """질문: {question}
@@ -556,7 +558,7 @@ COMPARE_WRITE_HUMAN = """질문: {question}
 판정표:
 {table}
 
-8개 밖 기준: {others}
+7개 밖 기준: {others}
 
 제품별 예시 리뷰:
 {reviews}"""

@@ -1,13 +1,16 @@
 [
  {
   "id": "out_01",
-  "group": "out",
+  "group": "para",
   "turns": [
    "지성인데 피지 조절 잘 되는 선크림 추천해줘"
   ],
-  "user_needs": [],
-  "other": true,
-  "query_type": null
+  "user_needs": [
+   "번들거림없음"
+  ],
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=[], other=True)"
  },
  {
   "id": "out_02",
@@ -78,10 +81,12 @@
    "피지 조절되고 끈적이지 않는 선크림 추천해줘"
   ],
   "user_needs": [
-   "끈적임없음"
+   "번들거림없음",
+   "산뜻함"
   ],
-  "other": true,
-  "query_type": null
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['끈적임없음'], other=True)"
  },
  {
   "id": "mix_03",
@@ -90,10 +95,12 @@
    "피지 조절도 되고 화장도 안 밀리는 선크림 추천해줘"
   ],
   "user_needs": [
+   "번들거림없음",
    "밀림없음"
   ],
-  "other": true,
-  "query_type": null
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['밀림없음'], other=True)"
  },
  {
   "id": "mix_04",
@@ -125,11 +132,10 @@
   "turns": [
    "자연스럽게 톤업되면서 눈 안 시린 선크림 있어?"
   ],
-  "user_needs": [
-   "눈시림없음"
-  ],
+  "user_needs": [],
   "other": true,
-  "query_type": null
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['눈시림없음'], other=True)"
  },
  {
   "id": "para_01",
@@ -149,11 +155,10 @@
   "turns": [
    "눈 안 따가운 선크림 추천해줘"
   ],
-  "user_needs": [
-   "눈시림없음"
-  ],
-  "other": false,
-  "query_type": null
+  "user_needs": [],
+  "other": true,
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['눈시림없음'], other=False)"
  },
  {
   "id": "para_03",
@@ -173,11 +178,10 @@
   "turns": [
    "오후까지 지워지지 않고 유지되는 선크림 추천해줘"
   ],
-  "user_needs": [
-   "지속력"
-  ],
-  "other": false,
-  "query_type": null
+  "user_needs": [],
+  "other": true,
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['지속력'], other=False)"
  },
  {
   "id": "para_05",
@@ -186,10 +190,11 @@
    "쩍쩍 달라붙지 않는 선크림 추천해줘"
   ],
   "user_needs": [
-   "끈적임없음"
+   "산뜻함"
   ],
   "other": false,
-  "query_type": null
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['끈적임없음'], other=False)"
  },
  {
   "id": "para_06",
@@ -304,11 +309,12 @@
    "지성인데 끈적임 없고 화장도 잘 먹는 선크림"
   ],
   "user_needs": [
-   "끈적임없음",
+   "산뜻함",
    "밀림없음"
   ],
   "other": null,
-  "query_type": null
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['끈적임없음', '밀림없음'], other=None)"
  },
  {
   "id": "rec_006",
@@ -317,11 +323,11 @@
    "민감성인데 눈시림도 없고 순한 선크림 추천해줘"
   ],
   "user_needs": [
-   "눈시림없음",
    "자극없음"
   ],
   "other": null,
-  "query_type": null
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['눈시림없음', '자극없음'], other=None)"
  },
  {
   "id": "rec_007",
@@ -330,11 +336,11 @@
    "건성인데 오래 가는 보습 선크림"
   ],
   "user_needs": [
-   "보습",
-   "지속력"
+   "보습"
   ],
   "other": null,
-  "query_type": null
+  "query_type": null,
+  "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['보습', '지속력'], other=None)"
  },
  {
   "id": "rec_008",
@@ -490,5 +496,105 @@
   ],
   "other": false,
   "query_type": null
+ },
+ {
+  "id": "new_01",
+  "group": "crit7",
+  "turns": [
+   "발림성 좋은 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "발림성"
+  ],
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문"
+ },
+ {
+  "id": "new_02",
+  "group": "crit7",
+  "turns": [
+   "번들거리지 않는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "번들거림없음"
+  ],
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문"
+ },
+ {
+  "id": "new_03",
+  "group": "crit7",
+  "turns": [
+   "화장 안 들뜨는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "밀림없음"
+  ],
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문"
+ },
+ {
+  "id": "new_04",
+  "group": "crit7",
+  "turns": [
+   "땀에 안 지워지는 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": true,
+  "query_type": null,
+  "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문"
+ },
+ {
+  "id": "new_05",
+  "group": "crit7",
+  "turns": [
+   "촉촉함이 오래 유지되는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "보습"
+  ],
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문"
+ },
+ {
+  "id": "new_06",
+  "group": "crit7",
+  "turns": [
+   "답답하지 않은 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "산뜻함"
+  ],
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문"
+ },
+ {
+  "id": "new_07",
+  "group": "crit7",
+  "turns": [
+   "여드름 안 나는 선크림 추천해줘"
+  ],
+  "user_needs": [
+   "자극없음"
+  ],
+  "other": false,
+  "query_type": null,
+  "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문"
+ },
+ {
+  "id": "new_08",
+  "group": "crit7",
+  "turns": [
+   "워터프루프 선크림 추천해줘"
+  ],
+  "user_needs": [],
+  "other": true,
+  "query_type": null,
+  "note": "11-28 기준 7개 · 질문 쪽 결정 확인 예문"
  }
 ]

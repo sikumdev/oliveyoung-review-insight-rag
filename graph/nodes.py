@@ -89,7 +89,7 @@ def intake_node(state: GraphState) -> dict:
         and not state.get("skin_asked", False)
     )
 
-    # 8개 기준 필드 → user_needs 목록 (다음 노드가 쓰는 형태 그대로)
+    # 기준 7개 필드 → user_needs 목록 (다음 노드가 쓰는 형태 그대로)
     # 근거 문구가 사용자 말에 실제로 없으면 그 기준은 버림
     user_texts = [
         m.content for m in history
@@ -129,10 +129,12 @@ def intake_node(state: GraphState) -> dict:
             and not find_references_text(current_text):
         query_type = "기타"
     if query_type == "기타":
-        # 억지로 기타로 보내지 않게: 제품 이름 · 8개 기준 · 피부타입이 들어 있으면 기타가 아님 (코드 규칙)
+        # 억지로 기타로 보내지 않게: 제품 이름 · 기준 7개 · 피부타입이 들어 있으면 기타가 아님 (코드 규칙)
         query_type = _not_out_of_scope(result, user_needs, current_text)
     if query_type == "기타":
         needs_state = {"needs_carried": False}   # 기억한 기준은 그대로 두고 이번 답에는 쓰지 않음
+        if re.search(r"기준\s*(없이|빼고)", current_text):   # "기준 없이 다시 봐줘" → 기억한 기준을 비움
+            needs_state = {"user_needs": [], "need_quotes": [], "other_needs": [], "needs_carried": False}
         needs_skin_type = False
     else:
         needs_state = carry_needs(state, current_text, user_needs, quotes, other_needs, query_type)
@@ -187,7 +189,7 @@ def compact_name(n: str) -> str:
 
 
 def _not_out_of_scope(result, user_needs: list[str], text: str) -> str:
-    """intake가 '기타'라고 해도 제품 이름 · 8개 기준 · 피부타입이 있으면 범위 안으로 되돌림"""
+    """intake가 '기타'라고 해도 제품 이름 · 기준 7개 · 피부타입이 있으면 범위 안으로 되돌림"""
     from rag.products import resolve_product
     names = [p for p in result.products_mentioned if not is_reference_name(p)]
     if any(resolve_product(n)["status"] in ("ok", "ambiguous") for n in names):
@@ -198,7 +200,10 @@ def _not_out_of_scope(result, user_needs: list[str], text: str) -> str:
         return "필터해석"
     if _products_with_scan([], text, "필터해석"):
         return "필터해석"
-    if user_needs or _valid_skin_type(result.skin_type) or _match_skin_type(text):
+    # 7개 밖이라도 리뷰로 판별할 수 있는 기준(눈시림 · 지속력 · 향 …)을 말했으면 범위 안 (11-28: 눈시림 · 지속력이 내려가며)
+    from graph.needs_lexicon import other_category, OTHER_BY_KEY
+    judgeable = [o for o in result.other_needs if other_category(o) and OTHER_BY_KEY[other_category(o)].judgeable]
+    if user_needs or judgeable or _valid_skin_type(result.skin_type) or _match_skin_type(text):
         return "추천"
     return "기타"
 
@@ -259,7 +264,7 @@ ASK_SKIN_PROMPT = (
 )
 # 피부타입 · 원하는 기준 둘 다 없을 때: 묻는 김에 같이 (5단계)
 ASK_SKIN_AND_NEEDS_PROMPT = (
-    "피부타입과 중요하게 보는 점(백탁 · 끈적임 · 보습 · 자극 · 밀림 · 지속력 · 눈시림)을 알려주세요. "
+    "피부타입과 중요하게 보는 점(보습 · 발림성 · 순함 · 산뜻함 · 백탁 · 화장 궁합 · 번들거림)을 알려주세요. "
     "피부톤도 알면 같이 적어 주세요.\n모르면 '모름'이라고 해도 괜찮아요."
 )
 
@@ -792,7 +797,7 @@ def _answer_notices(state: GraphState) -> list[str]:
     답변 맨 위에 코드가 고정으로 붙이는 안내 (LLM이 빠뜨리지 않게)
     1. 되묻기 답을 해석했으면 어떻게 해석했는지
     2. 피부타입 없이 답했으면 그 사실 (추천·필터해석·refine만 / 비교는 원래 전체 사용자 기준)
-    3. 8개 밖 기준이 있으면 집계 데이터가 없다는 것
+    3. 7개 밖 기준이 있으면 집계 데이터가 없다는 것
     """
     notices = []
     query_type = state.get("query_type", "")
@@ -921,12 +926,7 @@ def _inject_mention_stats(answer: str, review_insights: dict, priority_aspects: 
         if not ps:
             return answer
         summary = load_review_summary()
-        aspects_kr = {
-            "non_sticky": "끈적임없음", "fresh": "산뜻함",
-            "moisture": "보습력",       "mild": "자극없음",
-            "no_whitecast": "백탁없음", "no_pilling": "밀림없음",
-            "longevity": "지속력",      "no_eye_irritation": "눈시림없음",
-        }
+        aspects_kr = {n.stat: n.label for n in __import__("graph.needs_lexicon", fromlist=["NEEDS"]).NEEDS}
         injected = set()
         for goods_no, insight_data in review_insights.items():
             if goods_no in injected:
@@ -1194,12 +1194,7 @@ def _format_insights(insights: dict, skin_type: str = "", skin_tone: str = "") -
             if _ps:
                 _s  = _ps.get(goods_no, {})
                 _total = _s.get("total_reviews", 1) or 1
-                _aspects_kr = {
-                    "non_sticky": "끈적임없음", "fresh": "산뜻함",
-                    "moisture": "보습력", "mild": "자극없음",
-                    "no_whitecast": "백탁없음", "no_pilling": "밀림없음",
-                    "longevity": "지속력", "no_eye_irritation": "눈시림없음",
-                }
+                _aspects_kr = {n.stat: n.label for n in __import__("graph.needs_lexicon", fromlist=["NEEDS"]).NEEDS}
                 _mention_items = []
                 for asp, kr in _aspects_kr.items():
                     mention = _s.get(f"{asp}_mention", 0) or 0
