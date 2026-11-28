@@ -127,13 +127,6 @@ def review_ladder(skin_type: str, skin_tone: str) -> list[tuple[str, str, str]]:
     return ladder
 
 
-def _first_sentence(text: str, limit: int = 70) -> str:
-    t = " ".join((text or "").split())
-    cut = _re.split(r"(?<=[.!?~])\s|(?<=요)\s|(?<=다)\s", t)
-    t = cut[0] if cut and len(cut[0]) >= 12 else t
-    return t if len(t) <= limit else t[:limit].rstrip() + "…"
-
-
 def other_need_notices(other_needs: list[str], judged: dict | None = None) -> list[str]:
     """8개 밖 기준 안내 (10단계 전: 판별하지 못했다고 밝힘 / 가격 · 자차 종류: 데이터 없음)"""
     from graph.needs_lexicon import other_category, OTHER_BY_KEY
@@ -325,24 +318,28 @@ def recommend(
                 docs, used_label = got, label
                 break
         all_docs.extend(docs)
-        quote_doc = next((d for d in docs if d.metadata.get("aspect_label") != "negative"), docs[0] if docs else None)
         items.append({
             "rank": rank, **meta, "score": sc, "metrics": metrics,
             "review_label": used_label,
-            "quote": _first_sentence(quote_doc.page_content) if quote_doc else "",
+            "quote": "",    # LLM이 리뷰에서 고르고 코드가 검사 (아래)
             "docs": docs,
         })
 
     done(sid, "📝", f"{ladder[0][2]} 리뷰 {len(all_docs)}건 확인")
     sid = start("✍️", "제품별 설명을 정리하는 중…")
     # LLM: 제품별 설명 문장 (구조화 출력 1번)
+    # 리뷰는 전체를 준다 (길면 물은 기준을 말한 부분 앞뒤)
+    from graph.review_text import words_for, excerpt, check_quote
+    crit_words = words_for(list(needs) + [v["cat"] for v in instant.values()])
     blocks = []
     for it in items:
         rv = "\n".join(
-            f"  - [{d.metadata.get('aspect_label', '') or '리뷰'}] {' '.join(d.page_content.split())[:140]}"
+            f"  - [{d.metadata.get('aspect_label', '') or '리뷰'}] {excerpt(d.page_content, crit_words)}"
             for d in it["docs"][:6]
         )
         blocks.append(f"[{it['goods_no']}] {it['name']}\n{rv or '  - (리뷰 없음)'}")
+    need_desc = ", ".join(f"{NEEDS_BY_KEY[n].label} ({NEEDS_BY_KEY[n].description})" for n in needs)
+    need_desc = ", ".join(x for x in [need_desc] + [v["cat"] for v in instant.values()] if x)
     texts = {}
     closing = ""
     try:
@@ -350,7 +347,7 @@ def recommend(
             {"role": "system", "content": RECOMMEND_WRITE_SYSTEM},
             {"role": "human", "content": RECOMMEND_WRITE_HUMAN.format(
                 question=question,
-                needs=", ".join(NEEDS_BY_KEY[n].label for n in needs) or "없음 (전체 평가 순)",
+                needs=need_desc or "없음 (전체 평가 순)",
                 skin_type=skin_type or "모름", skin_tone=skin_tone or "모름",
                 products="\n\n".join(blocks),
             )},
@@ -362,8 +359,18 @@ def recommend(
     done(sid, "✍️", "제품별 설명 정리 완료")
     for it in items:
         t = texts.get(it["goods_no"])
+        # 인용: LLM이 고른 문장이 이 제품의 긍정 리뷰 원문에 있고, 기준 단어가 들어 있을 때만. 아니면 붙이지 않음
+        sources = [d.page_content for d in it["docs"] if d.metadata.get("aspect_label") != "negative"]
+        it["quote"] = check_quote(t.quote, sources, crit_words) if t else ""
+        it["quote_rejected"] = bool(t and t.quote and not it["quote"])
+        it["quote_raw"] = t.quote if t else ""     # 확인용 (화면에는 안 씀)
+        # 기준 내용이 리뷰에 없으면 LLM이 비워 둔다 → 그 줄을 비움 (지어낸 설명으로 채우지 않음)
         it["one_line"] = t.one_line if t else "리뷰 요약을 만들지 못했어요"
         it["pros"] = t.pros if t else "리뷰에서 자주 나온 장점을 정리하지 못했어요."
+        if t and crit_words and not it["quote"]:
+            # 원하는 기준이 있는데 그 기준을 말한 리뷰 문장을 확인하지 못함 → 한 줄 · 장점도 비움 (지어내지 않게)
+            #   예: 지속력 긍정 라벨인데 실제로는 "촉촉하게 유지돼요"인 리뷰만 있을 때 "지속력이 뛰어나요"라고 쓰는 것을 막음
+            it["one_line"], it["pros"] = "", ""
         it["caution"] = t.caution if t else "리뷰에서 눈에 띄는 단점은 적어요."
         it["best_for"] = t.best_for if t else "원하는 기준이 맞는 분께 맞아요."
 
@@ -413,7 +420,8 @@ def recommend(
         lines.append(head + ("  " + " · ".join(meta) if meta else ""))
         lines.append("> " + " · ".join(metric_text(m) for m in it["metrics"]))
         lines.append("")
-        lines.append(f"- 👍 {it['pros']}")
+        if it["pros"]:
+            lines.append(f"- 👍 {it['pros']}")
         lines.append(f"- ⚠️ {it['caution']}")
         lines.append(f"- 🎯 {it['best_for']}")
         if it["quote"]:
@@ -622,6 +630,8 @@ def compare(
     # 예시 리뷰 (내 피부타입 → 넓힘): 기준마다 긍정 2 + 부정 2
     ladder = review_ladder(skin_type, skin_tone)
     qv = vec_str(question or "선크림 비교")
+    from graph.review_text import words_for, excerpt
+    cmp_words = words_for([ax for _, ax, _ in rows])
     review_txt, all_docs = [], []
     for g in goods_nos:
         docs, label = [], ladder[-1][2]
@@ -641,8 +651,9 @@ def compare(
                 docs, label = got, lab
                 break
         all_docs.extend(docs)
+        # 리뷰 전체 (길면 비교 기준을 말한 부분 앞뒤)
         review_txt.append(f"[{g}] {metas[g]['name']} ({label} 리뷰)\n" + "\n".join(
-            f"  - [{d.metadata.get('aspect_label') or '리뷰'}] {' '.join(d.page_content.split())[:130]}" for d in docs[:12]))
+            f"  - [{d.metadata.get('aspect_label') or '리뷰'}] {excerpt(d.page_content, cmp_words)}" for d in docs[:12]))
 
     def row_label(kind, ax):
         return NEEDS_BY_KEY[ax].label if kind == "stat" else ax
@@ -869,8 +880,11 @@ def summarize(
     done(sid, "🔎", f"{meta['name']} · {cond_label} 리뷰 {len(docs)}건 확인")
     sid = start("✍️", f"{meta['name'].split()[0]} 리뷰를 요약하는 중…")
     # LLM 요약 1번
+    # 리뷰 전체 (길면 물은 기준을 말한 부분 앞뒤)
+    from graph.review_text import words_for, excerpt
+    sum_words = words_for(list(focus_needs) + [v["cat"] for v in instant.values()])
     reviews_txt = "\n".join(
-        f"- [{d.metadata.get('aspect_label') or ('평점 ' + str(d.metadata.get('score')))}] {' '.join(d.page_content.split())[:160]}"
+        f"- [{d.metadata.get('aspect_label') or ('평점 ' + str(d.metadata.get('score')))}] {excerpt(d.page_content, sum_words)}"
         for d in docs
     )
     focus_txt = ", ".join([NEEDS_BY_KEY[n].label for n in focus_needs] + [v["cat"] for v in instant.values()]) \
