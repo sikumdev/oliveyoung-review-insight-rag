@@ -1,0 +1,230 @@
+{
+ "rows": [
+  {
+   "key": "커버력",
+   "name": "커버력",
+   "llm": [
+    "커버력 좋아요",
+    "커버력 부족해요"
+   ],
+   "saved": [
+    "커버력 좋아요",
+    "커버력 부족해요"
+   ],
+   "check_ok": true,
+   "label_rule": true,
+   "draft_prompt_ref": "langsmith:olyoung-criteria-draft:beed95c1"
+  },
+  {
+   "key": "다크닝",
+   "name": "다크닝",
+   "llm": [
+    "다크닝 없어요",
+    "다크닝 생겨요"
+   ],
+   "saved": [
+    "다크닝 없어요",
+    "다크닝 생겨요"
+   ],
+   "check_ok": true,
+   "label_rule": true,
+   "draft_prompt_ref": "langsmith:olyoung-criteria-draft:beed95c1"
+  },
+  {
+   "key": "각질부각",
+   "name": "각질 부각",
+   "llm": [
+    "각질 안보여요",
+    "각질 부각돼요"
+   ],
+   "saved": [
+    "각질 안보여요",
+    "각질 부각돼요"
+   ],
+   "check_ok": true,
+   "label_rule": true,
+   "draft_prompt_ref": "langsmith:olyoung-criteria-draft:beed95c1"
+  },
+  {
+   "key": "용기사용성",
+   "name": "용기 사용성",
+   "llm": [
+    "펌프가 편해요",
+    "펌프가 불편해요"
+   ],
+   "saved": [
+    "펌프가 편해요",
+    "펌프가 불편해요"
+   ],
+   "check_ok": true,
+   "label_rule": true,
+   "draft_prompt_ref": "langsmith:olyoung-criteria-draft:beed95c1"
+  }
+ ],
+ "before": [
+  {
+   "key": "각질부각",
+   "name": "각질 부각",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "끈적임없음",
+   "name": "끈적임 없음",
+   "version": 1,
+   "label_pos": "끈적임이 없어요",
+   "label_neg": "끈적임이 있어요",
+   "retired": false
+  },
+  {
+   "key": "다크닝",
+   "name": "다크닝",
+   "version": 3,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "물광",
+   "name": "물광",
+   "version": 1,
+   "label_pos": "물광이 나요",
+   "label_neg": "매트해 보여요",
+   "retired": false
+  },
+  {
+   "key": "세정력",
+   "name": "세정력",
+   "version": 1,
+   "label_pos": "물로 잘 씻겨요",
+   "label_neg": "물로 안 씻겨요",
+   "retired": false
+  },
+  {
+   "key": "용기사용감",
+   "name": "용기 사용감",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": true
+  },
+  {
+   "key": "용기사용성",
+   "name": "용기 사용성",
+   "version": 2,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "용기쓰기",
+   "name": "용기 쓰기",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": true
+  },
+  {
+   "key": "커버력",
+   "name": "커버력",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "쿨링감",
+   "name": "쿨링감",
+   "version": 1,
+   "label_pos": "시원함이 오래가요",
+   "label_neg": "시원함이 부족해요",
+   "retired": false
+  }
+ ],
+ "after": [
+  {
+   "key": "각질부각",
+   "name": "각질 부각",
+   "version": 1,
+   "label_pos": "각질 안보여요",
+   "label_neg": "각질 부각돼요",
+   "retired": false
+  },
+  {
+   "key": "끈적임없음",
+   "name": "끈적임 없음",
+   "version": 1,
+   "label_pos": "끈적임이 없어요",
+   "label_neg": "끈적임이 있어요",
+   "retired": false
+  },
+  {
+   "key": "다크닝",
+   "name": "다크닝",
+   "version": 3,
+   "label_pos": "다크닝 없어요",
+   "label_neg": "다크닝 생겨요",
+   "retired": false
+  },
+  {
+   "key": "물광",
+   "name": "물광",
+   "version": 1,
+   "label_pos": "물광이 나요",
+   "label_neg": "매트해 보여요",
+   "retired": false
+  },
+  {
+   "key": "세정력",
+   "name": "세정력",
+   "version": 1,
+   "label_pos": "물로 잘 씻겨요",
+   "label_neg": "물로 안 씻겨요",
+   "retired": false
+  },
+  {
+   "key": "용기사용감",
+   "name": "용기 사용감",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": true
+  },
+  {
+   "key": "용기사용성",
+   "name": "용기 사용성",
+   "version": 2,
+   "label_pos": "펌프가 편해요",
+   "label_neg": "펌프가 불편해요",
+   "retired": false
+  },
+  {
+   "key": "용기쓰기",
+   "name": "용기 쓰기",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": true
+  },
+  {
+   "key": "커버력",
+   "name": "커버력",
+   "version": 1,
+   "label_pos": "커버력 좋아요",
+   "label_neg": "커버력 부족해요",
+   "retired": false
+  },
+  {
+   "key": "쿨링감",
+   "name": "쿨링감",
+   "version": 1,
+   "label_pos": "시원함이 오래가요",
+   "label_neg": "시원함이 부족해요",
+   "retired": false
+  }
+ ],
+ "changed_rows": 4,
+ "version_retired_name_same": true
+}

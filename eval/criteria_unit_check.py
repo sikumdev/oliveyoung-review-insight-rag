@@ -361,10 +361,17 @@ def main():
           and list(B.CriterionDraft.model_fields).index("direction") < list(B.CriterionDraft.model_fields).index("same_as"), _ov11)
     v12d = CP.texts("v12")[CP.DRAFT_NAME][0]
     _ex = C.existing_with_desc()
-    check("v12(운영 기본): 기존 기준을 '이름: 설명'으로 · v11 규칙 유지 · 고치기는 v10과 같음 · 7개 설명이 목록에 있음",
-          CP.DEFAULT_TAG == "v12" and CP.uses_desc_list() and CP.EXISTING_V12 in v12d and CP.JUDGE_RULE in v12d
+    check("v12: 기존 기준을 '이름: 설명'으로 · v11 규칙 유지 · 고치기는 v10과 같음 · 7개 설명이 목록에 있음",
+          CP.uses_desc_list() and CP.EXISTING_V12 in v12d and CP.JUDGE_RULE in v12d
           and CP.texts("v12")[CP.FIX_NAME] == CP.texts("v10")[CP.FIX_NAME]
           and any(e.startswith("보습: ") and "건조" in e for e in _ex), _ex[:2])
+    v13d = CP.texts("v13")[CP.DRAFT_NAME][0]
+    _r13 = CP.LABEL_RULE.replace(" ", "")
+    _ov13 = sorted({_r13[k:k + 6] for k in range(len(_r13) - 5) if any(_r13[k:k + 6] in q for q in _qs)})
+    check("v13(운영 기본): 이름표 해요체 규칙 · v12 유지 · 고치기는 v10과 같음 · 구조화 출력 설명에도 '…요' · 6글자 겹침 없음",
+          CP.DEFAULT_TAG == "v13" and CP.LABEL_RULE in v13d and CP.EXISTING_V12 in v13d
+          and CP.texts("v13")[CP.FIX_NAME] == CP.texts("v10")[CP.FIX_NAME] and not _ov13
+          and "'…요'로 끝나는" in B.CriterionDraft.model_fields["label_pos"].description, _ov13)
 
     # 6-g. (11-30) 질문 해석 프롬프트의 예시 표현이 시험 문항과 같지 않음 (따옴표 안 예시 · 공백 무시)
     import re as _re

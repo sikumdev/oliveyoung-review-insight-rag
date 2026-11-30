@@ -1,0 +1,16 @@
+{
+ "name": "fill_ai_labels_empty",
+ "script": "eval/fill_ai_labels.py",
+ "args": [
+  "--empty"
+ ],
+ "usd": 0.00636,
+ "per_model": {
+  "gpt-4o-2024-08-06": {
+   "input": 2204,
+   "output": 85,
+   "usd": 0.00636
+  }
+ },
+ "error": null
+}
