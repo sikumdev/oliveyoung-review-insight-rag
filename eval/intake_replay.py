@@ -16,8 +16,8 @@ def run(r):
     if not raw: return None
     res = M.model_validate_json(raw)
     texts = [t for t in r["turns"]]
-    needs, quotes = N.needs_from_breakdown(res.needs, texts)
-    return N.refine_needs(needs, quotes, res.other_needs, texts[-1], res.products_mentioned,
+    needs, quotes, other = N.intake_inputs(res, texts)
+    return N.refine_needs(needs, quotes, other, texts[-1], res.products_mentioned,
                           asked_terms=asked_of(res)[0], asked_choices=asked_of(res)[1])
 def mode(name):
     if name == "old": N.align_term = lambda t, x: ""

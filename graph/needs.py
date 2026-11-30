@@ -153,6 +153,24 @@ def needs_from_breakdown(breakdown, user_texts: list[str]) -> tuple[list[str], l
     return [n for n, _ in accepted], [q for _, q in accepted]
 
 
+def intake_inputs(r, user_texts: list[str]) -> tuple[list[str], list[str], list[str]]:
+    """질문 해석 결과 → refine_needs에 넣을 (needs, quotes, other_needs)
+      v3.1까지: AI가 채운 needs(기준별 requested · quote) · other_needs 칸
+      v4 (12-01): 그 칸이 없음 — 기준은 asked_items의 고름(asked_choices)으로만 정함. refine_needs가 근거 검사 · 활용형 맞춤 뒤
+        7개 고름은 needs로, '7개 밖' · 나머지는 other_needs로 넣음 (여기서는 빈 목록)"""
+    if getattr(r, "needs", None) is None:
+        return [], [], []
+    needs, quotes = needs_from_breakdown(r.needs, user_texts)
+    return needs, quotes, list(getattr(r, "other_needs", None) or [])
+
+
+def ai_other_terms(r) -> list[str]:
+    """AI가 7개 밖이라고 본 표현 (refine 전) — v3.1까지 other_needs 칸, v4는 asked_items 중 criterion '7개 밖'"""
+    if getattr(r, "other_needs", None) is not None:
+        return list(r.other_needs)
+    return [i.term for i in (getattr(r, "asked_items", None) or []) if i.criterion == "7개 밖"]
+
+
 def _belongs_elsewhere(need: str, raw: str) -> bool:
     """근거 문구에 사전 ① 표현이 있는데 모두 다른 기준이면 끼워 맞춤 (예: '하얗게 안 뜨는'을 산뜻함 근거로 씀 — 그 말은 백탁없음, 11-28 · 12-01 예 바꿈)"""
     hits = [h for h in find_hits(raw) if h.kind == "need"]

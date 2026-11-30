@@ -110,10 +110,11 @@ def intake_node(state: GraphState) -> dict:
         m.content for m in history
         if getattr(m, "type", "") == "human" and isinstance(m.content, str)
     ]
-    user_needs, quotes = needs_from_breakdown(result.needs, user_texts)
+    from graph.needs import intake_inputs
+    user_needs, quotes, ai_other = intake_inputs(result, user_texts)     # 12-01 v4: needs · other_needs 칸 없음 → asked_items로
     current_text = user_texts[-1] if user_texts else ""
     user_needs, quotes, other_needs = refine_needs(
-        user_needs, quotes, result.other_needs, current_text, result.products_mentioned,
+        user_needs, quotes, ai_other, current_text, result.products_mentioned,
         asked_terms=asked_of(result)[0], asked_choices=asked_of(result)[1],
     )
     query_type = result.query_type
@@ -245,7 +246,8 @@ def _not_out_of_scope(result, user_needs: list[str], text: str) -> str:
         return "필터해석"
     # 7개 밖이라도 리뷰로 판별할 수 있는 기준(눈시림 · 지속력 · 향 …)을 말했으면 범위 안 (11-28: 눈시림 · 지속력이 내려가며)
     from graph.needs_lexicon import other_category, OTHER_BY_KEY
-    judgeable = [o for o in result.other_needs if other_category(o) and OTHER_BY_KEY[other_category(o)].judgeable]
+    from graph.needs import ai_other_terms
+    judgeable = [o for o in ai_other_terms(result) if other_category(o) and OTHER_BY_KEY[other_category(o)].judgeable]
     if user_needs or judgeable or _valid_skin_type(result.skin_type) or _match_skin_type(text):
         return "추천"
     return "기타"

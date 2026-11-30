@@ -104,8 +104,49 @@ def _intake_v3_model():
 IntakeResultV3 = _intake_v3_model()
 
 
+# ── 질문 해석 v4 (12-01 사용자 결정 · NLU 시니어 안): AI가 내는 기준 칸은 asked_items 하나 ──────────
+#   v3.1은 asked_items를 '7개에 맞은 것만' 칸처럼 쓰고 7개 밖 표현은 other_needs로 보내 held-out v2에서 19/42가 빔
+#   → needs · other_needs 칸을 없애고, 코드가 asked_items의 고름으로 needs · other_needs를 만듦 (graph/needs.intake_inputs)
+CRITERION_V4_DESC = ("그 표현이 가리키는 기준 하나. 7개 기준의 뜻: "
+                     "보습 = 피부가 마르지 않고 수분이 유지되는지 · 시간이 지나 건조해지는지 / "
+                     "발림성 = 펴 바르는 동안 얼굴 위에서 잘 펴지는지 · 뻑뻑하게 걸리는지 (바르는 순간의 느낌) / "
+                     "자극없음 = 바른 피부가 따갑거나 붉어지거나 트러블이 나는지 (눈 시림은 7개 밖) / "
+                     "산뜻함 = 다 바른 뒤 피부 겉이 가볍고 끈적이지 않는지 · 무겁고 답답한지 (바른 직후의 마무리감) / "
+                     "백탁없음 = 바른 얼굴이 하얗게 떠 보이는지 (일부러 밝혀 주는 톤업은 7개 밖) / "
+                     "밀림없음 = 위에 올린 화장이 잘 먹는지 · 들뜨는지 · 갈라지는지, 문지를 때 밀려 나오는지 "
+                     "(시간이 지나 지워지는 것은 7개 밖) / "
+                     "번들거림없음 = 시간이 지나 얼굴에 기름이 돌아 번들거리는지 (일부러 낸 광은 7개 밖). "
+                     "어디에도 해당하지 않으면 '7개 밖' (향 · 지속력 · 눈 시림 · 톤업 · 흡수 속도 등)")
+
+
+class AskedItemV4(BaseModel):
+    term: str = Field(description="물은 표현. 이번 사용자 말에서 글자 그대로 옮김 (말끝 · 높임말을 바꾸지 않음). "
+                                  "조건 · 상황이 붙어 있으면 그 말까지 한 덩어리로")
+    criterion: CRITERION_CHOICES = Field(description=CRITERION_V4_DESC)
+
+
+def _intake_v4_model():
+    from pydantic import create_model
+    fields = {}
+    for name, f in IntakeResult.model_fields.items():
+        if name in ("other_needs", "needs"):
+            continue                    # 코드가 asked_items에서 만듦
+        if name == "asked_terms":
+            fields["asked_items"] = (list[AskedItemV4], Field(
+                description="반드시 채워 낼 칸 (없으면 []). 이번 사용자 말에서 평가해 달라는 표현마다 {term, criterion}. "
+                            "7개 기준이든 아니든 물은 표현은 모두 넣음"))
+            continue
+        fields[name] = (f.annotation, f)
+    return create_model("IntakeResultV4", **fields)
+
+
+IntakeResultV4 = _intake_v4_model()
+
+
 def intake_model():
     """지금 질문 해석 버전의 구조화 출력 모델 (v3 · v3.1은 asked_items, 그 밖은 asked_terms)"""
+    if INTAKE_PROMPT_TAG == "v4":
+        return IntakeResultV4
     return IntakeResultV3 if INTAKE_PROMPT_TAG in ("v3", "v3.1", "v3.2") else IntakeResult
 
 
@@ -332,15 +373,57 @@ _V32_ITEM_MEANING = ("\n    말끝이 위 목록에 없어도, 어떤 상황 · 
                      "7개에 안 맞으면 버리지 말고 '7개 밖'으로 고릅니다")
 assert INTAKE_SYSTEM_V31.count(_ITEM_LINE) == 1
 INTAKE_SYSTEM_V32 = INTAKE_SYSTEM_V31.replace(_ITEM_LINE, _ITEM_LINE + _V32_ITEM_MEANING)
-INTAKE_STRICT_TAGS = {"v3.1", "v3.2"}          # strict json_schema로 부르는 버전
+# v4 (12-01 사용자 결정 · NLU 시니어 안): 출력 칸을 asked_items 하나로 (needs · other_needs 칸 없음, 코드가 만듦)
+#   needs의 requested · quote 안내와 other_needs 칸 안내('OO 없는'처럼 말끝을 바꾸게 하는 형식 예 포함)를 기준 고르기 안내로 바꿈
+#   기준마다 뜻 한 줄은 criterion 칸 설명(CRITERION_V4_DESC). 발림성 / 산뜻함 경계 한 줄, 밀림없음 뜻을 '위에 올린 화장' 쪽으로
+#   시험 문항 낱말은 쓰지 않음 (question_form_check part9가 held-out v3와 5글자 겹침 0을 확인)
+_V4_REPL = [
+    ("""- needs: 유저가 원하는 속성. 7개 기준(보습, 발림성, 자극없음, 산뜻함,
+    백탁없음, 밀림없음(화장 궁합), 번들거림없음)마다 따로 판단
+    - requested: 사용자가 그 기준의 사용감을 직접 말했을 때만 true
+      (피부타입·피부톤에서 추론하지 마세요. 예: "지성" → 산뜻함 아님, "oily skin" → 아무 기준도 아님)
+    - quote: requested=true일 때만, 그 기준을 말한 부분을 짧게 그대로 인용 (바꿔 쓰거나 요약하지 말 것)
+    - 질문의 한 문구는 가장 잘 맞는 기준 하나에만 쓰세요 (같은 quote를 여러 기준에 쓰지 않음)
+""", """- 기준 고르기 (asked_items의 criterion): 7개 기준(보습, 발림성, 자극없음, 산뜻함,
+    백탁없음, 밀림없음(화장 궁합), 번들거림없음) 중 가장 잘 맞는 하나, 어디에도 안 맞으면 '7개 밖'
+    피부타입 · 피부톤에서 기준을 추론하지 마세요 (예: "지성" → 산뜻함 아님, "oily skin" → 아무 기준도 아님)
+    표현 하나에는 기준 하나만 고릅니다
+"""),
+    ("    애매하거나 언급 없으면 requested=false\n", ""),
+    ("    그 기준의 반대쪽(불만 쪽)을 물어도 그 기준입니다 (requested=true, quote는 그 말 그대로)",
+     "    그 기준의 반대쪽(불만 쪽)을 물어도 그 기준입니다"),
+    ("밀림없음 = 위에 올린 화장이 들뜨거나 밀려 나옴",
+     "밀림없음 = 위에 올린 화장이 잘 먹는지 · 들뜨는지 · 갈라지는지, 문지를 때 밀려 나오는지"),
+    ("    산뜻함과 번들거림없음: 산뜻함은 바른 직후의 질감(무겁거나 끈적이지 않음), 번들거림없음은 시간이 지나 기름기가 도는지",
+     "    산뜻함과 번들거림없음: 산뜻함은 바른 직후의 질감(무겁거나 끈적이지 않음), 번들거림없음은 시간이 지나 기름기가 도는지\n"
+     "    발림성과 산뜻함: 발림성은 펴 바르는 동안 잘 펴지는지, 산뜻함은 다 바른 뒤 피부 겉에 남는 느낌(무거움 · 끈적임)"),
+    ('    질문 유형과 상관없이 이번 사용자 말에 기준이 있으면 표시 (비교 "백탁은 뭐가 나아?" → 백탁없음)',
+     '    질문 유형과 상관없이 이번 사용자 말에 물은 표현이 있으면 고릅니다 (비교 "백탁은 뭐가 나아?" → 백탁없음)'),
+    ("    표현마다 criterion을 7개 중 하나 또는 '7개 밖'에서 고릅니다. needs · other_needs는 이 고름과 같게 채웁니다",
+     "    표현마다 criterion을 7개 중 하나 또는 '7개 밖'에서 고릅니다. 7개에 안 맞는 표현도 버리지 말고 '7개 밖'으로 넣습니다\n"
+     "    term은 사용자 말 그대로 옮깁니다 (말끝 · 높임말을 바꾸지 않음). 조건 · 상황이 붙어 있으면 그 말까지 한 덩어리로"),
+    ("""- other_needs: 유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것을 질문 표현 그대로
+    형식 예: "OO 없는 선크림" → ["OO 없는"], "XX 잘 되는 거 있어?" → ["XX 잘 되는"] (OO · XX는 7개 기준이 아닌 사용자 말 그대로)
+    "선크림", 피부타입, 피부톤, 제품명은 기준이 아니므로 넣지 마세요
+    없으면 빈 리스트 []
+""", ""),
+]
+INTAKE_SYSTEM_V4 = INTAKE_SYSTEM_V31
+for _a, _b in _V4_REPL:
+    assert INTAKE_SYSTEM_V4.count(_a) == 1, _a[:40]
+    INTAKE_SYSTEM_V4 = INTAKE_SYSTEM_V4.replace(_a, _b)
+assert "requested" not in INTAKE_SYSTEM_V4 and "other_needs" not in INTAKE_SYSTEM_V4 and "quote" not in INTAKE_SYSTEM_V4
+INTAKE_STRICT_TAGS = {"v3.1", "v3.2", "v4"}          # strict json_schema로 부르는 버전
 INTAKE_PROMPT_VERSIONS = {"v1": INTAKE_SYSTEM_V1, "v2": INTAKE_SYSTEM_V2, "v3": INTAKE_SYSTEM_V3,
-                          "v3.1": INTAKE_SYSTEM_V31, "v2.1": INTAKE_SYSTEM_V21, "v3.2": INTAKE_SYSTEM_V32}
+                          "v3.1": INTAKE_SYSTEM_V31, "v2.1": INTAKE_SYSTEM_V21, "v3.2": INTAKE_SYSTEM_V32, "v4": INTAKE_SYSTEM_V4}
 INTAKE_PROMPT_NOTES = {"v1": "11-30까지 운영 글",
                        "v2": "v1 + 불만 쪽을 물어도 그 기준(형식 예 2) · 불만 쪽 표현 가족 · 끼워 맞추기 주의는 7개 밖 범주와 헷갈릴 때만 (11-30)",
                        "v3": "v2 + 구어 · 활용 꼴 = 같은 기준 · 바른 뒤 피부 결과까지 · 산뜻함 / 번들거림 경계 · 물은 표현마다 기준 고르기(asked_items) (12-01, 실패: asked_items를 거의 늘 []로 냄)",
                        "v3.1": "v3 + asked_items 형식 예를 객체 꼴로 + strict json_schema (운영 기본, 12-01 안 ① — 작은 시험 채움 10/10)",
                        "v2.1": "v2 스키마(asked_terms) + v3 규칙 글 (12-01 안 ②)",
-                       "v3.2": "v3.1 + 항목 정의를 뜻으로 (상황 · 조건에서 제품이 어떻게 되는지 묻는 말이면 말끝이 목록에 없어도 항목, 7개에 안 맞으면 '7개 밖') (12-01)"}
+                       "v3.2": "v3.1 + 항목 정의를 뜻으로 (상황 · 조건에서 제품이 어떻게 되는지 묻는 말이면 말끝이 목록에 없어도 항목, 7개에 안 맞으면 '7개 밖') (12-01)",
+                       "v4": "v3.1 + 출력 칸을 asked_items 하나로 (needs · other_needs는 코드가 만듦) · criterion 설명에 기준마다 뜻 한 줄 · "
+                             "발림성 / 산뜻함 경계 · 밀림없음 = 위에 올린 화장 · term은 말끝을 바꾸지 않고 조건까지 한 덩어리 · strict (12-01)"}
 INTAKE_PROMPT_TAG = os.environ.get("INTAKE_PROMPT_TAG", "v3.1")
 INTAKE_SYSTEM = INTAKE_PROMPT_VERSIONS[INTAKE_PROMPT_TAG]
 

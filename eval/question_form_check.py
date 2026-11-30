@@ -291,7 +291,91 @@ def part8():
     check("0단계 활용형 맞춤 align_term (9경우)", all(ok.values()), ok)
 
 
+def part9():
+    """12-01 질문 해석 v4 (돈 0): 출력 칸 asked_items 하나 — 스키마 스냅샷 · strict 변환 · 가짜 LLM으로 needs · other_needs를 코드가 만듦
+    지어낸 낱말을 써서 사전으로는 안 잡히는 표현이 AI의 고름대로 들어가는지 확인"""
+    from openai.lib._pydantic import to_strict_json_schema
+    from langchain_core.messages import HumanMessage
+    import graph.llm as L
+    from graph import agent_tools as A
+    from graph import prompts as P
+    from graph import nodes as Nd
+    from graph.needs import intake_inputs, ai_other_terms
+    M = P.IntakeResultV4
+    sch = M.model_json_schema()
+    item = sch["$defs"]["AskedItemV4"]
+    try:
+        st = to_strict_json_schema(M)
+        strict_ok = st["required"] == list(sch["properties"]) and "asked_items" in st["required"]
+    except Exception as e:
+        strict_ok = f"ERR {e}"
+    v4 = P.INTAKE_SYSTEM_V4
+    added = "".join(ln for ln in v4.split("\n") if ln not in P.INTAKE_SYSTEM_V31.split("\n")) + P.CRITERION_V4_DESC + \
+        M.model_fields["asked_items"].description + P.AskedItemV4.model_fields["term"].description
+    x = compact(added)
+    held = "".join(compact(c["q"]) for c in json.load(open("eval/heldout_phrasing_v3.json"))["cases"])
+    ov5 = sorted({x[k:k + 5] for k in range(len(x) - 4) if x[k:k + 5] in held})
+    seen, plan = {}, {}
+
+    class Fake:
+        def with_structured_output(self, schema, **kw):
+            seen["schema"], seen["kw"] = schema, kw
+            class I:
+                def invoke(self_, msgs):
+                    seen["system"] = msgs[0].content
+                    last = [m.content for m in msgs if getattr(m, "type", "") == "human"][-1]
+                    return {"parsed": schema(query_type="필터해석", needs_skin_type=False, rewritten_question=last,
+                                             asked_items=[P.AskedItemV4(term=t, criterion=c) for t, c in plan[last]]),
+                            "raw": None, "parsing_error": None}
+            return I()
+    old = (L.get_llm, P.INTAKE_PROMPT_TAG, P.INTAKE_SYSTEM)
+    L.get_llm = lambda *a, **k: Fake()
+    P.INTAKE_PROMPT_TAG, P.INTAKE_SYSTEM = "v4", P.INTAKE_SYSTEM_V4
+    A._V1_CACHE.clear()
+    try:
+        q1 = "가나다 누리하게 남아요?"
+        plan[q1] = [("누리하게 남아요", "보습")]
+        r1 = A.extract_needs_v1({"messages": [HumanMessage(content=q1, id="v4a")]})
+        q2 = "가나다 부루룩해?"
+        plan[q2] = [("부루룩해", "7개 밖")]
+        r2 = A.extract_needs_v1({"messages": [HumanMessage(content=q2, id="v4b")]})
+        q3 = "가나다 쿠쿠해?"
+        plan[q3] = [("지어낸 말", "보습")]
+        r3 = A.extract_needs_v1({"messages": [HumanMessage(content=q3, id="v4c")]})
+        q4 = "가나다 바르면 볼이 잔뜩 말라?"        # 0단계 활용형 맞춤과 함께
+        plan[q4] = [("볼이 잔뜩 마르나", "보습")]     # AI 쪽 말끝 3글자 (A안 상한)
+        r4 = A.extract_needs_v1({"messages": [HumanMessage(content=q4, id="v4d")]})
+        sys_sent = seen.get("system", "")
+        sch_used, kw_used = seen.get("schema"), seen.get("kw", {})
+    finally:
+        L.get_llm, P.INTAKE_PROMPT_TAG, P.INTAKE_SYSTEM = old
+        A._V1_CACHE.clear()
+    m2 = M(query_type="필터해석", needs_skin_type=False, rewritten_question="x",
+           asked_items=[P.AskedItemV4(term="부루룩해", criterion="7개 밖"), P.AskedItemV4(term="누리하게", criterion="보습")])
+    ok = {"스냅샷: v4 칸 = 7개 (needs · other_needs · asked_terms 없음)": list(sch["properties"]) == [
+              "query_type", "needs_skin_type", "skin_type", "skin_tone", "products_mentioned", "rewritten_question", "asked_items"],
+          "스냅샷: asked_items 필수 · 항목 = term · criterion, criterion은 7개 + '7개 밖'": "asked_items" in sch["required"]
+          and list(item["properties"]) == ["term", "criterion"]
+          and item["properties"]["criterion"]["enum"] == ["보습", "발림성", "자극없음", "산뜻함", "백탁없음", "밀림없음", "번들거림없음", "7개 밖"],
+          "criterion 설명에 7개 기준 뜻이 하나씩 · 밀림없음 = 위에 올린 화장": all(f"{k} = " in P.CRITERION_V4_DESC for k in
+              ["보습", "발림성", "자극없음", "산뜻함", "백탁없음", "밀림없음", "번들거림없음"]) and "위에 올린 화장" in P.CRITERION_V4_DESC,
+          "strict 변환 됨 · v4는 strict로 부름": strict_ok is True and "v4" in P.INTAKE_STRICT_TAGS,
+          "v4 글: requested · quote · other_needs 안내 없음, 'OO 없는' 형식 예 없음": not any(w in v4 for w in ["requested", "quote", "other_needs", '"OO 없는 선크림"']),
+          "v4 글: 발림성 / 산뜻함 경계 · term 말끝 그대로 안내": "발림성과 산뜻함:" in v4 and "말끝 · 높임말을 바꾸지 않음" in v4,
+          "v4에서 새로 쓴 글: held-out v3와 5글자 겹침 0": not ov5,
+          "가짜 LLM: v4 스키마 · v4 글 · strict로 부름": sch_used is M and sys_sent == P.INTAKE_SYSTEM_V4 and kw_used.get("strict") is True,
+          "AI가 7개를 고른 표현 → 코드가 needs로": r1[0] == ["보습"] and r1[1] == ["누리하게 남아요"] and r1[2] == [],
+          "'7개 밖'을 고른 표현 → 코드가 other_needs로": r2[0] == [] and r2[2] == ["부루룩해"],
+          "질문에 없는 표현은 버림": r3[0] == [] and r3[2] == [],
+          "활용형만 바뀐 표현 → 원문 구간으로 맞춰 그 기준": r4[0] == ["보습"] and r4[1] == ["볼이 잔뜩 말라"],
+          "intake_inputs: v4는 빈 needs · other (고름으로만)": intake_inputs(m2, ["x"]) == ([], [], []),
+          "ai_other_terms: v4는 '7개 밖' 고름만": ai_other_terms(m2) == ["부루룩해"],
+          "워크플로 범위 판단이 v4 결과로 오류 없이 돎": isinstance(Nd._not_out_of_scope(m2, [], "가나다 부루룩해?"), str)}
+    check("질문 해석 v4 — 스키마 스냅샷 · strict · 가짜 LLM (15경우)", all(ok.values()), {**ok, "결과": [r1, r2, r3, r4], "겹침": ov5})
+
+
 if __name__ == "__main__":
+    part9()
     part8()
     part7()
     part6()

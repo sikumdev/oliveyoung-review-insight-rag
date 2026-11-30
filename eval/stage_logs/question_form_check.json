@@ -1,6 +1,60 @@
 {
  "results": [
   {
+   "name": "질문 해석 v4 — 스키마 스냅샷 · strict · 가짜 LLM (15경우)",
+   "ok": true,
+   "detail": {
+    "스냅샷: v4 칸 = 7개 (needs · other_needs · asked_terms 없음)": true,
+    "스냅샷: asked_items 필수 · 항목 = term · criterion, criterion은 7개 + '7개 밖'": true,
+    "criterion 설명에 7개 기준 뜻이 하나씩 · 밀림없음 = 위에 올린 화장": true,
+    "strict 변환 됨 · v4는 strict로 부름": true,
+    "v4 글: requested · quote · other_needs 안내 없음, 'OO 없는' 형식 예 없음": true,
+    "v4 글: 발림성 / 산뜻함 경계 · term 말끝 그대로 안내": true,
+    "v4에서 새로 쓴 글: held-out v3와 5글자 겹침 0": true,
+    "가짜 LLM: v4 스키마 · v4 글 · strict로 부름": true,
+    "AI가 7개를 고른 표현 → 코드가 needs로": true,
+    "'7개 밖'을 고른 표현 → 코드가 other_needs로": true,
+    "질문에 없는 표현은 버림": true,
+    "활용형만 바뀐 표현 → 원문 구간으로 맞춰 그 기준": true,
+    "intake_inputs: v4는 빈 needs · other (고름으로만)": true,
+    "ai_other_terms: v4는 '7개 밖' 고름만": true,
+    "워크플로 범위 판단이 v4 결과로 오류 없이 돎": true,
+    "결과": [
+     [
+      [
+       "보습"
+      ],
+      [
+       "누리하게 남아요"
+      ],
+      []
+     ],
+     [
+      [],
+      [],
+      [
+       "부루룩해"
+      ]
+     ],
+     [
+      [],
+      [],
+      []
+     ],
+     [
+      [
+       "보습"
+      ],
+      [
+       "볼이 잔뜩 말라"
+      ],
+      []
+     ]
+    ],
+    "겹침": []
+   }
+  },
+  {
    "name": "0단계 활용형 맞춤 align_term (9경우)",
    "ok": true,
    "detail": {

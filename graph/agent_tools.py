@@ -249,8 +249,9 @@ def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
         [SystemMessage(content=INTAKE_SYSTEM), SystemMessage(content=ctx), *msgs])
     r, raw = unpack_structured(r)      # 12-01: 파싱 전 원본 (실행 기록)
     texts = _texts(state)
-    needs, quotes = needs_from_breakdown(r.needs, texts)
-    out = refine_needs(needs, quotes, r.other_needs, _current_text(state),
+    from graph.needs import intake_inputs
+    needs, quotes, ai_other = intake_inputs(r, texts)      # 12-01 v4: needs · other_needs 칸 없음 → asked_items로
+    out = refine_needs(needs, quotes, ai_other, _current_text(state),
                        [p for p in r.products_mentioned if not is_reference_name(p)],
                        asked_terms=asked_of(r)[0], asked_choices=asked_of(r)[1])
     from graph.nodes import _valid_skin_type, _match_skin_type, _match_skin_tone
