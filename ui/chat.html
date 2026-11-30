@@ -66,6 +66,25 @@
 .oy .lr2 .tx { font-weight:700; width:70px; }
 .oy .lr2 .dot { flex:1; border-top:1px dashed #d9dde1; }
 .oy .lr2 .bd { font-size:12px; color:var(--muted); width:104px; text-align:right; white-space:nowrap; }
+.oy .hd { display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; }
+.oy .hd b { font-size:15px; font-weight:800; }
+.oy .tag { display:inline-block; font-size:10.5px; font-weight:700; color:var(--oy-deep); background:var(--oy-chip); border-radius:4px; padding:2px 6px; margin-left:6px; vertical-align:2px; }
+.oy .subsec { font-size:12px; font-weight:700; color:var(--muted); margin:14px 0 4px; }
+.oy .sec.ln { padding-bottom:8px; border-bottom:1px solid var(--line); margin-bottom:0; }
+.oy .sec .no { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:var(--gray); color:var(--body); font-size:11px; font-weight:800; }
+.oy .grp { margin:12px 0 0; padding-bottom:2px; } .oy .grp + .rv { border-top:none; }
+.oy .low { margin-top:10px; padding-top:8px; border-top:1px solid #d6ecd9; } .oy .low h5 { margin:0 0 4px; }
+.oy .low .q { font-size:13px; color:var(--ink); line-height:1.5; margin:4px 0 0; word-break:keep-all; }
+.oy .low .q small { display:block; font-size:11.5px; color:var(--muted); }
+/* 다른 기준 = 가로로 미는 칩 한 줄 (11-30 1-나 시안 3번), 오른쪽 끝 흐림 */
+.oy .v3wrap { position:relative; margin:0 -16px; }
+.oy .v3wrap::after { content:""; position:absolute; top:0; right:0; bottom:0; width:36px; background:linear-gradient(90deg,rgba(255,255,255,0),#fff); pointer-events:none; }
+.oy .v3row { display:flex; gap:6px; overflow-x:auto; padding:2px 16px 4px; white-space:nowrap; scrollbar-width:none; }
+.oy .v3row::-webkit-scrollbar { display:none; }
+.oy .v3row .cp { flex:none; display:flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:999px; padding:7px 12px; font-size:12.5px; }
+.oy .v3row .cp .nm { font-weight:700; color:var(--body); } .oy .v3row .cp b { font-weight:800; } .oy .v3row .cp .sl { color:var(--faint); }
+.oy .v3row .cp .b { font-weight:700; font-size:12px; }
+.oy .oyh .pr { display:flex; align-items:center; gap:8px; } .oy .oyh .pr svg { flex:none; } .oy .oyh .pn { margin:0; }
 .oy [hidden] { display:none !important; }
 </style>
 </head>
@@ -242,10 +261,43 @@ function rvItem(it, label) {
   const star = it.score != null ? `<span class="st5"><span>★</span> 별점 ${esc(it.score)}</span>` : '';
   return `<div class="rv"><div class="h">${vd}<span class="m">${esc(it.who || '')}</span>${star}</div><p>“${esc(it.quote || '(기준 문장을 찾지 못한 리뷰)')}”</p></div>`;
 }
-function askedCard(d, asked, byKey) {
-  const head = `<div class="oyh"><div class="score"><div class="st"><span>★</span><b>${esc(d.rating ?? '–')}</b></div>
+const headOf = (d) => `<div class="oyh"><div class="score"><div class="st"><span>★</span><b>${esc(d.rating ?? '–')}</b></div>
       <small>리뷰 ${(d.review_count || 0).toLocaleString()}개</small><span class="src" style="margin-top:4px">올영 전체</span></div>
-      <div><p class="pn">${TUBE} ${esc(d.name)}</p></div></div>`;
+      <div class="pr">${TUBE}<p class="pn">${esc(d.name)}</p></div></div>`;
+// 칭찬 · 불만 두 줄 (물은 기준 · 가장 많이 말한 기준이 같이 씀)
+const twoLines = (m) => m.pct == null
+  ? `<div class="rare">${m.mention ? `언급이 ${m.mention}건뿐이라 숫자를 내지 않았어요` : '이 기준을 말한 리뷰를 찾지 못했어요'}</div>`
+  : `<div class="lr"><span class="lb">칭찬</span><span class="tx g">${esc(goodText(m.label, m))}</span><span class="dot"></span><span class="cn">${m.pos_n ?? ''}건</span><span class="pc g">${m.pct}%</span></div>
+     <div class="lr"><span class="lb">불만</span><span class="tx b">${esc(badText(m.label, m))}</span><span class="dot"></span><span class="cn">${m.neg_n ?? ''}건</span><span class="pc b">${m.neg_pct ?? (100 - m.pct)}%</span></div>`;
+/* 기준 없이 물은 요약 (11-30 확정: 1-나 구조 + 시안 3번) — 가장 많이 말한 기준을 크게 → 다른 기준 칩 한 줄 → AI 총평 → 근거 리뷰 2개 → 자세히 보기 */
+function defaultCard(d, ev) {
+  const all = (d.stats || []).filter(m => m.pct != null);
+  const top = all[0], others = all.slice(1);
+  const byKey = Object.fromEntries((ev.rows || []).map(r => [r.key, r]));
+  const aiOk = (d.summary_status || (d.overall ? 'ok' : '')) === 'ok';
+  const lead = `<div class="hd"><b>${esc(top.label)}<span class="tag">가장 많이 말한 기준</span></b><span class="src">리뷰 ${(d.analyzed || 0).toLocaleString()}건 분석 · 언급 ${top.mention}건</span></div>${twoLines(top)}`;
+  const chips = others.length ? `<div class="subsec">다른 기준</div><div class="v3wrap"><div class="v3row">${others.map(m =>
+    `<span class="cp"><span class="nm">${esc(m.label)}</span><b class="g">${m.pct}%</b><span class="sl">·</span><span class="b">${m.neg_pct ?? (100 - m.pct)}%</span></span>`).join('')}</div></div>` : '';
+  const ai = aiOk && d.overall ? `<div class="aib"><div class="t"><span class="badge">AI</span><span>${esc(d.overall)}</span></div><div class="sub"><span class="src ai">AI 작성</span></div></div>` : '';
+  const topItems = byKey[top.need] ? [...byKey[top.need].visible, ...byKey[top.need].more] : [];
+  const first = [topItems.find(it => it.sentiment === 'positive'), topItems.find(it => it.sentiment === 'negative')].filter(Boolean);
+  const shown = new Set(first.map(it => it.id));
+  const shortEv = first.length ? `<div class="sec ln">근거 리뷰</div>${first.map(it => rvItem(it, top.label)).join('')}` : '';
+  const low = ev.low ? [...(ev.low.visible || []), ...(ev.low.more || [])] : [];
+  const lowHtml = low.length ? `<div class="low"><h5 class="bd">별점 3점 이하 불만</h5>${low.map(it => `<p class="q">“${esc(it.quote || '')}”<small>${esc([it.who, it.score != null ? `별점 ${it.score}` : ''].filter(Boolean).join(' · '))}</small></p>`).join('')}</div>` : '';
+  const pc = aiOk && ((d.pros && d.pros.length) || (d.cons && d.cons.length));
+  const aiul = pc || lowHtml ? `<div class="sec"><span class="no">1</span>${pc ? 'AI 리뷰 요약' : '별점 3점 이하 불만'}</div><div class="aiul">${pc ? `${d.pros && d.pros.length ? `<h5 class="gd">좋은 점</h5><ul>${d.pros.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${d.cons && d.cons.length ? `<h5 class="bd">아쉬운 점</h5><ul>${d.cons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}` : ''}${lowHtml}</div>` : '';
+  // 근거 리뷰 더 보기: 기준마다 묶음 (이미 보인 두 개는 뺌)
+  const groups = (ev.rows || []).map(r => {
+    const items = [...r.visible, ...r.more].filter(it => !shown.has(it.id));
+    return items.length ? `<div class="grp"><span class="lb">${esc(r.label)}</span></div>${items.map(it => rvItem(it, r.label)).join('')}` : '';
+  }).join('');
+  const moreEv = groups ? `<div class="sec"><span class="no">${aiul ? 2 : 1}</span>근거 리뷰 더 보기</div>${groups}` : '';
+  const detail = `<div class="detail" hidden>${aiul}${moreEv}<button class="more fold" type="button" data-fold>접기</button></div>`;
+  return `<div class="oy card">${headOf(d)}<div class="in">${lead}${chips}${ai}<div class="short-wrap">${shortEv}</div><button class="more" type="button" data-open>자세히 보기</button>${detail}</div></div>`;
+}
+function askedCard(d, asked, byKey) {
+  const head = headOf(d);
   const crit = asked.map(m => {
     const top = `<div class="crit"><b>${esc(m.label)}</b><span class="src">리뷰 ${(d.analyzed || 0).toLocaleString()}건 분석 · 언급 ${m.mention}건</span></div>`;
     if (m.pct == null) return top + `<div class="rare">${m.mention ? `언급이 ${m.mention}건뿐이라 숫자를 내지 않았어요` : '이 기준을 말한 리뷰를 찾지 못했어요'}</div>`;
@@ -282,6 +334,7 @@ function sumCard(d) {
     const focus = new Set(d.focus || []);
     const asked = (d.stats || []).filter(m => focus.has(m.need));
     if (ev.mode === 'asked' && asked.length) return askedCard(d, asked, byKey0);
+    if (ev.mode !== 'asked' && (d.stats || []).some(m => m.pct != null)) return defaultCard(d, ev);   // 기준 없이 물은 요약
   }
   const byKey = Object.fromEntries((ev.rows || []).map(r => [r.key, r]));
   const all = d.stats || [];
