@@ -103,6 +103,7 @@ def metric(goods_no: str, need: str) -> dict:
     pos_n = int(round(raw * mention)) if raw is not None else None
     return {"need": need, "label": n.label, "pos": pos, "pct": pct(pos), "mention": mention, "few": mention < FEW_MENTIONS,
             "pos_n": pos_n, "neg_n": (mention - pos_n) if pos_n is not None else None,
+            "label_pos": n.label_pos, "label_neg": n.label_neg,       # 11-30 칭찬 · 불만 줄 이름표
             "neg_pct": (100 - pct(pos)) if pos is not None else None,
             "basis": "미리 센 숫자", "avg": avg, "avg_pct": pct(avg)}
 

@@ -32,6 +32,16 @@ TONE_MIN = 20            # 내 피부톤 묶음 리뷰가 이보다 적으면 �
 TONE_GROUPS = {"쿨": ("B01", "B05"), "웜": ("B02", "B04", "B06"), "뉴트럴": ("B03",)}
 TONE_TO_GROUP = {"쿨톤": "쿨", "여름쿨": "쿨", "웜톤": "웜", "봄웜": "웜", "가을웜": "웜", "뉴트럴": "뉴트럴"}
 
+# 11-30 화면 결정: 확인 기준의 칭찬 줄 · 불만 줄 이름표 (판별 설명의 positive / negative에서 옴, olive_docs 확인 대기)
+ASPECT_LABELS = {
+    "흡수": ("빨리 스며들어요", "겉돌아요"),
+    "향": ("향이 거슬리지 않아요", "향이 강해요"),
+    "톤업": ("자연스럽게 화사해져요", "톤업이 아쉬워요"),
+    "지속력": ("오래 가요", "금방 지워져요"),
+    "눈시림": ("눈이 안 시려요", "눈이 시려요"),
+    "피지·유분": ("유분을 잡아 줘요", "유분이 많아요"),
+}
+
 ASPECT_DESC = {
     "흡수": "바른 뒤 피부에 빨리 스며드는지 (positive = 흡수 잘 됨 · 빨리 스며듦, negative = 겉돎 · 흡수 안 됨)",
     "피지·유분": "피지 · 유분 · 번들거림을 잡아 주는지 (positive = 번들거리지 않음 · 피지 조절, negative = 번들거림 · 유분 많음)",
@@ -326,6 +336,7 @@ def metric_of(per_goods: dict, goods_no: str, label: str) -> dict:
     return {"need": label, "label": label, "pos": (v["pos"] / m) if ok else None,
             "pct": pct(v["pos"] / m) if ok else None, "mention": m,
             "pos_n": v["pos"], "neg_n": m - v["pos"], "neg_pct": (100 - pct(v["pos"] / m)) if ok else None,   # 11-30 칭찬 · 불만
+            "label_pos": ASPECT_LABELS.get(label, ("", ""))[0], "label_neg": ASPECT_LABELS.get(label, ("", ""))[1],
             "few": m < 10, "instant": True, "rare": m < MIN_MENTION, "basis": "지금 판별한 숫자"}
 
 

@@ -202,6 +202,16 @@ def main():
           and f"칭찬 {m['pct']}%" in tools.metric_text(m) and f"불만 {100 - m['pct']}%" in tools.metric_text(m)
           and m["pos_n"] + m["neg_n"] == m["mention"] and m["neg_pct"] == 100 - m["pct"], tools.metric_text(m))
 
+    # 5-b. (11-30 화면 결정) 칭찬 · 불만 줄 이름표: 7개는 사전, 확인 기준은 ASPECT_LABELS, 서로 다르고 비지 않음
+    from graph.needs_lexicon import NEEDS as _N
+    from rag.instant import ASPECT_LABELS, ASPECT_DESC as _AD, metric_of
+    lab_ok = all(n.label_pos and n.label_neg and n.label_pos != n.label_neg for n in _N) \
+        and all(k in _AD and a and b and a != b for k, (a, b) in ASPECT_LABELS.items())
+    mm, mi = tools.metric(g, "백탁없음"), metric_of({g: {"pos": 3, "mention": 6}}, g, "향")
+    check("이름표: 7개 사전 · 확인 기준 칸이 다 있고, metric · metric_of가 넘김",
+          lab_ok and mm["label_neg"] == "하얗게 떠요" and mi["label_pos"] == ASPECT_LABELS["향"][0],
+          {"백탁": [mm["label_pos"], mm["label_neg"]], "향": [mi["label_pos"], mi["label_neg"]]})
+
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
     check("7개: '미리 센 숫자'", "미리 센 숫자" in out["notices"][0], out["notices"][0])
