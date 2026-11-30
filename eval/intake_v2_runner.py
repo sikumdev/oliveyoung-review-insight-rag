@@ -188,6 +188,7 @@ def main():
         out.append({"id": c["id"], "group": c["group"], "split": c["split"], "turns": c["turns"], "answer_key": c["answer"],
                     **s, "user_needs": t["values"].get("user_needs"), "other_needs": t["values"].get("other_needs"),
                     "asked_terms": t["values"].get("asked_terms"),      # 11-30: AI가 뽑은 물은 표현 그대로
+                    "asked_choices": t["values"].get("asked_choices"),   # 12-01 v3: 표현마다 고른 기준 (워크플로)
                     "build_skipped": BUILD_SKIPPED[n_skip:],
                     "skin": [t["values"].get("skin_type"), t["values"].get("skin_tone")], "ask": t.get("ask", ""),
                     "notices": (t["values"].get("tool_result") or {}).get("notices", []), "answer": (t.get("answer") or "")[:800]})

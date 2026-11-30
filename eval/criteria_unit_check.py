@@ -455,7 +455,7 @@ def main():
     from graph.prompts import INTAKE_SYSTEM
     tests = "".join(open(f).read() for f in ("eval/intake_cases.json", "eval/criteria_cases.json", "eval/heldout_cases.json",
                                               "eval/heldout_cases_v2.json", "eval/regression.py")).replace(" ", "")
-    block = INTAKE_SYSTEM[INTAKE_SYSTEM.find("그 기준의 반대쪽") if "그 기준의 반대쪽" in INTAKE_SYSTEM else INTAKE_SYSTEM.find("    주의:"):INTAKE_SYSTEM.find("- asked_terms")]   # v2: 불만 쪽 형식 예부터
+    block = INTAKE_SYSTEM[INTAKE_SYSTEM.find("그 기준의 반대쪽") if "그 기준의 반대쪽" in INTAKE_SYSTEM else INTAKE_SYSTEM.find("    주의:"):INTAKE_SYSTEM.find("- asked_")]   # v2: 불만 쪽 형식 예부터 (12-01: v3는 asked_items 줄까지)
     ex = [x for x in _re.findall(r'"([^"]+)"', block)]
     ex = [p.strip() for x in ex for p in x.split("·")]
     same = [x for x in ex if x.replace(" ", "") in tests]

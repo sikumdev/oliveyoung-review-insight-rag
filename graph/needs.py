@@ -154,12 +154,15 @@ def refine_needs(
     current_text: str,
     products: list[str] | None = None,
     asked_terms: list[str] | None = None,
+    asked_choices: list[tuple[str, str]] | None = None,
 ) -> tuple[list[str], list[str], list[str]]:
     """
     표현 사전으로 보충 · 정리 → (user_needs, quotes, other_needs)
     asked_terms (11-30): 질문에서 평가해 달라는 표현 전부(intake가 글자 그대로). 근거 검사(이번 말에 있음)를 통과한 것은
       7개(사전 ①) · 이미 다룬 기준이면 그대로 두고, 아무 데도 안 들어간 것은 other_needs에 넣음
       → 코드가 7개 / 저장된 기준 / 처음 보는 항목 / 알 수 없음으로 나눔 (graph/criteria.resolve). 물은 항목이 말없이 빠지지 않게
+    asked_choices (12-01, 질문 해석 v3): [(물은 표현, AI가 고른 기준 | '7개 밖')] — 근거 검사를 통과하고 사전 ②(7개 밖)
+      표현이 없는 표현에 7개 중 하나를 골랐으면 그 기준으로 (말투만 다른 표현이 7개 밖으로 새지 않게)
     current_text: 이번 사용자 메시지 (사전 보충은 이번 말에서만 찾는다)
     products: 언급한 제품 이름 — 찾기 전에 지움 ("달바 핑크 톤업"의 '톤업'은 기준이 아님)
     """
@@ -212,12 +215,26 @@ def refine_needs(
             others.append(h.raw)
 
     # ⑤ 물은 표현 전부 다루기 (11-30): 7개 · 기타 어디에도 안 들어간 표현은 기타로 (버리지 않음)
+    #   v3 (12-01): AI가 표현마다 고른 기준(asked_choices)이 7개 중 하나면 그 기준으로
+    from graph.needs_lexicon import NEEDS as _NEEDS
+    NEED_KEYS = {n.key for n in _NEEDS}
+    choice_of = {}
+    for term, crit in asked_choices or []:
+        choice_of[strip_product_names(term, products, current_text)] = crit
     for t in asked_terms or []:
         ct = compact((t or "").replace("선크림", ""))
         if not ct or ct not in compact(current_text) or is_skin_word_only(t) or _is_product_name(t, products) \
                 or REQUEST_ONLY.match(ct):
             continue          # 근거 검사: 이번 말에 글자 그대로 없거나, 피부 · 제품 이름이면 항목이 아님
         t_hits = find_hits(t, blank=products)
+        pick = choice_of.get(t)
+        # 사전 ②(7개 밖) 표현이 이 표현 안에 있으면 고름을 따르지 않음 — 질문 전체에서 찾은 것으로 봄 ('향'은 앞뒤 말이 있어야 잡힘)
+        other_in = any(h.kind == "other" for h in t_hits) or any(
+            h.kind == "other" and (compact(h.raw) in ct or ct in compact(h.raw)) for h in hits)
+        if pick in NEED_KEYS and not other_in:
+            if pick not in have:
+                pairs.append((pick, t)); have.add(pick)
+            continue
         if any(h.kind == "need" for h in t_hits):
             for h in t_hits:
                 if h.kind == "need" and h.key not in have:

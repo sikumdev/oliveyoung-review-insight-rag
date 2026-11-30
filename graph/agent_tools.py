@@ -228,7 +228,7 @@ def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
     """
     from graph.llm import get_llm
     from graph.needs import needs_from_breakdown
-    from graph.prompts import IntakeResult, INTAKE_SYSTEM, INTAKE_HUMAN_CONTEXT
+    from graph.prompts import INTAKE_SYSTEM, INTAKE_HUMAN_CONTEXT, intake_model, asked_of
     from graph.memory import is_reference_name
     from langchain_core.messages import SystemMessage
     # 12-01: 코드가 끼워 넣은 nudge · '(시스템)' 글은 사용자 말이 아님 → 질문 해석 LLM에 넘기지 않고, 캐시 열쇠도 실제 사용자 메시지로
@@ -241,12 +241,13 @@ def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
     ctx = INTAKE_HUMAN_CONTEXT.format(
         recommended_products=", ".join(f"{i}위 {n}" for i, n in enumerate(rec.get("names", []), 1)) or "없음",
         selected_products="없음", last_query_type="없음")
-    r: IntakeResult = get_llm().with_structured_output(IntakeResult).invoke(
+    r = get_llm().with_structured_output(intake_model()).invoke(
         [SystemMessage(content=INTAKE_SYSTEM), SystemMessage(content=ctx), *msgs])
     texts = _texts(state)
     needs, quotes = needs_from_breakdown(r.needs, texts)
     out = refine_needs(needs, quotes, r.other_needs, _current_text(state),
-                       [p for p in r.products_mentioned if not is_reference_name(p)], asked_terms=r.asked_terms)
+                       [p for p in r.products_mentioned if not is_reference_name(p)],
+                       asked_terms=asked_of(r)[0], asked_choices=asked_of(r)[1])
     from graph.nodes import _valid_skin_type, _match_skin_type, _match_skin_tone
     from rag.retriever import SKIN_TONE_MAP
     cur = _current_text(state)
@@ -254,7 +255,7 @@ def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
     _V1_SKIN[key] = (_valid_skin_type(r.skin_type) or _match_skin_type(cur),
                      r.skin_tone if r.skin_tone in SKIN_TONE_MAP and _match_skin_tone(cur) else _match_skin_tone(cur))
     _V1_CACHE[key] = out
-    _V1_ASKED[key] = list(r.asked_terms or [])      # 11-30 실행 기록용
+    _V1_ASKED[key] = asked_of(r)[0]      # 11-30 실행 기록용
     return out
 
 

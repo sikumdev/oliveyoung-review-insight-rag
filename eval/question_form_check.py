@@ -161,7 +161,68 @@ def part5():
     check("캐시 버그 재현: nudge가 붙은 두 질문이 섞이지 않음 (5경우, 가짜 LLM)", all(ok.values()), {**ok, "LLM이 받은 사용자 말": seen})
 
 
+def part6():
+    """12-01 질문 해석 v3 (말투 3단계): 물은 표현마다 기준을 고르는 칸(asked_items) — 가짜 LLM, 돈 0
+    지어낸 낱말('누리하게' 등)을 써서 사전 ①로는 안 잡히는 표현이 AI의 고름으로 7개에 들어가는지 확인"""
+    from langchain_core.messages import HumanMessage
+    import graph.llm as L
+    from graph import agent_tools as A
+    from graph import prompts as P
+    from graph.needs import refine_needs
+    from graph.needs_lexicon import find_hits
+    seen = {}
+    plan = {}
+
+    class Fake:
+        def with_structured_output(self, schema):
+            seen["schema"] = schema
+            class I:
+                def invoke(self_, msgs):
+                    seen["system"] = msgs[0].content
+                    last = [m.content for m in msgs if getattr(m, "type", "") == "human"][-1]
+                    return schema(query_type="필터해석", needs_skin_type=False, rewritten_question=last,
+                                  asked_items=[P.AskedItem(term=t, criterion=c) for t, c in plan[last]], other_needs=[])
+            return I()
+    old = L.get_llm
+    L.get_llm = lambda *a, **k: Fake()
+    A._V1_CACHE.clear()
+    try:
+        q1 = "닥터지 누리하게 남아?"
+        plan[q1] = [("누리하게 남아", "보습")]
+        r1 = A.extract_needs_v1({"messages": [HumanMessage(content=q1, id="v3a")]})
+        q2 = "닥터지 부루룩해?"
+        plan[q2] = [("부루룩해", "7개 밖")]
+        r2 = A.extract_needs_v1({"messages": [HumanMessage(content=q2, id="v3b")]})
+        q3 = "닥터지 쿠쿠해?"
+        plan[q3] = [("지어낸 말", "보습")]
+        r3 = A.extract_needs_v1({"messages": [HumanMessage(content=q3, id="v3c")]})
+    finally:
+        L.get_llm = old
+    # 사전 ②(7개 밖) 표현이 든 말에 AI가 7개를 골라도 끼워 맞추지 않음
+    other_word = next(w for w in ["향", "흡수", "지속력"] if any(h.kind == "other" for h in find_hits(w + " 어때")))
+    r4 = refine_needs([], [], [], f"닥터지 {other_word} 어때?", [], asked_terms=[other_word], asked_choices=[(other_word, "산뜻함")])
+    fields = list(P.IntakeResultV3.model_fields)
+    v3 = P.INTAKE_V3_RULES + P._V3_ASKED_HEAD
+    x = v3.replace(" ", "")
+    ban = ["땅겨", "개기름", "빨개", "얹히", "뭉개", "뒤집어", "때처럼"]
+    held = "".join(c["q"] for c in json.load(open("eval/heldout_phrasing_v2.json"))["cases"]).replace(" ", "")
+    ov = sorted({x[k:k + 6] for k in range(len(x) - 5) if x[k:k + 6] in held})
+    ok = {"운영 v3 · 구조화 칸 = IntakeResultV3": P.INTAKE_PROMPT_TAG == "v3" and seen.get("schema") is P.IntakeResultV3,
+          "asked_items가 other_needs · needs보다 먼저": fields.index("asked_items") < fields.index("other_needs") < fields.index("needs"),
+          "보내는 글에 v3 규칙 · asked_items 안내 (asked_terms 안내는 없음)": P.INTAKE_V3_RULES in seen.get("system", "")
+          and P._V3_ASKED_HEAD in seen.get("system", "") and P._V2_ASKED_HEAD not in seen.get("system", ""),
+          "AI가 7개를 고른 표현 → 그 기준 (사전에 없는 말이어도)": r1[0] == ["보습"] and r1[1] == ["누리하게 남아"] and r1[2] == [],
+          "'7개 밖'을 고른 표현 → other_needs": r2[0] == [] and r2[2] == ["부루룩해"],
+          "질문에 없는 표현은 버림 (근거 검사 그대로)": r3[0] == [] and r3[2] == [],
+          "사전 ② 표현에 7개를 골라도 끼워 맞추지 않음": r4[0] == [] and other_word in "".join(r4[2]),
+          "v2 그대로 (asked_terms 칸 · 글)": "asked_terms" in P.IntakeResult.model_fields and P._V2_ASKED_HEAD in P.INTAKE_SYSTEM_V2,
+          "v3 새 글: 금지어 없음 · 새 held-out과 6글자 겹침 0": not [w for w in ban if w in x] and not ov}
+    check("질문 해석 v3 — 물은 표현마다 기준 고르기 (9경우, 가짜 LLM)", all(ok.values()),
+          {**ok, "결과": [r1, r2, r3, r4], "사전 ② 낱말": other_word, "겹침": ov})
+
+
 if __name__ == "__main__":
+    part6()
     part5()
     part4()
     part3()

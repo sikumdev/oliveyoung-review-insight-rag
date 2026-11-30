@@ -77,6 +77,46 @@ class IntakeResult(BaseModel):
 
 
 
+# ── 질문 해석 v3 (12-01 말투 3단계 · 사용자 결정): 물은 표현마다 {7개 중 하나 | 7개 밖}을 먼저 고르는 출력 ──────────
+#   v2까지는 other_needs(7개 밖)를 needs보다 먼저 쓰게 해, 7개 기준을 다른 말투로 물은 표현이 7개 밖으로 새는 일이 남음
+#   → 물은 표현마다 하나씩 고르게 함 (코드가 그 고름을 needs · other_needs에 반영, 근거 검사 · 사전 정리는 그대로)
+CRITERION_CHOICES = Literal["보습", "발림성", "자극없음", "산뜻함", "백탁없음", "밀림없음", "번들거림없음", "7개 밖"]
+
+
+class AskedItem(BaseModel):
+    term: str = Field(description="물은 표현 (이번 사용자 말 글자 그대로)")
+    criterion: CRITERION_CHOICES = Field(description="그 표현이 가리키는 기준: 7개 중 하나, 어디에도 해당하지 않으면 '7개 밖'")
+
+
+def _intake_v3_model():
+    from pydantic import create_model
+    fields = {}
+    for name, f in IntakeResult.model_fields.items():
+        if name == "asked_terms":       # 같은 자리(other_needs · needs 앞)에 표현마다 고르는 칸
+            fields["asked_items"] = (list[AskedItem], Field(
+                description="반드시 채워 낼 칸 (없으면 []). 이번 사용자 말에서 평가해 달라는 표현마다 {term: 글자 그대로, "
+                            "criterion: 7개 중 하나 | '7개 밖'}. 표현마다 먼저 고르고, needs · other_needs는 이 고름과 같게"))
+            continue
+        fields[name] = (f.annotation, f)
+    return create_model("IntakeResultV3", **fields)
+
+
+IntakeResultV3 = _intake_v3_model()
+
+
+def intake_model():
+    """지금 질문 해석 버전의 구조화 출력 모델 (v3부터 asked_items)"""
+    return IntakeResultV3 if INTAKE_PROMPT_TAG == "v3" else IntakeResult
+
+
+def asked_of(r) -> tuple[list[str], list[tuple[str, str]]]:
+    """구조화 출력 → (물은 표현 목록, [(표현, 고른 기준)]) — v1 · v2(asked_terms) · v3(asked_items) 모두"""
+    items = getattr(r, "asked_items", None)
+    if items is not None:
+        return [i.term for i in items], [(i.term, i.criterion) for i in items]
+    return list(getattr(r, "asked_terms", []) or []), []
+
+
 class NeedsOnlyResult(BaseModel):
     """되묻기 답에서 원하는 기준만 뽑을 때 (intake와 같은 필드 구조)"""
     asked_terms: list[str] = Field(description="반드시 채워 낼 칸 (물은 항목이 없으면 빈 목록 []). 이번 사용자 말에서 평가해 달라는 항목 표현을 글자 그대로 전부 — "
@@ -242,10 +282,24 @@ INTAKE_SYSTEM_V2 = (INTAKE_SYSTEM_TEMPLATE
                     .replace(_V1_STRICT_LINE, INTAKE_NARROW)
                     .replace("{synonyms}", prompt_synonyms(neg=True)))
 assert INTAKE_NEG_RULE in INTAKE_SYSTEM_V2 and INTAKE_NARROW in INTAKE_SYSTEM_V2
-INTAKE_PROMPT_VERSIONS = {"v1": INTAKE_SYSTEM_V1, "v2": INTAKE_SYSTEM_V2}
+# v3 (12-01 말투 3단계): 구어 · 활용 꼴 = 같은 기준, 기준에 바른 뒤 피부에 나타나는 결과까지, 산뜻함 / 번들거림 없음 경계,
+#   물은 표현마다 기준을 고르는 칸(asked_items). 옛 말투 held-out 실패 낱말 · 새 held-out 문항 낱말은 쓰지 않음 (단위 시험이 확인)
+INTAKE_V3_RULES = """    같은 뜻을 구어 · 된소리 · 줄임 꼴이나 활용만 다르게 말해도 같은 기준입니다 (형식 예: 'OO해' · 'OO하네' · '완전 OO' 모두 OO의 기준)
+    기준은 바르는 느낌뿐 아니라 바른 뒤 피부에 나타나는 결과도 포함합니다
+      보습 = 시간이 지나 피부가 마르거나 각질이 일어남 / 자극없음 = 피부가 붉어지거나 뾰루지가 남
+      백탁없음 = 얼굴빛이 허옇게 바뀌어 보임 / 밀림없음 = 위에 올린 화장이 들뜨거나 밀려 나옴
+      번들거림없음 = 시간이 지나 얼굴에 기름기가 돌아 번들거림 (피지 포함)
+    산뜻함과 번들거림없음: 산뜻함은 바른 직후의 질감(무겁거나 끈적이지 않음), 번들거림없음은 시간이 지나 기름기가 도는지"""
+_V2_ASKED_HEAD = "- asked_terms (반드시 채움, 없으면 []): 이번 사용자 말에서 평가해 달라는 항목 표현을 글자 그대로 전부 (7개 기준인지 따지지 말고 전부)"
+_V3_ASKED_HEAD = ("- asked_items (반드시 채움, 없으면 []): 이번 사용자 말에서 평가해 달라는 항목 표현을 글자 그대로 전부 모으고,\n"
+                  "    표현마다 criterion을 7개 중 하나 또는 '7개 밖'에서 고릅니다. needs · other_needs는 이 고름과 같게 채웁니다")
+INTAKE_SYSTEM_V3 = INTAKE_SYSTEM_V2.replace(INTAKE_NEG_RULE, INTAKE_NEG_RULE + "\n" + INTAKE_V3_RULES).replace(_V2_ASKED_HEAD, _V3_ASKED_HEAD)
+assert INTAKE_V3_RULES in INTAKE_SYSTEM_V3 and _V3_ASKED_HEAD in INTAKE_SYSTEM_V3
+INTAKE_PROMPT_VERSIONS = {"v1": INTAKE_SYSTEM_V1, "v2": INTAKE_SYSTEM_V2, "v3": INTAKE_SYSTEM_V3}
 INTAKE_PROMPT_NOTES = {"v1": "11-30까지 운영 글",
-                       "v2": "v1 + 불만 쪽을 물어도 그 기준(형식 예 2) · 불만 쪽 표현 가족 · 끼워 맞추기 주의는 7개 밖 범주와 헷갈릴 때만 (운영 기본, 11-30)"}
-INTAKE_PROMPT_TAG = os.environ.get("INTAKE_PROMPT_TAG", "v2")
+                       "v2": "v1 + 불만 쪽을 물어도 그 기준(형식 예 2) · 불만 쪽 표현 가족 · 끼워 맞추기 주의는 7개 밖 범주와 헷갈릴 때만 (11-30)",
+                       "v3": "v2 + 구어 · 활용 꼴 = 같은 기준 · 바른 뒤 피부 결과까지 · 산뜻함 / 번들거림 경계 · 물은 표현마다 기준 고르기(asked_items) (운영 기본, 12-01)"}
+INTAKE_PROMPT_TAG = os.environ.get("INTAKE_PROMPT_TAG", "v3")
 INTAKE_SYSTEM = INTAKE_PROMPT_VERSIONS[INTAKE_PROMPT_TAG]
 
 # 대화 이력은 메시지 객체로 직접 언패킹(*state["messages"][-6:])해서 전달

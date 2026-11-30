@@ -16,6 +16,8 @@ from langgraph.types import interrupt
 from graph.state import GraphState
 from graph.prompts import (
     IntakeResult,
+    intake_model,
+    asked_of,
     ProductsExtractResult,
     BatchInsightResult,
     GenerateResult,
@@ -59,7 +61,7 @@ def intake_node(state: GraphState) -> dict:
                 "needs_carried": False, "products_mentioned": [], "turn": state.get("turn", 0) + 1,
                 "last_query_type": state.get("query_type", "")}
     llm            = get_llm()
-    structured_llm = llm.with_structured_output(IntakeResult)
+    structured_llm = llm.with_structured_output(intake_model())      # 12-01: v3부터 asked_items
     rec_last       = (state.get("last_results") or {}).get("recommend") or {}
     # 기억 범위(MEMORY_TURNS) 안의 추천만 문맥으로 넘김 — 오래된 결과를 LLM이 채워 넣지 않게
     fresh          = state.get("turn", 0) + 1 - rec_last.get("turn", -99) <= MEMORY_TURNS
@@ -74,7 +76,7 @@ def intake_node(state: GraphState) -> dict:
     )
 
 
-    result: IntakeResult = structured_llm.invoke([
+    result = structured_llm.invoke([
         SystemMessage(content=INTAKE_SYSTEM),
         SystemMessage(content=context_msg),  # 컨텍스트 주입
         *history,                            # 대화 이력 그대로 언패킹 (최근 5턴)
@@ -109,7 +111,7 @@ def intake_node(state: GraphState) -> dict:
     current_text = user_texts[-1] if user_texts else ""
     user_needs, quotes, other_needs = refine_needs(
         user_needs, quotes, result.other_needs, current_text, result.products_mentioned,
-        asked_terms=result.asked_terms,
+        asked_terms=asked_of(result)[0], asked_choices=asked_of(result)[1],
     )
     query_type = result.query_type
     # 질문에 브랜드 · 제품 이름이 있으면 추천보다 제품 확정이 먼저 (에이전트와 같은 규칙, 11-28)
@@ -163,7 +165,8 @@ def intake_node(state: GraphState) -> dict:
     done(sid, "🧭", "추천 · 요약 · 비교에 해당하지 않아요" if query_type == "기타" else "조건 확인 · " + (" · ".join(cond) or "조건 없음"))
     return {
         **needs_state,
-        "asked_terms":        list(result.asked_terms or []),     # 11-30 실행 기록용
+        "asked_terms":        asked_of(result)[0],                # 11-30 실행 기록용
+        "asked_choices":      [list(x) for x in asked_of(result)[1]],   # 12-01 v3: 표현마다 고른 기준 (실행 기록용)
         "query_type":         query_type,
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,
