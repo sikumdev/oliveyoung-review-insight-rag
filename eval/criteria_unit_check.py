@@ -254,10 +254,40 @@ def main():
     _ovs = sorted({_r[k:k + 6] for k in range(len(_r) - 5) if any(_r[k:k + 6] in q for q in _qs2)})
     nt = SP.numbers_text([tools.metric(g, "백탁없음"), {"label": "가나", "pct": None}])
     sp_ok = {"v2 = v1 + 규칙 · 숫자 칸": s2.startswith(SP.texts("v1")[0]) and SP.NUMBER_RULES in s2 and "{numbers}" in h2,
-             "운영 기본 v2": SP.DEFAULT_TAG == "v2", "불만 30% 이상 규칙": "30%" in SP.NUMBER_RULES,
+             "v2 보관": SP.texts("v2")[0].endswith(SP.NUMBER_RULES), "불만 30% 이상 규칙": "30%" in SP.NUMBER_RULES,
              "숫자 칸 글 (숫자 없는 기준은 뺌)": nt.startswith("- 백탁 없음: 칭찬 ") and "불만" in nt and "가나" not in nt,
              "6글자 겹침 없음": not _ovs}
     check("요약 글 프롬프트 v2 (5경우)", all(sp_ok.values()), {**sp_ok, "숫자 칸 예": nt, "겹침": _ovs})
+    # 5-f. (11-30) v3: focus도 숫자 방향 — 가짜 LLM으로 실제로 넘기는 글 · 구조화 칸을 잡아 확인
+    import graph.llm as _L
+    seen3 = {}
+
+    class _FakeLLM:
+        def with_structured_output(self, schema):
+            seen3["schema"] = schema
+
+            class _I:
+                def invoke(self_, msgs):
+                    seen3["msgs"] = msgs
+                    raise RuntimeError("가짜 LLM (요청 안 보냄)")
+            return _I()
+    _old_get = _L.get_llm
+    _L.get_llm = lambda *a, **k: _FakeLLM()
+    try:
+        tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
+    finally:
+        _L.get_llm = _old_get
+    _sys3 = seen3["msgs"][0].content if seen3.get("msgs") else ""
+    _hum3 = seen3["msgs"][-1].content if seen3.get("msgs") else ""
+    _src5 = open("eval/check_summary_vs_numbers.py").read().replace(" ", "")
+    _r3 = SP.FOCUS_RULE.replace(" ", "")
+    _ov3 = sorted({_r3[k:k + 6] for k in range(len(_r3) - 5) if any(_r3[k:k + 6] in q for q in _qs2) or _r3[k:k + 6] in _src5})
+    v3 = {"운영 기본 v3": SP.DEFAULT_TAG == "v3", "v3 = v2 + focus 규칙": SP.texts("v3")[0] == SP.texts("v2")[0] + "\n" + SP.FOCUS_RULE,
+          "실제 보내는 글에 focus 규칙 · 숫자 칸": SP.FOCUS_RULE in _sys3 and "기준별 칭찬 · 불만" in _hum3,
+          "구조화 칸 focus 설명 = v3 설명": seen3.get("schema") is not None and seen3["schema"].model_fields["focus"].description == SP.FOCUS_DESC_V3,
+          "v1 · v2 구조화 칸은 그대로": SP.result_model("v2").model_fields["focus"].description != SP.FOCUS_DESC_V3,
+          "형식 예가 시험 문항 · 확인 5문항과 6글자 겹침 없음": not _ov3}
+    check("요약 글 프롬프트 v3 — focus도 숫자 방향 (6경우, 가짜 LLM)", all(v3.values()), {**v3, "겹침": _ov3})
 
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")

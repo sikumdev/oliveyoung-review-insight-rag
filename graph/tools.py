@@ -1143,7 +1143,7 @@ def summarize(
         sp, summary_prompt_ref = SP.get_prompt()
         sv = {"name": meta["name"], "question": question, "focus": focus_txt, "condition": condition,
               "reviews": reviews_txt or "(리뷰 없음)", "numbers": SP.numbers_text(focus_metrics + rest[:4])}
-        w: SummaryWriteResult = get_llm().with_structured_output(SummaryWriteResult).invoke(
+        w: SummaryWriteResult = get_llm().with_structured_output(SP.result_model(SP.current_tag())).invoke(
             sp.format_messages(**{k: v for k, v in sv.items() if k in sp.input_variables}))
         focus_line, pros, cons, others, overall = w.focus, w.pros, w.cons, w.others, w.overall
         summary_status = "ok"

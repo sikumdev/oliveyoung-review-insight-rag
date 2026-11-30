@@ -12,7 +12,7 @@ import os
 from langchain_core.prompts import ChatPromptTemplate
 
 NAME = "olyoung-summary-write"
-DEFAULT_TAG = "v2"
+DEFAULT_TAG = "v3"
 NEG_MUST = 30          # 불만이 이 % 이상인 기준은 아쉬운 점에 반드시 (설계 값)
 
 NUMBER_RULES = f"""- 아래 '기준별 칭찬 · 불만'은 코드가 센 숫자입니다. 이 숫자와 반대되는 말은 쓰지 않습니다
@@ -25,17 +25,42 @@ NUMBERS_HUMAN = """
 {numbers}"""
 
 
+# v3 (11-30 사용자 결정): focus(물은 기준 한두 문장)에도 숫자 규칙 — v2에서 총평 · 아쉬운 점은 맞았지만 focus가
+#   '백탁이 없어서'(불만 47%) · '약간 있지만'(불만 72%)처럼 숫자와 반대 · 줄여 말함 (eval/stage_logs/check_summary_vs_numbers.json)
+FOCUS_RULE = f"""- focus(물은 기준 문장)는 코드가 센 그 기준의 칭찬 · 불만 숫자와 같은 방향으로 씁니다
+  불만이 {NEG_MUST}% 이상이면 불만을 먼저 쓰고, '없다 · 거의 없다 · 약간'처럼 숫자와 반대되거나 줄여 말하는 표현은 쓰지 않습니다
+  칭찬 · 불만이 비슷하면 둘 다 있다고 씁니다
+  (형식 예: 칭찬 40% · 불만 60%인 기준 → "○○가 아쉽다는 리뷰가 더 많고, 괜찮다는 리뷰도 있어요")"""
+FOCUS_DESC_V3 = ("물은 기준이 있으면: 그 기준에 대한 리뷰 반응 1~2문장. 코드가 센 그 기준의 칭찬 · 불만 숫자와 같은 방향으로 "
+                 f"(불만 {NEG_MUST}% 이상이면 불만 먼저, '없다 · 거의 없다 · 약간'처럼 반대되거나 줄여 말하지 않음, 비슷하면 둘 다). 없으면 빈 문자열")
+
+
+def result_model(version: str):
+    """버전마다 구조화 출력 모델 (v3부터 focus 칸 설명이 다름 — v1 · v2는 graph/prompts.SummaryWriteResult 그대로)"""
+    from pydantic import Field
+    from graph.prompts import SummaryWriteResult
+    if version in ("v1", "v2"):
+        return SummaryWriteResult
+
+    class SummaryWriteResultV3(SummaryWriteResult):
+        focus: str = Field(default="", description=FOCUS_DESC_V3)
+    return SummaryWriteResultV3
+
+
 def texts(version: str) -> tuple[str, str]:
     from graph.prompts import SUMMARY_WRITE_SYSTEM, SUMMARY_WRITE_HUMAN
     if version == "v1":
         return SUMMARY_WRITE_SYSTEM, SUMMARY_WRITE_HUMAN
     if version == "v2":
         return SUMMARY_WRITE_SYSTEM + "\n" + NUMBER_RULES, SUMMARY_WRITE_HUMAN + NUMBERS_HUMAN
+    if version == "v3":
+        return SUMMARY_WRITE_SYSTEM + "\n" + NUMBER_RULES + "\n" + FOCUS_RULE, SUMMARY_WRITE_HUMAN + NUMBERS_HUMAN
     raise KeyError(version)
 
 
 VERSION_NOTES = {"v1": "11-30까지 운영 글 (숫자 없음)",
-                 "v2": "v1 + 기준별 칭찬 · 불만 숫자, 숫자와 반대되는 말 금지, 불만 30% 이상 기준은 아쉬운 점에 반드시 (운영 기본, 11-30)"}
+                 "v2": "v1 + 기준별 칭찬 · 불만 숫자, 숫자와 반대되는 말 금지, 불만 30% 이상 기준은 아쉬운 점에 반드시 (11-30)",
+                 "v3": "v2 + focus(물은 기준 문장)도 숫자와 같은 방향 · 불만 30% 이상이면 불만 먼저 · 반대 · 줄여 말하기 금지, focus 칸 설명도 (운영 기본, 11-30)"}
 
 
 def local(version: str) -> ChatPromptTemplate:
@@ -48,6 +73,10 @@ def _sha(version: str) -> str:
 
 
 _CACHE: dict = {}
+
+
+def current_tag() -> str:
+    return os.environ.get("SUMMARY_PROMPT_TAG", DEFAULT_TAG)
 
 
 def get_prompt() -> tuple[ChatPromptTemplate, str]:
