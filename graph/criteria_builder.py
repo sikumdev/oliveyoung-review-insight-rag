@@ -168,7 +168,7 @@ def n_finish(st: BuildState) -> dict:
         if r:
             # 재사용 기록 (차단 없음): 결과 · 운영 로그 둘 다
             try:
-                stats = C.reuse_stats(st["raw"], r)
+                stats = C.reuse_stats(st["raw"], r, d.get("anchors"))
             except Exception as e:          # 기록 실패가 답을 막지 않게
                 stats = {"error": str(e)[:200]}
             rec = {"raw": st["raw"], **base["judge"], "reuse": stats, "prompt_ref": base["prompt_ref"], "dry_run": bool(st.get("dry_run"))}

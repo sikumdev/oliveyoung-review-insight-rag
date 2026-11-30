@@ -400,7 +400,8 @@ def snippets_text(sn: dict) -> str:
 
 
 # 꾸미는 말 · 서술어 꼴 끝 글자 (한국어 활용 어미의 일반 꼴 — 주제어 후보에서 뒤로 미룸, 빼지는 않음)
-PREDICATE_TAIL = ("한", "운", "된", "던", "해", "돼", "져", "게", "고", "워", "진", "린", "른", "쁜", "픈", "는", "은")
+PREDICATE_TAIL = ("한", "운", "된", "던", "해", "돼", "져", "게", "고", "워", "진", "린", "른", "쁜", "픈", "는", "은",
+                  "여", "어", "아", "요", "까", "니")      # 묻는 꼴 끝 ('보여' · '나아' · '돼요' …) — 11-30 '매끈해 보여'에서 '보여'를 잡던 것
 # 재사용(same_as) 기록 (11-30 olive_docs 결정 5 (나), 차단 없음): 핵심어 든 리뷰에서 기존 기준 X가 얼마나 같이 나오나
 #   10개 라벨 열 = reviews 열 (산뜻함 · 보습 · 자극없음 · 백탁없음 · 밀림없음 · 발림성 · 번들거림없음 = 지금 7개,
 #   non_sticky · longevity · no_eye_irritation = v1 라벨 그대로 남은 열)
@@ -408,12 +409,12 @@ REUSE_COLS = ["fresh", "non_sticky", "moisture", "mild", "no_whitecast", "no_pil
               "spreadability", "non_oily"]
 
 
-def reuse_stats(raw: str, resolved: dict) -> dict:
+def reuse_stats(raw: str, resolved: dict, anchors: list[str] | None = None) -> dict:
     """same_as로 고른 기존 기준 X → {핵심어, n, X 라벨 수, lift, 상대 lift, X 순위, lift 1위 열} (DB만, LLM 없음)
     매칭은 공백 제거(compact) 부분 문자열 하나로 통일. 핵심어는 review_snippets와 같은 고르기"""
     from graph.needs_lexicon import NEEDS_BY_KEY
     corpus_ids = _corpus_ids()
-    w = review_snippets(raw, "", n=1)["word"]
+    w = review_snippets(raw, "", n=1, anchors=anchors)["word"]      # AI가 낸 주제어가 있으면 먼저
     hit = {i for i, c in corpus_ids if w and w in c}
     total = len(corpus_ids) or 1
     conn = _conn()

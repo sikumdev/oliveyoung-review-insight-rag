@@ -528,16 +528,16 @@
    "ok": true,
    "detail": {
     "reuse": {
-     "word": "",
-     "n": 0,
+     "word": "다크닝",
+     "n": 48,
      "x": "보습",
-     "x_labels": 0,
-     "lift": 0.0,
-     "rel_lift": null,
-     "x_rank": 3,
+     "x_labels": 23,
+     "lift": 1.27,
+     "rel_lift": 0.87,
+     "x_rank": 4,
      "of": 10,
-     "top": "fresh",
-     "top_lift": 0.0
+     "top": "longevity",
+     "top_lift": 4.36
     },
     "dry_run judge": {
      "target": "피부 속 수분",
