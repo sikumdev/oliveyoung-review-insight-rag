@@ -1,0 +1,22 @@
+{
+ "name": "v32_dev_intake_wf",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--split",
+  "dev",
+  "--no-build",
+  "--out",
+  "eval/stage_logs/v32_dev_intake_workflow.json"
+ ],
+ "usd": 0.10867,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 687492,
+   "output": 9251,
+   "usd": 0.10867
+  }
+ },
+ "error": null
+}
