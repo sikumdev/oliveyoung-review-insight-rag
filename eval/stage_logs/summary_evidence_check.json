@@ -624,6 +624,9 @@
      "label": "향",
      "kind": "instant",
      "cat": "향",
+     "aspect": "향",
+     "spec": null,
+     "words": [],
      "pos": 4,
      "neg": 1,
      "rare": false

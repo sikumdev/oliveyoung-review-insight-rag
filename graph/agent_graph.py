@@ -113,6 +113,9 @@ AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 �
 - status가 "ask"면: question을 그대로 사용자에게 전하고 턴을 끝내세요. 다른 도구를 부르지 마세요.
 - rejected는 기록용입니다. 사용자에게 말하지 마세요 (필요하면 인자를 고쳐 다시 부르세요).
 - status가 "wrong_tool"이면 지시대로 다른 도구를 부르세요.
+- status가 "need_criterion"이면: 처음 보는 기준입니다. 그 기준을 세는 게 질문에 필요하면 기준마다 build_criterion(사용자 표현 그대로)을
+  부른 뒤 같은 요약 · 비교 도구를 다시 부르세요. 필요 없으면 같은 도구를 바로 다시 부르세요 (그 기준만 빼고 계산합니다).
+  build_criterion은 이때만 부르세요. 기준 단어 · 설명은 도구 안에서 정하니 인자는 사용자 표현 하나뿐입니다.
 - 결과에는 block 번호가 있습니다. 최종 답변에서 표 · 순위 · 숫자는 직접 쓰지 말고 [[블록:번호]] 자리표시만 쓰세요.
   코드가 자리표시를 완성된 블록으로 바꿉니다.
 
@@ -216,7 +219,12 @@ class ToolGuardMiddleware(AgentMiddleware):
         state = request.state
         call = request.tool_call
         sig = (call["name"], json.dumps(call.get("args", {}), sort_keys=True, ensure_ascii=False))
-        earlier = [c for c in _tool_calls_this_turn(state) if c["id"] != call["id"]]
+        # need_criterion(처음 보는 기준 알림)으로 끝난 호출은 계산하지 않았으므로 다시 불러도 됨 (11-30 기준 만들기)
+        retry_ok = set()
+        for m in state.get("messages", []):
+            if getattr(m, "type", "") == "tool" and '"need_criterion"' in str(m.content):
+                retry_ok.add(getattr(m, "tool_call_id", ""))
+        earlier = [c for c in _tool_calls_this_turn(state) if c["id"] != call["id"] and c["id"] not in retry_ok]
         if any((c["name"], json.dumps(c.get("args", {}), sort_keys=True, ensure_ascii=False)) == sig for c in earlier):
             return _tool_msg(call, {"status": "duplicate", "지시": "같은 도구를 같은 인자로 이미 불렀어요. 앞 결과의 블록을 쓰세요."})
         user = next((m.content for m in reversed(state.get("messages", []))

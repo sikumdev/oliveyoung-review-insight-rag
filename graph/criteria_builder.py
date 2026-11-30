@@ -1,0 +1,187 @@
+"""
+graph/criteria_builder.py
+기준 만들기 도구 (11-30 사용자 결정) — 겉은 함수(도구) 하나, 안은 작은 LangGraph 서브그래프. 워크플로 · 에이전트가 같이 씀
+
+  ① draft  (LLM): 기준 이름 · 같은 뜻의 기존 기준(same_as) · 단어 묶음(칭찬 쪽 · 불만 쪽, 줄기) · 판별 설명 3칸 · 제외 낱말
+  ② check  (코드): 한 글자 / 30개 제품 전체 리뷰의 10% 넘게 걸림 / 제품 · 브랜드 이름 조각 / 기존 7개 기준 단어와 겹침
+                   단어마다 걸린 건수 · 문장 2~3개 (graph/criteria.check_words)
+  ③ fix    (LLM): 걸린 단어와 문장을 보고 고침 → ② (최대 MAX_FIX번)
+  ④ finish (코드):
+       same_as가 기존 기준이면 그걸 씀 (새로 만들지 않음)
+       usable=false면 "리뷰로 알 수 없는 조건"
+       MAX_FIX번 뒤에도 걸린 단어가 있으면 코드가 그 단어를 뺌 → 남은 단어가 없으면 저장하지 않고 "아직 세지 못하는 기준"
+       저장: graph/criteria.save (열쇠 = 정규화한 이름, 같은 기준은 다시 만들지 않음, 묶음 · 설명이 바뀌면 버전 올림)
+  단계 수는 코드가 정함 (메인 에이전트는 "처음 보는 기준이면 이 도구를 부를지"만 판단)
+  LLM을 부르는 곳은 draft_llm · fix_llm 두 함수 (단위 시험에서 바꿔 끼움)
+"""
+from __future__ import annotations
+
+from typing import TypedDict
+
+from pydantic import BaseModel, Field
+
+MAX_FIX = 2
+
+
+class CriterionDraft(BaseModel):
+    usable: bool = Field(description="써 보고 느끼는 것이라 리뷰로 셀 수 있으면 true")
+    same_as: str = Field(default="", description="뜻이 같은 기존 기준 이름 (없으면 빈 문자열)")
+    name: str = Field(description="짧은 명사 기준 이름")
+    pos_words: list[str] = Field(default_factory=list, description="칭찬 쪽 표현 줄기")
+    neg_words: list[str] = Field(default_factory=list, description="불만 쪽 표현 줄기")
+    exclude: list[str] = Field(default_factory=list, description="찾을 단어를 품지만 다른 뜻인 낱말")
+    desc_pos: str = Field(default="", description="칭찬으로 볼 리뷰")
+    desc_neg: str = Field(default="", description="불만으로 볼 리뷰")
+    desc_none: str = Field(default="", description="말 안 함으로 볼 리뷰")
+
+
+class WordsFix(BaseModel):
+    pos_words: list[str]
+    neg_words: list[str]
+    exclude: list[str] = Field(default_factory=list)
+
+
+class BuildState(TypedDict, total=False):
+    raw: str
+    question: str
+    products: list[str]
+    draft: dict
+    check: dict
+    fixes: int
+    history: list
+    prompt_ref: str
+    result: dict
+
+
+# ── LLM 두 함수 (단위 시험에서 바꿔 끼움) ─────────────────────────────────────────
+
+def draft_llm(raw: str, question: str, products: list[str], existing: list[str]) -> tuple[CriterionDraft, str]:
+    from graph.llm import get_criteria_llm
+    from graph.criteria_prompts import get_prompt, DRAFT_NAME
+    p, ref = get_prompt(DRAFT_NAME)
+    msgs = p.format_messages(raw=raw, question=question or raw, products=", ".join(products[:6]),
+                             existing=", ".join(existing))
+    return get_criteria_llm().with_structured_output(CriterionDraft).invoke(msgs), ref
+
+
+def fix_llm(draft: dict, check: dict) -> tuple[WordsFix, str]:
+    from graph.llm import get_criteria_llm
+    from graph.criteria_prompts import get_prompt, FIX_NAME
+    p, ref = get_prompt(FIX_NAME)
+    msgs = p.format_messages(name=draft["name"], pos_words=draft["pos_words"], neg_words=draft["neg_words"],
+                             exclude=draft.get("exclude", []), total=check["total"], problems=problems_text(check))
+    return get_criteria_llm().with_structured_output(WordsFix).invoke(msgs), ref
+
+
+def problems_text(check: dict) -> str:
+    lines = []
+    for w in check["flagged"]:
+        i = check["words"][w]
+        ex = " / ".join(f"“{x}”" for x in i["examples"][:3])
+        lines.append(f"- '{w}' ({'칭찬' if i['side'] == 'pos' else '불만'} 쪽): {', '.join(i['problems'])} · 걸린 리뷰 {i['hits']}건"
+                     + (f" · 예: {ex}" if ex else ""))
+    return "\n".join(lines)
+
+
+# ── 노드 ────────────────────────────────────────────────────────────────────────
+
+def n_draft(st: BuildState) -> dict:
+    from graph import criteria as C
+    d, ref = draft_llm(st["raw"], st.get("question", ""), st.get("products", []), C.existing_names())
+    return {"draft": d.model_dump(), "fixes": 0, "prompt_ref": ref, "history": [{"step": "draft", "draft": d.model_dump()}]}
+
+
+def n_check(st: BuildState) -> dict:
+    from graph import criteria as C
+    d = st["draft"]
+    ch = C.check_words(d["pos_words"], d["neg_words"], d.get("exclude"))
+    return {"check": ch, "history": st.get("history", []) + [
+        {"step": "check", "flagged": ch["flagged"], "hits": {w: i["hits"] for w, i in ch["words"].items()}}]}
+
+
+def n_fix(st: BuildState) -> dict:
+    fx, ref = fix_llm(st["draft"], st["check"])
+    d = {**st["draft"], "pos_words": fx.pos_words, "neg_words": fx.neg_words, "exclude": fx.exclude}
+    return {"draft": d, "fixes": st.get("fixes", 0) + 1, "prompt_ref": st.get("prompt_ref", "") + f" + {ref}",
+            "history": st.get("history", []) + [{"step": "fix", "pos_words": fx.pos_words, "neg_words": fx.neg_words}]}
+
+
+def n_finish(st: BuildState) -> dict:
+    from graph import criteria as C
+    from graph.llm import CRITERIA_MODEL
+    d, ch = st["draft"], st.get("check") or {"flagged": [], "words": {}}
+    base = {"raw": st["raw"], "fixes": st.get("fixes", 0), "history": st.get("history", []), "prompt_ref": st.get("prompt_ref", "")}
+    if d.get("same_as"):
+        r = C.resolve_name(d["same_as"])
+        if r:
+            return {"result": {**base, "status": "reused", "resolved": r, "name": r["label"]}}
+    if not d.get("usable", True):
+        return {"result": {**base, "status": "unknowable", "name": d.get("name") or st["raw"]}}
+    dropped = list(ch["flagged"])
+    pos = [w for w in d["pos_words"] if w not in dropped]
+    neg = [w for w in d["neg_words"] if w not in dropped]
+    if not pos and not neg:
+        return {"result": {**base, "status": "failed", "name": d.get("name") or st["raw"], "dropped": dropped}}
+    saved = C.save({**d, "pos_words": pos, "neg_words": neg}, st["raw"], st.get("fixes", 0), dropped,
+                   st.get("prompt_ref", ""), CRITERIA_MODEL)
+    return {"result": {**base, "status": "saved", "name": saved["name"], "dropped": dropped,
+                       "resolved": C.resolve_name(saved["name"])}}
+
+
+def _after_draft(st: BuildState) -> str:
+    d = st["draft"]
+    return "finish" if (d.get("same_as") or not d.get("usable", True)) else "check"
+
+
+def _after_check(st: BuildState) -> str:
+    if not st["check"]["flagged"] or st.get("fixes", 0) >= MAX_FIX:
+        return "finish"
+    return "fix"
+
+
+_GRAPH = None
+
+
+def subgraph():
+    global _GRAPH
+    if _GRAPH is None:
+        from langgraph.graph import StateGraph, END
+        g = StateGraph(BuildState)
+        g.add_node("draft", n_draft)
+        g.add_node("check", n_check)
+        g.add_node("fix", n_fix)
+        g.add_node("finish", n_finish)
+        g.set_entry_point("draft")
+        g.add_conditional_edges("draft", _after_draft, {"check": "check", "finish": "finish"})
+        g.add_conditional_edges("check", _after_check, {"fix": "fix", "finish": "finish"})
+        g.add_edge("fix", "check")
+        g.add_edge("finish", END)
+        _GRAPH = g.compile()
+    return _GRAPH
+
+
+def build(raw: str, question: str = "", products: list[str] | None = None) -> dict:
+    """
+    기준 만들기 도구 → {"status": "saved"|"reused"|"failed"|"unknowable"|"exists", "name", "resolved"(resolve 결과), ...}
+    이미 7개 · 저장된 기준이면 만들지 않음 (status "exists")
+    """
+    from graph import criteria as C
+    r = C.resolve(raw)
+    if r["layer"] != "처음":
+        return {"status": "exists", "raw": raw, "name": r["label"], "resolved": r}
+    out = subgraph().invoke({"raw": raw, "question": question, "products": products or []})
+    return out["result"]
+
+
+def notice(res: dict) -> str:
+    """도구 결과 → 답 맨 위 안내 (저장 · 재사용은 셈 결과 안내가 따로 붙으므로 없음)"""
+    if res["status"] == "failed":
+        return f"{_q(res['raw'])} 아직 세지 못하는 기준이에요. 리뷰에서 찾을 단어를 정하지 못했어요."
+    if res["status"] == "unknowable":
+        return f"{_q(res['raw'])} 써 보고 느끼는 것이 아니라 리뷰로는 알 수 없어요."
+    return ""
+
+
+def _q(w: str) -> str:
+    from graph.josa import josa
+    return josa(w, "은/는", True)

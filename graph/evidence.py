@@ -13,7 +13,7 @@ graph/evidence.py
   기준을 물음 (mode "asked") — 미리 집계한 기준 · 즉석 판별 기준 똑같이
     기준마다: 칭찬 1~2 + 불만 1~2 보이게, 나머지 더 보기. 합쳐서 ASKED_TOTAL 안에서 칭찬 : 불만은 실제 비율대로
     (불만 · 칭찬이 실제로 있으면 비율로 0이 나와도 1개는 둠)
-    즉석 판별인데 그 단어가 든 리뷰가 5건 미만: 판정하지 않음 + 그 몇 건을 그대로 보여 줌 (mode 그대로, row.rare)
+    7개 밖 기준인데 언급(칭찬 + 불만)이 5건 미만: 숫자 없음 + 필터(단어)에 걸린 리뷰 전부를 그대로 (row.rare, 11-30 문턱 하나)
   조건 사다리: 요약 조건(피부타입+피부톤 → 피부타입 → 전체)에서 고르고, 모자라면 다음 칸으로 넓혀 채움
               (리뷰마다 쓴 사람의 피부타입 · 피부톤을 같이 붙임)
   같은 표시 안의 순서: 기준 단어가 든 문장이 있고 → 그 문장이 짧고(10~80자) → 최근 것
@@ -98,10 +98,10 @@ def _stat_rows(goods_no, col, sentiment, st, tn, exclude):
     return _q(f"SELECT {_BASE} FROM reviews r WHERE {' AND '.join(where)} ORDER BY r.created_at DESC LIMIT {CAND}", params)
 
 
-def _instant_rows(goods_no, cat, sentiment, st, tn, exclude):
+def _instant_rows(goods_no, cat, sentiment, st, tn, exclude, aspect=""):
     from rag.instant import TONE_GROUPS, TONE_TO_GROUP
     from rag.retriever import SKIN_TONE_NAME
-    where, params = ["x.aspect = %s", "x.sentiment = %s", "r.goods_no = %s"], [cat, sentiment, goods_no]
+    where, params = ["x.aspect = %s", "x.sentiment = %s", "r.goods_no = %s"], [aspect or cat, sentiment, goods_no]
     if st:
         where.append("r.skin_type = %s"); params.append(st)
     if tn:
@@ -171,7 +171,7 @@ def _visible_n(n: int) -> int:
 def pick(goods_no: str, rungs: list, criteria: list[dict], asked: bool, low: bool) -> dict:
     """
     criteria: [{"key", "label", "kind": "stat"|"instant", "col"(stat) | "cat"(instant),
-                "pos": 칭찬 수 또는 긍정 비율의 분자, "neg": 불만 수, "rare": 즉석 판별 단어 리뷰 5건 미만}]
+                "pos": 칭찬 수 또는 긍정 비율의 분자, "neg": 불만 수, "rare": 언급 5건 미만 (MIN_MENTION)}]
     rungs: 요약 조건부터 시작하는 사다리 [(피부타입 코드, 피부톤 코드, 설명)]
     → {"mode", "rows": [{key, label, kind, rare, visible: [ev], more: [ev]}], "low": {visible, more}}
     """
@@ -179,29 +179,30 @@ def pick(goods_no: str, rungs: list, criteria: list[dict], asked: bool, low: boo
     rows = []
     per = DEFAULT_PER if not asked else max(ASKED_TOTAL // max(len(criteria), 1), ASKED_MIN_PER)
     for c in criteria:
-        words = words_for([c["key"] if c["kind"] == "stat" else c["cat"]])
+        words = tuple(c.get("words") or ()) if c.get("spec") else words_for([c["key"] if c["kind"] == "stat" else c["cat"]])
         if c["kind"] == "stat":
             def fetch(sent, col=c["col"]):
                 return lambda st, tn, ex: _stat_rows(goods_no, col, sent, st, tn, ex)
         else:
-            def fetch(sent, cat=c["cat"]):
-                return lambda st, tn, ex: _instant_rows(goods_no, cat, sent, st, tn, ex)
+            def fetch(sent, cat=c["cat"], asp=c.get("aspect") or c["cat"]):
+                return lambda st, tn, ex: _instant_rows(goods_no, cat, sent, st, tn, ex, aspect=asp)
         row = {"key": c["key"], "label": c["label"], "kind": c["kind"], "rare": bool(c.get("rare")),
                "visible": [], "more": []}
         if c.get("rare"):
-            # 즉석 판별 · 단어가 든 리뷰 5건 미만: 판정하지 않고 그 몇 건을 그대로 (라벨이 있으면 칭찬/불만 표시)
+            # 언급 5건 미만: 숫자 없이 필터에 걸린 리뷰를 그대로 (라벨이 있으면 칭찬/불만 표시)
             from rag.instant import matching_reviews
-            ids = [r["id"] for r in matching_reviews(c["cat"], [goods_no])]
+            asp = c.get("aspect") or c["cat"]
+            ids = [r["id"] for r in matching_reviews(asp, [goods_no], spec=c.get("spec"))]
             if ids:
                 got = _q(f"""SELECT {_BASE}, x.sentiment FROM reviews r LEFT JOIN review_aspects_extra x
                              ON x.review_id = r.id::text AND x.aspect = %s WHERE r.id::text = ANY(%s)
-                             ORDER BY r.created_at DESC""", (c["cat"], ids))
+                             ORDER BY r.created_at DESC""", (asp, ids))
                 for r in got:
                     if r["id"] in seen:
                         continue
                     seen.add(r["id"])
                     s = r["sentiment"] if r.get("sentiment") in SENT_WORD else None
-                    row["visible"].append(_ev(r, c["key"], s, best_quote(r["content"], words), "단어가 든 리뷰 전부"))
+                    row["visible"].append(_ev(r, c["key"], s, best_quote(r["content"], words), "필터에 걸린 리뷰 전부"))
             rows.append(row)
             continue
         if asked:

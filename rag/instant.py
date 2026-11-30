@@ -187,13 +187,15 @@ class BatchJudgment(BaseModel):
     items: list[OneJudgment]
 
 
-def _judge_batch(aspect: str, batch: list[dict]) -> list[tuple[str, str]]:
+def _judge_batch(aspect: str, batch: list[dict], spec: dict | None = None) -> list[tuple[str, str]]:
+    """spec(AI가 만든 기준, graph/criteria.spec_of)이 있으면 그 이름 · 설명으로. 공통 규칙은 코드가 뒤에 붙임"""
     from graph.llm import get_judge_llm
     from data.relabel_v2 import COMMON_RULE
+    name, desc = (spec["name"], spec["desc"]) if spec else (aspect, ASPECT_DESC.get(aspect, aspect))
     text = "\n".join(f"[{i}] {' '.join(r['content'].split())[:300]}" for i, r in enumerate(batch))
     res: BatchJudgment = get_judge_llm().with_structured_output(BatchJudgment).invoke([
         {"role": "system", "content":
-            f"선크림 리뷰마다 기준 '{aspect}'에 대해 판별하세요: {ASPECT_DESC.get(aspect, aspect)}\n"
+            f"선크림 리뷰마다 기준 '{name}'에 대해 판별하세요: {desc}\n"
             "그 기준에 대해 좋다는 말이면 positive, 나쁘다는 말이면 negative, 그 기준 얘기가 아니거나 판단할 수 없으면 none. "
             "모든 리뷰 번호에 하나씩.\n" + COMMON_RULE},
         {"role": "human", "content": text},
@@ -202,8 +204,22 @@ def _judge_batch(aspect: str, batch: list[dict]) -> list[tuple[str, str]]:
     return [(batch[i]["id"], got.get(i, "none")) for i in range(len(batch))]
 
 
-def matching_reviews(aspect: str, goods_nos: list[str], words: list[str] | None = None) -> list[dict]:
-    """대상 제품에서 그 기준 단어가 든 리뷰 전부 (judge와 요약 근거 리뷰가 같이 씀 — 11-30에 judge에서 떼어 냄)"""
+def matching_reviews(aspect: str, goods_nos: list[str], words: list[str] | None = None,
+                     spec: dict | None = None) -> list[dict]:
+    """대상 제품에서 그 기준 단어가 든 리뷰 전부 = 필터 (judge와 요약 근거 리뷰가 같이 씀 — 11-30에 judge에서 떼어 냄)
+    spec(AI가 만든 기준)이면: 공백을 지운 글에서 제외 낱말을 지우고 단어를 찾음"""
+    if spec:
+        from graph.needs import compact
+        ws = [compact(w) for w in spec["words"] if len(compact(w)) >= 2]
+        ex = sorted((compact(x) for x in spec.get("exclude", []) if compact(x)), key=len, reverse=True)
+        out = []
+        for r in _all_reviews(goods_nos):
+            c = compact(r["content"])
+            for e in ex:
+                c = c.replace(e, " ")
+            if any(w in c for w in ws):
+                out.append(r)
+        return out
     words = words if words is not None else search_words(aspect)
     if aspect in COMPACT_MATCH:
         import re as _re
@@ -215,7 +231,7 @@ def matching_reviews(aspect: str, goods_nos: list[str], words: list[str] | None 
             if _has_word(r["content"], words, EXCLUDE_WORDS.get(aspect, []))]
 
 
-def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
+def judge(aspect: str, goods_nos: list[str], on_progress=None, spec: dict | None = None) -> dict:
     """
     즉석 판별 → {"aspect", "per_goods": {goods_no: {pos, mention, word_reviews, tones: {묶음: {pos, mention}}}},
                  "judged_now": 이번에 LLM으로 판별한 리뷰 수, "reviews": 단어가 든 리뷰 수, "seconds"}
@@ -223,8 +239,8 @@ def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
     """
     t0 = time.time()
     ensure_tables()
-    words = search_words(aspect)
-    reviews = matching_reviews(aspect, goods_nos, words)
+    words = spec["words"] if spec else search_words(aspect)
+    reviews = matching_reviews(aspect, goods_nos, words, spec=spec)
     done = _judged(aspect, [r["id"] for r in reviews])
     todo = [r for r in reviews if r["id"] not in done]
     if on_progress:
@@ -232,7 +248,7 @@ def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
     if todo:
         batches = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
         with ThreadPoolExecutor(max_workers=WORKERS) as ex:
-            results = list(ex.map(lambda b: _safe_batch(aspect, b), batches))
+            results = list(ex.map(lambda b: _safe_batch(aspect, b, spec), batches))
         rows = [(rid, s) for res in results for rid, s in res]   # 실패한 묶음은 [] → 저장 안 함, 다음 호출에서 다시 판별
         gmap = {r["id"]: r["goods_no"] for r in todo}
         conn = get_conn()
@@ -241,7 +257,7 @@ def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
                 from psycopg2.extras import execute_values
                 execute_values(cur, """INSERT INTO review_aspects_extra (review_id, goods_no, aspect, sentiment, source)
                                        VALUES %s ON CONFLICT (review_id, aspect) DO NOTHING""",
-                               [(rid, gmap[rid], aspect, s, "즉석") for rid, s in rows])
+                               [(rid, gmap[rid], aspect, s, "AI기준" if spec else "즉석") for rid, s in rows])
             conn.commit()
         finally:
             conn.close()
@@ -264,12 +280,12 @@ def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
             "seconds": round(time.time() - t0, 1), "words": words}
 
 
-def _safe_batch(aspect, batch):
+def _safe_batch(aspect, batch, spec=None):
     """3번 실패하면 [] (11-30 고침: 전에는 묶음 20건을 전부 'none'으로 돌려주고 그게 저장돼 계속 재사용됐음.
     data/relabel_v2.py처럼 실패한 묶음은 저장하지 않고, 다음 호출에서 그 리뷰만 다시 판별)"""
     for attempt in range(3):
         try:
-            return _judge_batch(aspect, batch)
+            return _judge_batch(aspect, batch, spec)
         except Exception:
             time.sleep(1 + attempt)
     return []
@@ -302,7 +318,7 @@ def metric_of(per_goods: dict, goods_no: str, label: str) -> dict:
     m = v["mention"]
     return {"need": label, "label": label, "pos": (v["pos"] / m) if m >= MIN_MENTION else None,
             "pct": pct(v["pos"] / m) if m >= MIN_MENTION else None, "mention": m,
-            "few": m < 10, "instant": True, "rare": m < MIN_MENTION}
+            "few": m < 10, "instant": True, "rare": m < MIN_MENTION, "basis": "지금 판별한 숫자"}
 
 
 def tone_metric(per_goods: dict, goods_no: str, skin_tone: str) -> dict | None:

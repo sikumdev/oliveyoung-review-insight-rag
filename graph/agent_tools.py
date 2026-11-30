@@ -414,6 +414,42 @@ def _stop(runtime, status: str, instruction: str) -> Command:
         {"status": status, "지시": instruction}, ensure_ascii=False), tool_call_id=runtime.tool_call_id)]})
 
 
+NEED_CRITERION_INSTRUCTION = ("처음 보는 기준이 있어요: {raws}. 이 기준을 세려면 build_criterion 도구를 기준마다 부른 뒤, "
+                              "같은 도구를 다시 부르세요. 세지 않아도 되면 같은 도구를 다시 부르면 그 기준만 빼고 계산합니다.")
+
+
+def _this_turn_statuses(st) -> list[str]:
+    """이번 사용자 말 뒤에 나온 도구 결과의 status 목록"""
+    out = []
+    for m in reversed(st.get("messages", [])):
+        if getattr(m, "type", "") == "human" and getattr(m, "id", "") != "nudge" and not str(m.content).startswith("(시스템)"):
+            break
+        if getattr(m, "type", "") == "tool":
+            try:
+                out.append(json.loads(m.content).get("status", ""))
+            except Exception:
+                pass
+    return out
+
+
+def _unknown_criteria(cond) -> list[str]:
+    """처음 보는 7개 밖 기준 (LLM 없음 — graph/criteria.resolve)"""
+    from graph import criteria as C
+    if cond["needs_state"].get("needs_carried"):
+        return []
+    return [o for o in cond["needs_state"].get("other_needs", []) if C.resolve(o)["layer"] == "처음"]
+
+
+def _ask_criterion(runtime, st, cond):
+    """처음 보는 기준이 있고 이번 턴에 아직 안 알렸으면 → 계산하지 않고 에이전트에게 알림 (한 턴에 한 번)"""
+    raws = _unknown_criteria(cond)
+    if raws and "need_criterion" not in _this_turn_statuses(st):
+        return Command(update={"messages": [ToolMessage(content=json.dumps(
+            {"status": "need_criterion", "criteria": raws, "지시": NEED_CRITERION_INSTRUCTION.format(raws=", ".join(raws))},
+            ensure_ascii=False), tool_call_id=runtime.tool_call_id)]})
+    return None
+
+
 def _recommend_only(st) -> bool:
     """추천을 묻는 말 · 제품 없이 조건만 물은 말인데 사용자가 제품 이름을 말하지 않음
     → 요약 · 비교 도구로 돌려 쓰지 않음 (11-28 추천 제거, "지성 유저들은 뭘 좋아해?"에 summarize("지성")을 부르던 것)"""
@@ -598,9 +634,12 @@ def compare_products(
     if len(goods) < 2:   # 안전망: 비교할 제품이 모자라면 계산하지 않음
         return _plain(runtime, cond, "not_found", "비교할 제품을 두 개 알려주세요.")
     ns = cond["needs_state"]
+    ask = _ask_criterion(runtime, st, cond)
+    if ask:
+        return ask
     res = T.compare(goods_nos=goods, needs=ns.get("user_needs", []), other_needs=ns.get("other_needs", []),
                     skin_type=cond["skin_type"], skin_tone=cond["skin_tone"], question=_current_text(st),
-                    skin_type_note=cond["skin_type_note"], extra_notices=r["notices"])
+                    skin_type_note=cond["skin_type_note"], extra_notices=r["notices"], build_unknown=False)
     d = res.get("data", {})
     summary = {"tool": "compare", "products": d.get("products", []),
                "verdicts": [{"기준": x["axis"], "판정": x["verdict"], "우세": x.get("winner_name", "")} for x in d.get("rows", [])]}
@@ -615,10 +654,13 @@ def compare_products(
 def _summarize_one(runtime, st, cond, goods_no, notices):
     from graph.nodes import _product_name
     ns = cond["needs_state"]
+    ask = _ask_criterion(runtime, st, cond)
+    if ask:
+        return ask
     res = T.summarize(goods_no=goods_no, skin_type=cond["skin_type"], skin_tone=cond["skin_tone"],
                       needs=ns.get("user_needs", []), other_needs=ns.get("other_needs", []),
                       question=_current_text(st), asked_now=not ns.get("needs_carried", False),
-                      skin_type_note=cond["skin_type_note"], extra_notices=notices)
+                      skin_type_note=cond["skin_type_note"], extra_notices=notices, build_unknown=False)
     d = res.get("data", {})
     summary = {"tool": "summarize", "product": {"goods_no": goods_no, "name": d.get("name")},
                "condition": d.get("condition")}
@@ -674,5 +716,32 @@ def summarize_product(
     return _summarize_one(runtime, st, cond, g, r["notices"])
 
 
+# ── 도구 4: 기준 만들기 (11-30) ──────────────────────────────────────────────
+
+@tool
+def build_criterion(
+    runtime: ToolRuntime,
+    expression: Annotated[str, "사용자가 말한 기준 표현 그대로 (예: '커버', '다크닝', '각질 부각')"],
+) -> Command:
+    """처음 보는 기준(7개 · 저장된 기준이 아닌 것)을 리뷰에서 셀 수 있게 만든다. 단어 묶음 · 판별 설명은 이 도구 안에서
+    AI가 만들고 코드가 검사 · 저장한다(단계 수는 코드가 정함). 요약 · 비교 도구가 need_criterion을 돌려줬을 때만 부른다."""
+    from graph import criteria_builder as B
+    st = runtime.state
+    said = compact(" ".join(_texts(st)))
+    if not compact(expression) or compact(expression) not in said:
+        return _stop(runtime, "rejected", "사용자 말에 없는 기준이에요. 이 기준은 만들지 말고 요약 · 비교 도구를 다시 부르세요.")
+    _status(f"'{expression}' 기준을 만드는 중…", "🧩", sid="crit:" + expression)
+    res = B.build(expression, _current_text(st), [])
+    _status("", "🧩", done=f"'{expression}' 기준 " + {"saved": "만들어 저장", "reused": f"→ 기존 '{res.get('name')}'",
+                                                      "exists": "이미 있음", "failed": "만들지 못함",
+                                                      "unknowable": "리뷰로 알 수 없음"}.get(res["status"], res["status"]),
+            sid="crit:" + expression)
+    summary = {"status": "criterion_" + res["status"], "name": res.get("name"), "fixes": res.get("fixes", 0),
+               "지시": "이제 요약 · 비교 도구를 다시 부르세요." if res["status"] in ("saved", "reused", "exists")
+               else "이 기준은 셀 수 없어요. 요약 · 비교 도구를 다시 부르면 이 기준은 안내만 붙습니다."}
+    return Command(update={"messages": [ToolMessage(content=json.dumps(summary, ensure_ascii=False),
+                                                    tool_call_id=runtime.tool_call_id)]})
+
+
 # 추천 도구는 뺌 (11-28 추천 기능 제거) — recommend_sunscreen 함수는 기록 · 비교용으로 남김
-AGENT_TOOLS = [compare_products, summarize_product]
+AGENT_TOOLS = [compare_products, summarize_product, build_criterion]

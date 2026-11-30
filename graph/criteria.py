@@ -1,0 +1,294 @@
+"""
+graph/criteria.py
+7개 밖 기준 — 하나의 길 (11-30 사용자 결정)
+
+  층 나누기 (resolve, LLM 없음)
+    "7개"   : 기준 7개 (사전 ① — intake needs로 이미 빠지지만, 표현이 7개에 해당하면 그걸 씀)
+    "저장"  : 저장된 기준 — 확인해 둔 5개(흡수 · 향 · 톤업 · 지속력 · 눈시림, 사전 ②) + AI가 만들어 저장한 것(criteria_defs)
+    "안내"  : 리뷰로 알 수 없는 조건 (사전 ②의 판별 불가 범주 — 가격 · 자차 종류 · 워터프루프 · SPF · 배송·구매 · 성분). 도구 안 부름
+    "처음"  : 처음 보는 기준 → 기준 만들기 도구(graph/criteria_builder.py)
+  "저장"은 모두 같은 길로 셈: 단어 묶음 → 그 제품 리뷰 필터(전부) → AI가 20건씩 칭찬 · 불만 · 말 안 함 → 코드가 셈 → 저장
+    (rag/instant.judge — 확인해 둔 5개는 aspect 이름 그대로, AI 기준은 'ai:{열쇠}@v{버전}' — 버전이 바뀌면 이전 판별을 안 씀)
+  언급(칭찬 + 불만) 5건 이상이면 숫자, 미만이면 숫자 없이 필터에 걸린 리뷰만 (rag/retriever.MIN_MENTION)
+
+  저장소: criteria_defs (열쇠 = 정규화한 기준 이름). 같은 기준은 다시 만들지 않음(별칭으로 찾음)
+"""
+from __future__ import annotations
+
+import json
+import re
+from functools import lru_cache
+
+from graph.needs import compact
+
+TABLE = "criteria_defs"          # 단위 시험은 다른 이름으로 바꿔 씀
+COVERAGE_MAX = 0.10              # 단어가 30개 제품 전체 리뷰의 10% 넘게 걸리면 문제
+NAME_SHARE_MAX = 0.5             # 단어가 걸린 리뷰의 절반 넘게가 제품 · 브랜드 이름 속이면 "이름 조각"
+# 30개 제품 밖에서 리뷰에 자주 나오는 브랜드 (이름 조각 검사용 — 예: '피지' → 피지오겔)
+OTHER_BRANDS = ("피지오겔", "라로슈포제", "아벤느", "세타필", "유세린", "바이오더마", "이니스프리", "토리든", "비오레",
+                "마녀공장", "에스트라", "닥터자르트", "라네즈", "설화수", "헤라", "아이오페", "미샤", "클리오", "에뛰드",
+                "스킨푸드", "닥터지", "라운드랩", "달바", "구달", "아누아", "풀리", "메디힐", "넘버즈인", "피지오")
+
+
+def key_of(name: str) -> str:
+    """정규화한 기준 이름 (공백 · 문장부호를 지운 소문자)"""
+    return compact(name or "")
+
+
+# ── 저장소 ─────────────────────────────────────────────────────────────────────
+
+def _conn():
+    from rag.retriever import get_conn
+    return get_conn()
+
+
+def ensure_table():
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"""CREATE TABLE IF NOT EXISTS {TABLE} (
+                key TEXT PRIMARY KEY, name TEXT NOT NULL, aliases TEXT NOT NULL DEFAULT '[]',
+                pos_words TEXT NOT NULL, neg_words TEXT NOT NULL, exclude TEXT NOT NULL DEFAULT '[]',
+                desc_pos TEXT NOT NULL, desc_neg TEXT NOT NULL, desc_none TEXT NOT NULL,
+                version INTEGER NOT NULL DEFAULT 1, fix_count INTEGER NOT NULL DEFAULT 0,
+                dropped TEXT NOT NULL DEFAULT '[]', prompt_ref TEXT, model TEXT,
+                created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW())""")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+_COLS = ["key", "name", "aliases", "pos_words", "neg_words", "exclude", "desc_pos", "desc_neg", "desc_none",
+         "version", "fix_count", "dropped", "prompt_ref", "model", "created_at"]
+
+
+def _row(r) -> dict:
+    d = dict(zip(_COLS, r))
+    for k in ("aliases", "pos_words", "neg_words", "exclude", "dropped"):
+        d[k] = json.loads(d[k] or "[]")
+    d["created_at"] = str(d["created_at"] or "")
+    return d
+
+
+def load_all() -> list[dict]:
+    ensure_table()
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT {', '.join(_COLS)} FROM {TABLE} ORDER BY created_at")
+            return [_row(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
+
+
+def find_saved(raw: str) -> dict | None:
+    """사용자 표현 → 저장된 AI 기준 (열쇠 · 별칭이 같거나, 서로 포함하면 — 2글자 이상)"""
+    c = key_of(raw)
+    if not c:
+        return None
+    for d in load_all():
+        names = [d["key"]] + [key_of(a) for a in d["aliases"]]
+        if c in names:
+            return d
+    for d in load_all():
+        names = [d["key"]] + [key_of(a) for a in d["aliases"]]
+        if any(len(n) >= 2 and (n in c or c in n) for n in names):
+            return d
+    return None
+
+
+def save(draft: dict, raw: str, fix_count: int, dropped: list[str], prompt_ref: str, model: str) -> dict:
+    """
+    저장 → 저장된 정의. 같은 열쇠가 있으면:
+      단어 · 설명이 같으면 별칭만 더함 (다시 만들지 않음)
+      다르면 버전을 올림 → 판별 결과 열쇠('ai:{열쇠}@v{버전}')가 바뀌어 이전 판별을 쓰지 않음
+    """
+    ensure_table()
+    k = key_of(draft["name"])
+    body = {"pos_words": draft["pos_words"], "neg_words": draft["neg_words"], "exclude": draft.get("exclude", []),
+            "desc_pos": draft["desc_pos"], "desc_neg": draft["desc_neg"], "desc_none": draft["desc_none"]}
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT {', '.join(_COLS)} FROM {TABLE} WHERE key = %s", (k,))
+            old = cur.fetchone()
+            if old:
+                o = _row(old)
+                aliases = list(dict.fromkeys(o["aliases"] + [raw]))
+                same = all(o[x] == body[x] for x in body)
+                if same:
+                    cur.execute(f"UPDATE {TABLE} SET aliases=%s WHERE key=%s", (json.dumps(aliases, ensure_ascii=False), k))
+                else:
+                    cur.execute(f"""UPDATE {TABLE} SET aliases=%s, pos_words=%s, neg_words=%s, exclude=%s, desc_pos=%s,
+                                    desc_neg=%s, desc_none=%s, version=version+1, fix_count=%s, dropped=%s, prompt_ref=%s,
+                                    model=%s, updated_at=NOW() WHERE key=%s""",
+                                (json.dumps(aliases, ensure_ascii=False), json.dumps(body["pos_words"], ensure_ascii=False),
+                                 json.dumps(body["neg_words"], ensure_ascii=False), json.dumps(body["exclude"], ensure_ascii=False),
+                                 body["desc_pos"], body["desc_neg"], body["desc_none"], fix_count,
+                                 json.dumps(dropped, ensure_ascii=False), prompt_ref, model, k))
+            else:
+                cur.execute(f"""INSERT INTO {TABLE} (key, name, aliases, pos_words, neg_words, exclude, desc_pos, desc_neg,
+                                desc_none, fix_count, dropped, prompt_ref, model) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                            (k, draft["name"], json.dumps([raw], ensure_ascii=False),
+                             json.dumps(body["pos_words"], ensure_ascii=False), json.dumps(body["neg_words"], ensure_ascii=False),
+                             json.dumps(body["exclude"], ensure_ascii=False), body["desc_pos"], body["desc_neg"],
+                             body["desc_none"], fix_count, json.dumps(dropped, ensure_ascii=False), prompt_ref, model))
+            cur.execute(f"SELECT {', '.join(_COLS)} FROM {TABLE} WHERE key = %s", (k,))
+            out = _row(cur.fetchone())
+        conn.commit()
+    finally:
+        conn.close()
+    return out
+
+
+def aspect_key(d: dict) -> str:
+    """판별 결과(review_aspects_extra.aspect) 열쇠 — 버전이 바뀌면 다른 열쇠"""
+    return f"ai:{d['key']}@v{d['version']}"
+
+
+def spec_of(d: dict) -> dict:
+    """rag/instant.judge에 넘길 판별 정의 (공통 규칙은 instant가 뒤에 붙임)"""
+    return {"name": d["name"], "words": list(dict.fromkeys(d["pos_words"] + d["neg_words"])), "exclude": d["exclude"],
+            "desc": f"positive = {d['desc_pos']} / negative = {d['desc_neg']} / none = {d['desc_none']}"}
+
+
+# ── 층 나누기 ──────────────────────────────────────────────────────────────────
+
+def resolve(raw: str) -> dict:
+    """
+    사용자 표현 하나 → {"layer": "7개"|"저장"|"안내"|"처음", "raw", "label", "aspect", "spec", "source"}
+      source: "확인"(확인해 둔 5개) | "AI"(AI가 만든 기준) | ""
+    """
+    from graph.needs_lexicon import other_category, OTHER_BY_KEY, find_hits, NEEDS_BY_KEY
+    cat = other_category(raw)
+    if cat:
+        if not OTHER_BY_KEY[cat].judgeable:
+            return {"layer": "안내", "raw": raw, "label": cat, "aspect": "", "spec": None, "source": ""}
+        return {"layer": "저장", "raw": raw, "label": cat, "aspect": cat, "spec": None, "source": "확인"}
+    hits = [h for h in find_hits(raw) if h.kind == "need"]
+    if hits:
+        return {"layer": "7개", "raw": raw, "label": NEEDS_BY_KEY[hits[0].key].label, "need": hits[0].key,
+                "aspect": "", "spec": None, "source": ""}
+    d = find_saved(raw)
+    if d:
+        return {"layer": "저장", "raw": raw, "label": d["name"], "aspect": aspect_key(d), "spec": spec_of(d),
+                "source": "AI", "def": d}
+    return {"layer": "처음", "raw": raw, "label": raw, "aspect": "", "spec": None, "source": ""}
+
+
+def existing_names() -> list[str]:
+    """비슷한 말 처리용: 기존 7개 + 확인해 둔 5개 + 저장된 AI 기준 이름"""
+    from graph.needs_lexicon import NEEDS, OTHER
+    return [n.label for n in NEEDS] + [o.key for o in OTHER if o.judgeable] + [d["name"] for d in load_all()]
+
+
+def resolve_name(name: str) -> dict | None:
+    """기준 만들기 AI가 '같은 뜻'이라고 고른 기존 이름 → resolve 결과 (없으면 None)"""
+    from graph.needs_lexicon import NEEDS, OTHER
+    for n in NEEDS:
+        if key_of(name) in (key_of(n.label), key_of(n.key)):
+            return {"layer": "7개", "raw": name, "label": n.label, "need": n.key, "aspect": "", "spec": None, "source": ""}
+    for o in OTHER:
+        if o.judgeable and key_of(name) == key_of(o.key):
+            return {"layer": "저장", "raw": name, "label": o.key, "aspect": o.key, "spec": None, "source": "확인"}
+    for d in load_all():
+        if key_of(name) in [d["key"]] + [key_of(a) for a in d["aliases"]]:
+            return {"layer": "저장", "raw": name, "label": d["name"], "aspect": aspect_key(d), "spec": spec_of(d),
+                    "source": "AI", "def": d}
+    return None
+
+
+# ── 코드 검사 (기준 만들기 ②) ──────────────────────────────────────────────────
+
+@lru_cache(maxsize=1)
+def _corpus() -> tuple:
+    """30개 제품 전체 리뷰 (원문, compact)"""
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT content FROM reviews")
+            rows = [r[0] or "" for r in cur.fetchall()]
+    finally:
+        conn.close()
+    return tuple((t, compact(t)) for t in rows)
+
+
+@lru_cache(maxsize=1)
+def _name_tokens() -> tuple:
+    """제품 · 브랜드 이름 낱말 (대괄호 속 홍보 문구는 뺌) + 30개 밖 브랜드"""
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT goods_name FROM products")
+            names = [r[0] or "" for r in cur.fetchall()]
+    finally:
+        conn.close()
+    toks = set(OTHER_BRANDS)
+    for n in names:
+        n = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", n)
+        for t in n.split():
+            c = compact(t)
+            if len(c) >= 2 and not re.fullmatch(r"[\d a-z+]+", c):
+                toks.add(c)
+    return tuple(sorted(toks))
+
+
+def _seven_words() -> set:
+    from graph.review_text import REVIEW_WORDS
+    return {compact(w) for ws in REVIEW_WORDS.values() for w in ws}
+
+
+def _sentences(text: str, w: str) -> list[str]:
+    """단어가 든 문장 하나 (보여 주기용, 120자까지)"""
+    for sent in re.split(r"(?<=[.!?~…])\s+|\n+", text or ""):
+        if w in compact(sent):
+            return [" ".join(sent.split())[:120]]
+    return []
+
+
+def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] | None = None) -> dict:
+    """
+    단어마다: 걸린 리뷰 수 · 비율 · 문장 2~3개 · 문제 목록
+      한 글자 / 전체 리뷰의 10% 넘게 걸림 / 제품 · 브랜드 이름 조각 / 기존 7개 기준 단어와 겹침
+    → {"words": {단어: {...}}, "flagged": [문제 있는 단어], "total": 전체 리뷰 수}
+    """
+    corpus = _corpus()
+    total = len(corpus) or 1
+    names = _name_tokens()
+    seven = _seven_words()
+    excl = [compact(x) for x in (exclude or []) if compact(x)]
+    out, flagged = {}, []
+    for side, ws in (("pos", pos_words), ("neg", neg_words)):
+        for raw in ws:
+            w = compact(raw)
+            info = {"side": side, "hits": 0, "share": 0.0, "examples": [], "problems": []}
+            if len(w) < 2:
+                info["problems"].append("한 글자")
+            else:
+                hits, in_name = 0, 0
+                for text, c in corpus:
+                    cc = c
+                    for e in excl:
+                        cc = cc.replace(e, " ")
+                    if w in cc:
+                        hits += 1
+                        holders = [t for t in names if w in t and w != t]
+                        rest = cc
+                        for t in holders:
+                            rest = rest.replace(t, " ")
+                        if holders and w not in rest:     # 이 리뷰에서는 이름 속에만 나옴
+                            in_name += 1
+                        if len(info["examples"]) < 3:
+                            info["examples"] += _sentences(text, w)
+                info["hits"], info["share"] = hits, round(hits / total, 4)
+                if hits / total > COVERAGE_MAX:
+                    info["problems"].append(f"전체 리뷰의 {round(100 * hits / total)}%에 걸림 (10% 넘음)")
+                if hits and in_name / hits > NAME_SHARE_MAX:
+                    info["problems"].append(f"제품 · 브랜드 이름 조각 (걸린 리뷰 {in_name}/{hits}건이 이름 속)")
+                same = sorted(s for s in seven if s == w or (len(s) >= 2 and (s in w or w in s)))
+                if same:
+                    info["problems"].append(f"기존 7개 기준 단어와 겹침 ({', '.join(same[:3])})")
+            out[raw] = info
+            if info["problems"]:
+                flagged.append(raw)
+    return {"words": out, "flagged": flagged, "total": total}

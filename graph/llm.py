@@ -33,3 +33,15 @@ def get_judge_llm() -> ChatOpenAI:
     if _judge is None:
         _judge = ChatOpenAI(model=JUDGE_MODEL, temperature=0, tags=["nostream"], timeout=90, max_retries=2)
     return _judge
+
+
+# 기준 만들기 도구(graph/criteria_builder.py)가 단어 묶음 · 판별 설명을 만들 때 쓰는 모델 — JUDGE_MODEL과 따로 바꿀 수 있게 (11-30)
+CRITERIA_MODEL = "gpt-4o"
+_criteria: ChatOpenAI | None = None
+
+
+def get_criteria_llm() -> ChatOpenAI:
+    global _criteria
+    if _criteria is None:
+        _criteria = ChatOpenAI(model=CRITERIA_MODEL, temperature=0, tags=["nostream"], timeout=90, max_retries=2)
+    return _criteria
