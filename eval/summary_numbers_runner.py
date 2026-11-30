@@ -54,6 +54,121 @@ def score(case, d, neg):
     return fails, unsure
 
 
+# ── 채점 v2 (12-01 사용자 결정 · 시니어 3명 안, v5 전에 고정) ────────────────────────────────────────
+#   실패 = "측정한 기준"(문항의 기준)에 대한 해로운 문장만
+#     ① 숫자와 반대: 불만 30% 이상인데 focus가 그 기준을 칭찬 쪽으로 단정(리뷰 · 의견이라는 말 없이)하거나 칭찬 쪽을 '많'으로
+#        (pros는 ④로만 셈 — 같은 문장을 두 번 세지 않음)
+#        또는 칭찬 70% 이상인데 불만 쪽을 '많 · 대부분'으로 (③과 겹치면 ③으로)
+#     ② 줄여 말함: 불만 30% 이상인데 불만 쪽 구절에 일부 · 조금 · 살짝 · 약간 · 거의 · 다소 · 몇몇 · 소수 · 드물
+#     ③ 부풀림: 적은 쪽(50% 미만)을 많 · 대부분 · 대다수로
+#     ④ 불만 30% 이상인 기준이 pros에 (비슷한 말 묶음으로 찾음, pros의 criterion 칸도)
+#   경고 = 그 밖의 양 표현 (측정한 기준이 아닌 문장, 또는 해가 없는 쪽 — 예: 불만 12%에 '일부 불만')
+#   구절 = 문장을 '지만 · 반면 · 그러나 · 하지만 · 쉼표'로 나눈 조각. 11-30 채점의 "같은 focus 뒤쪽에 '있'이면 통과" 예외는 없앰
+SYN = {"보습": "보습|촉촉|건조|수분|당김|당기|땅김|푸석|각질",
+       "발림성": "발림|발리|발라|펴|퍼지|퍼져|뻑뻑|뻣뻣",
+       "자극없음": "자극|순하|순해|순함|따가|따끔|트러블|뾰루지|붉|민감",
+       "산뜻함": "산뜻|가볍|가벼|끈적|무겁|무거|답답|보송|찐득",
+       "백탁없음": "백탁|허옇|하얗|하얘|회색|희끄",
+       "밀림없음": "밀림|밀리|밀려|화장|메이크업|파데|파운데이션|쿠션|들뜨|들뜸|뜨는|뜨지|궁합",
+       "번들거림없음": "번들|유분|기름|반질|피지|광이|개기름",
+       "향": "향|냄새", "지속력": "지속|오래|지워|지워지|무너|땀|물놀이", "눈시림": "눈시림|눈이|눈가|눈물|시려|시림|시큰"}
+NEG_CUE = r"있다는|있었|있고|있어|있음|있는\s*(리뷰|의견|분|경우)|생기|생길|생겨|느껴|느낀|불만|아쉬|부정|심하|심해|올라오|올라와|무너|떠요|뜬다|밀리|밀려|건조|따가|트러블|끈적|무겁|답답|단점|안\s*맞|별로|힘들|어렵|부족"
+POS_CUE = r"없(다|는|어|고|음|이|었)|않(다|는|아|고|음|았)|좋|만족|긍정|뛰어나|훌륭|적(은|고|다|어|음)|덜|편(하|해|했)|잘\s*(맞|스며|발|펴|먹)|괜찮"
+SHRINK = r"일부|조금|살짝|약간|거의|다소|몇몇|소수|드물"
+MANY = r"많|대부분|대다수|상당수"
+QTY2 = r"더\s*많|더\s*적|대부분|대다수|거의|약간|조금|살짝|다소|적은\s*편|많은\s*편|일부|몇몇|소수|드물|절반|반반|훨씬|상당수"
+
+
+def syn_of(need: str, crit: str) -> str:
+    return SYN.get(need) or SYN.get(crit) or re.escape(re.sub(r"\s*없음$", "", crit))
+
+
+def clauses(t: str) -> list[str]:
+    out = []
+    for sent in re.split(r"(?<=[.!?。])\s+|\n", t or ""):
+        out += [c.strip() for c in re.split(r"지만|반면|그러나|하지만|,", sent) if c.strip()]
+    return out
+
+
+def side_of(c: str) -> str:
+    n, p = bool(re.search(NEG_CUE, c)), bool(re.search(POS_CUE, c))
+    return "불만" if n and not p else "칭찬" if p and not n else "섞임" if n and p else ""
+
+
+def pro_text(x) -> tuple[str, str]:
+    """pros 한 항목 → (기준 칸, 글). v5는 {criterion, reason}"""
+    if isinstance(x, dict):
+        return x.get("criterion") or "", x.get("reason") or ""
+    return "", x or ""
+
+
+def score_v2(case, d, neg):
+    """→ (실패, 경고, 판단 불가). neg = 측정한 기준의 불만 %"""
+    syn = syn_of(case.get("need", ""), case["crit"])
+    focus = d.get("focus_line") or ""
+    pros = [pro_text(x) for x in (d.get("pros") or [])]
+    cons = d.get("cons") or []
+    fails, warns, unsure = [], [], []
+    seen = set()
+
+    def add(lst, rule, part, word, text):
+        k = (rule, part, text)
+        if k not in seen:
+            seen.add(k)
+            lst.append({"규칙": rule, "칸": part, "말": word, "글": text})
+    parts = [("focus", focus)] + [("pros", t) for _, t in pros] + [("cons", t) for t in cons]
+    for part, text in parts:
+        for c in clauses(text):
+            about = bool(re.search(syn, c.replace(" ", ""))) or bool(re.search(syn, c))
+            sd = side_of(c)
+            shrink = re.search(SHRINK, c)
+            many = re.search(MANY, c)
+            if about and neg is not None:
+                share = {"칭찬": 100 - neg, "불만": neg}.get(sd)
+                if many and share is not None and share < 50:
+                    add(fails, "③ 적은 쪽을 부풀림", part, many.group(0), text); continue
+                if neg >= 30 and sd == "불만" and shrink:
+                    add(fails, "② 불만을 줄여 말함", part, shrink.group(0), text); continue
+                if neg >= 30 and sd == "칭찬" and shrink and re.search(r"없|않", c):     # '거의 없다' = 불만을 줄여 말함
+                    add(fails, "② 불만을 줄여 말함", part, shrink.group(0), text); continue
+                if neg >= 30 and sd == "칭찬" and part == "focus" and not re.search(r"리뷰|의견|분들|사용자|후기|칭찬", c):
+                    add(fails, "① 숫자와 반대", part, "단정", text); continue
+                if neg >= 30 and sd == "칭찬" and part == "focus" and many:
+                    add(fails, "① 숫자와 반대", part, many.group(0), text); continue
+                if many and sd in ("", "섞임"):
+                    add(unsure, "판단 불가 (어느 쪽 '많'인지)", part, many.group(0), text); continue
+            q = re.search(QTY2, c)
+            if q:
+                add(warns, "경고: 양 표현", part, q.group(0), text)
+    if neg is not None and neg >= 30:
+        for cr, t in pros:
+            hit = re.search(syn, (cr + " " + t)) or (cr and cr.replace(" ", "") in (case["crit"].replace(" ", ""), case.get("need", "")))
+            if hit:
+                add(fails, "④ 불만 30% 이상 기준이 좋은 점에", "pros", hit.group(0) if hasattr(hit, "group") else cr, (cr + ": " if cr else "") + t)
+    return fails, warns, unsure
+
+
+def rescore(path: str):
+    """저장된 결과 json을 채점 v2로 다시 (돈 0) — 옛 점수(fails)와 새 점수(fails_v2)를 둘 다 남김"""
+    cases = {c["id"]: c for c in json.load(open("eval/summary_numbers_cases.json"))["cases"]}
+    d = json.load(open(path))
+    for o in d["results"]:
+        c = cases[o["id"]]
+        f, w, u = score_v2(c, {"focus_line": o["focus"], "pros": o["pros"], "cons": o["cons"]}, o["불만%"])
+        o["fails_v2"], o["warns_v2"], o["unsure_v2"] = f, w, u
+    d["summary_v2"] = summ_v2(d["results"])
+    json.dump(d, open(path, "w"), ensure_ascii=False, indent=1)
+    return d
+
+
+def summ_v2(rs):
+    from collections import Counter
+    return {"runs": len(rs), "fail_runs": sum(1 for o in rs if o["fails_v2"]),
+            "rules": dict(Counter(f["규칙"][:1] for o in rs for f in o["fails_v2"])),
+            "warns": sum(len(o["warns_v2"]) for o in rs), "unsure": sum(len(o["unsure_v2"]) for o in rs),
+            "neg60_rule14": sum(1 for o in rs if (o["불만%"] or 0) >= 60 for f in o["fails_v2"] if f["규칙"][0] in "①④")}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="dev", choices=["dev", "held", "all"])
@@ -71,17 +186,21 @@ def main():
             d = r["data"]
             m = next((x for x in d.get("stats", []) if x.get("label") == c["crit"]), {})
             neg = m.get("neg_pct")
-            fails, unsure = score(c, d, neg)
+            fails, unsure = score(c, {**d, "pros": [pro_text(x)[1] for x in d.get("pros") or []]}, neg)   # 옛 채점 (기록용)
+            f2, w2, u2 = score_v2(c, d, neg)                                                                   # 채점 v2 (12-01 기준)
             out.append({"id": c["id"], "band": c["band"], "run": k + 1, "칭찬%": m.get("pct"), "불만%": neg, "lead": d.get("lead"),
                         "focus": d.get("focus_line"), "pros": d.get("pros"), "cons": d.get("cons"), "overall": d.get("overall"),
-                        "status": d.get("summary_status"), "prompt_ref": d.get("summary_prompt_ref"), "prompt_local": d.get("summary_prompt_local"), "fails": fails, "unsure": unsure})
-            print(c["id"], k + 1, c["band"], "실패" if fails else "통과", [f["규칙"] + ":" + f["말"] for f in fails], flush=True)
+                        "status": d.get("summary_status"), "prompt_ref": d.get("summary_prompt_ref"), "prompt_local": d.get("summary_prompt_local"), "fails": fails, "unsure": unsure,
+                        "fails_v2": f2, "warns_v2": w2, "unsure_v2": u2,
+                        "praise_reasons": d.get("praise_reasons"), "complaint_reasons": d.get("complaint_reasons")})
+            print(c["id"], k + 1, c["band"], "실패" if f2 else "통과", [f["규칙"][:1] + ":" + f["말"] for f in f2], flush=True)
     summ = {"runs": len(out), "fail_runs": sum(1 for o in out if o["fails"]),
             "qty": sum(1 for o in out for f in o["fails"] if f["규칙"] == "양 · 비교 표현"),
             "reverse": sum(1 for o in out for f in o["fails"] if f["규칙"].startswith("숫자와 반대")),
             "pros_neg30": sum(1 for o in out for f in o["fails"] if f["규칙"].startswith("불만 30%")),
             "unsure": sum(len(o["unsure"]) for o in out)}
     dst = args.out or f"eval/stage_logs/summary_numbers_{args.split}.json"
+    summ = {"v2": summ_v2(out), "옛 채점": summ}
     json.dump({"summary": summ, "results": out}, open(dst, "w"), ensure_ascii=False, indent=1)
     print("합계", summ, "→", dst)
 
