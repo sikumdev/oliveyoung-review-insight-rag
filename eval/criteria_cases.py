@@ -18,6 +18,8 @@ from graph.main_graph import build_graph  # noqa: E402
 
 
 def one(graph, q):
+    from graph import criteria_builder as B
+    n0 = len(B.BUILD_LOG)
     t = run_turns(graph, [q])[-1]
     tr = t["values"].get("tool_result") or {}
     d = tr.get("data", {})
@@ -32,7 +34,8 @@ def one(graph, q):
             "other_needs": t["values"].get("other_needs"), "user_needs": t["values"].get("user_needs"),
             "stats": [{k: m.get(k) for k in ("label", "pct", "mention", "instant", "ai", "basis")} for m in d.get("stats", [])[:3]],
             "rare_rows": [r.get("label") or r.get("axis") for r in ev["rows"] if r.get("rare")], "notices": tr.get("notices", []),
-            "ai_input_eq_screen": sorted(screen) == docs if d.get("evidence") else None, "answer": t["answer"][:500]}
+            "ai_input_eq_screen": sorted(screen) == docs if d.get("evidence") else None, "answer": t["answer"][:500],
+            "build_history": B.build_log_since(n0)}   # 11-30: 기준 만들기 이력 (고치기마다 준 리뷰 문장 · 단어 · 건수 · 버린 이유 · prompt_ref)
 
 
 def main():

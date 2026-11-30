@@ -285,6 +285,16 @@ def main():
           and all("잡티" in C.compact(x) for x in sn["sentences"])
           and [h.get("snippet_word") for h in r["history"] if h["step"] == "fix"] == ["잡티"],
           {"status": r["status"], "hits": sn["hits"], "db": real, "문장": sn["sentences"][:2], "받은 글": seen.get("text", "")[:80]})
+    lg = B.BUILD_LOG[-1]
+    fx_steps = [h for h in lg["history"] if h["step"] == "fix"]
+    ck_steps = [h for h in lg["history"] if h["step"] == "check"]
+    check("시험 기록: 기준 만들기 이력(고치기마다 준 문장 · 단어 · 건수 · 버린 이유 · prompt_ref)",
+          lg["raw"] == "잡티 가려지는" and fx_steps and fx_steps[0]["snippets"] == sn["sentences"][:len(fx_steps[0]["snippets"])]
+          and fx_steps[0]["pos_words"] == ["잡티커버"] and fx_steps[0]["prompt_ref"] == "test:fix"
+          and ck_steps[0]["problems"] and all("0건" in " ".join(p) for p in ck_steps[0]["problems"].values())
+          and ck_steps[-1]["hits"].get("잡티커버", 0) > 0 and lg["prompt_ref"],
+          {"기록 한 건": {**{k: lg[k] for k in ("raw", "status", "fixes", "dropped", "prompt_ref")},
+                       "check0": ck_steps[0], "fix1": {**fx_steps[0], "snippets": fx_steps[0]["snippets"][:2]}}})
     check("고치기: 핵심어가 리뷰에 없으면 문장 없이 (빈 칸)", C.snippets_text(C.review_snippets("없는말시험", "")) == "")
 
     # 6-f. (11-30) 재사용 규칙: v8 만들기 프롬프트 = 뜻 · 방향이 모두 같을 때만 same_as

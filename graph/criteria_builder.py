@@ -111,7 +111,8 @@ def n_check(st: BuildState) -> dict:
     ch = C.check_words(d["pos_words"], d["neg_words"], d.get("exclude"), skip_seven=st.get("target", ""),
                        name=d.get("name") or st["raw"], raw=st["raw"])
     return {"check": ch, "history": st.get("history", []) + [
-        {"step": "check", "flagged": ch["flagged"], "hits": {w: i["hits"] for w, i in ch["words"].items()}}]}
+        {"step": "check", "flagged": ch["flagged"], "hits": {w: i["hits"] for w, i in ch["words"].items()},
+         "problems": {w: ch["words"][w]["problems"] for w in ch["flagged"] if w in ch["words"]}}]}   # 버린 이유 (11-30 기록)
 
 
 def n_fix(st: BuildState) -> dict:
@@ -122,7 +123,9 @@ def n_fix(st: BuildState) -> dict:
     d = {**st["draft"], "pos_words": fx.pos_words, "neg_words": fx.neg_words, "exclude": fx.exclude}
     return {"draft": d, "fixes": st.get("fixes", 0) + 1, "prompt_ref": st.get("prompt_ref", "") + f" + {ref}",
             "history": st.get("history", []) + [{"step": "fix", "pos_words": fx.pos_words, "neg_words": fx.neg_words,
-                                                  "snippet_word": sn["word"], "snippet_hits": sn["hits"]}]}
+                                                  "exclude": fx.exclude, "prompt_ref": ref,
+                                                  "snippet_word": sn["word"], "snippet_hits": sn["hits"],
+                                                  "snippets": sn["sentences"]}]}   # AI에게 준 실제 리뷰 문장 (11-30 기록)
 
 
 def n_finish(st: BuildState) -> dict:
@@ -198,7 +201,25 @@ def build(raw: str, question: str = "", products: list[str] | None = None) -> di
     if r["layer"] != "처음":
         return {"status": "exists", "raw": raw, "name": r["label"], "resolved": r}
     out = subgraph().invoke({"raw": raw, "question": question, "products": products or []})
+    _log_build(out["result"])
     return out["result"]
+
+
+# 시험 기록용 (11-30 olive_docs 결정 4): 기준 만들기 이력을 프로세스 안에 남겨 시험 실행기가 읽음.
+#   답(도구 결과 · 화면)에는 이력을 넣지 않음 — tools.py가 built에서 history를 빼는 동작 그대로. 최근 50건만
+BUILD_LOG: list[dict] = []
+
+
+def _log_build(res: dict) -> None:
+    import time
+    BUILD_LOG.append({"at": time.strftime("%Y-%m-%d %H:%M:%S"), **{k: res.get(k) for k in
+                      ("raw", "status", "name", "fixes", "dropped", "prompt_ref", "history")}})
+    del BUILD_LOG[:-50]
+
+
+def build_log_since(n: int) -> list[dict]:
+    """시험 실행기: 문항 전 len(BUILD_LOG)를 재 두고, 문항 뒤 이 함수로 그 사이 이력만"""
+    return BUILD_LOG[n:]
 
 
 def notice(res: dict) -> str:

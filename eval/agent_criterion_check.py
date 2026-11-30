@@ -18,7 +18,9 @@ QUESTIONS = ["체이싱래빗 커버력 어때?", "유이크 다크닝 있어?",
 def main():
     g = build_agent_graph(MemorySaver())
     out = []
+    from graph import criteria_builder as B
     for q in QUESTIONS:
+        n0 = len(B.BUILD_LOG)
         t = run_turns(g, [q])[-1]
         msgs = t["values"].get("messages", [])
         start = max(i for i, m in enumerate(msgs) if getattr(m, "type", "") == "human")
@@ -35,7 +37,7 @@ def main():
         stats = [{k: s.get(k) for k in ("label", "pct", "mention", "ai", "basis")} for b in blocks
                  for s in (b.get("data", {}).get("stats") or [])[:2]]
         rows = [{k: r.get(k) for k in ("axis", "verdict", "basis", "cells", "reason")} for b in blocks for r in b.get("data", {}).get("rows", [])]
-        out.append({"q": q, "calls": calls, "statuses": statuses, "stats": stats, "rows": rows,
+        out.append({"q": q, "build_history": B.build_log_since(n0), "calls": calls, "statuses": statuses, "stats": stats, "rows": rows,
                     "notices": [n for b in blocks for n in b.get("notices", [])], "answer": t["answer"][:600]})
         print("##", q, "→", [c["name"] for c in calls], [s.get("status") for s in statuses], flush=True)
     json.dump(out, open("eval/stage_logs/agent_criterion_check.json", "w"), ensure_ascii=False, indent=1, default=str)
