@@ -98,7 +98,12 @@ def metric(goods_no: str, need: str) -> dict:
     if mention < MIN_MENTION:     # 문턱 하나 (11-30): product_stats는 언급 3건 이상이면 값이 있지만 5건 미만은 숫자 없음
         pos = None
     avg = avg_rate(n.stat)
+    # 칭찬 · 불만 (11-30 화면 결정): 칭찬 = 긍정률 × 언급(반올림), 불만 = 언급 − 칭찬, 불만 % = 100 − 칭찬 %
+    raw = s.get(f"{n.stat}_pos")
+    pos_n = int(round(raw * mention)) if raw is not None else None
     return {"need": need, "label": n.label, "pos": pos, "pct": pct(pos), "mention": mention, "few": mention < FEW_MENTIONS,
+            "pos_n": pos_n, "neg_n": (mention - pos_n) if pos_n is not None else None,
+            "neg_pct": (100 - pct(pos)) if pos is not None else None,
             "basis": "미리 센 숫자", "avg": avg, "avg_pct": pct(avg)}
 
 
@@ -116,9 +121,12 @@ def metric_text(m: dict) -> str:
         return f"**{m['label']}** 리뷰에서 거의 언급되지 않아요"
     if m["pos"] is None:
         return f"**{m['label']}** 언급 부족 ({m['mention']}건)"
-    t = f"**{m['label']}** {pct(m['pos'])}% · {m['mention']}건"
-    if m.get("avg_pct") is not None:      # 30개 제품 평균 (7개 기준만, 11-30)
-        t += f" · 평균 {m['avg_pct']}%"
+    # 11-30 화면 결정: 30개 평균 표시는 뺌 → 칭찬 % · 불만 % · 건수 (판정 계산의 보정 평균은 그대로)
+    t = f"**{m['label']}** 칭찬 {pct(m['pos'])}% · 불만 {100 - pct(m['pos'])}%"
+    if m.get("pos_n") is not None:
+        t += f" (칭찬 {m['pos_n']} · 불만 {m['neg_n']}건)"
+    else:
+        t += f" · 언급 {m['mention']}건"
     if m.get("instant"):
         t += " (지금 판별한 숫자" + (" · AI가 정한 기준" if m.get("ai") else "") + ")" + m.get("tone_text", "")
     return t + (" · 언급 적음" if m["few"] else "")
@@ -1130,8 +1138,7 @@ def summarize(
             lines.append(f"- {metric_text(m)}")
             if m["need"] in ev_rows:
                 lines += evidence.markdown_rows(ev_rows[m["need"]])
-    lines.append("> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 · 언급 수 (전체 사용자 기준). 7개 기준은 미리 센 숫자, "
-                 "평균 = 30개 제품 평균")
+    lines.append("> 숫자 = 그 기준을 말한 리뷰 중 칭찬 · 불만 비율과 건수 (전체 사용자 기준). 7개 기준은 미리 센 숫자")
     lines.append("")
     if focus_line and focus_txt != "없음":
         lines.append(f"**{focus_txt}**: {focus_line}")
@@ -1156,6 +1163,8 @@ def summarize(
         "data": {
             "tool": "summarize", "goods_no": goods_no, "name": meta["name"], "rating": meta["rating"],
             "review_count": meta["review_count"], "recent_note": meta["recent_note"], "condition": condition,
+            # 화면 '리뷰 N건 분석' (11-30): 숫자는 전체 사용자 기준이라 그 제품의 수집 리뷰 전부 = 사다리의 가장 넓은 칸
+            "analyzed": max(dict(counts).values()) if counts else n_level,
             "stats": stats, "focus": [m["need"] for m in focus_metrics] if asked_now else [],
             "criteria_built": oc["built"], "pending_criteria": oc["pending"], "summarized": not skip_llm,
             "instant": {raw: {"cat": v["cat"], "reviews": v["res"]["reviews"], "judged_now": v["res"]["judged_now"],

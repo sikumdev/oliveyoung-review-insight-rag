@@ -196,8 +196,11 @@ def main():
     m = tools.metric(g, "백탁없음")
     rows = [(s.get("no_whitecast_pos"), s.get("no_whitecast_mention") or 0) for s in R.load_product_stats().values()]
     avg = sum(p * n for p, n in rows if p is not None) / sum(n for p, n in rows if p is not None)
-    check("30개 평균 = 언급 가중 평균 · 성적표 글에 '평균'", abs(m["avg"] - avg) < 1e-9 and "평균" in tools.metric_text(m),
-          tools.metric_text(m))
+    # 11-30 화면 결정: 평균은 판정 계산에만 쓰고 글 · 화면에는 안 냄 → 칭찬 % · 불만 % · 건수
+    check("30개 평균 = 언급 가중 평균(계산은 남음) · 성적표 글에는 '평균' 없이 칭찬 · 불만 % · 건수",
+          abs(m["avg"] - avg) < 1e-9 and "평균" not in tools.metric_text(m)
+          and f"칭찬 {m['pct']}%" in tools.metric_text(m) and f"불만 {100 - m['pct']}%" in tools.metric_text(m)
+          and m["pos_n"] + m["neg_n"] == m["mention"] and m["neg_pct"] == 100 - m["pct"], tools.metric_text(m))
 
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")

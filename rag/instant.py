@@ -322,8 +322,10 @@ def z_scores(per_goods: dict) -> dict[str, float]:
 def metric_of(per_goods: dict, goods_no: str, label: str) -> dict:
     v = per_goods.get(goods_no, {"pos": 0, "mention": 0, "word_reviews": 0})
     m = v["mention"]
-    return {"need": label, "label": label, "pos": (v["pos"] / m) if m >= MIN_MENTION else None,
-            "pct": pct(v["pos"] / m) if m >= MIN_MENTION else None, "mention": m,
+    ok = m >= MIN_MENTION
+    return {"need": label, "label": label, "pos": (v["pos"] / m) if ok else None,
+            "pct": pct(v["pos"] / m) if ok else None, "mention": m,
+            "pos_n": v["pos"], "neg_n": m - v["pos"], "neg_pct": (100 - pct(v["pos"] / m)) if ok else None,   # 11-30 칭찬 · 불만
             "few": m < 10, "instant": True, "rare": m < MIN_MENTION, "basis": "지금 판별한 숫자"}
 
 
