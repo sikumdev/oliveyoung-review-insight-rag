@@ -544,6 +544,30 @@ def recommend(
 AI_COMPARE_MIN = 10   # 비교: AI가 만든 기준은 두 제품 모두 언급 10건 이상일 때만 판정 (11-30 결정 1번)
 Z_STRONG, Z_MILD = 2.0, 1.0            # |z| ≥ 2 우세 · 1 ≤ |z| < 2 약간 우세 · |z| < 1 비슷
 OFFICIAL_STRONG, OFFICIAL_MILD = 0.10, 0.05   # 공식 발림성(표본 수 없음): 10%p 이상 우세 · 5~10%p 약간 우세
+def praise_phrase(pct_: int) -> str:
+    """칭찬 비율 → 총평 첫 문장 말 (11-30 사용자 결정, 설계 값 — 시험 결과를 보고 바꾸지 않음)"""
+    if pct_ >= 90:
+        return "대부분 칭찬해요"
+    if pct_ >= 70:
+        return "칭찬이 많아요"
+    if pct_ >= 50:
+        return "칭찬이 많지만 불만도 꽤 있어요"
+    return "불만이 더 많아요"
+
+
+def lead_sentence(metrics: list[dict]) -> str:
+    """AI 총평 첫 문장 = 코드가 칭찬 비율로 정함 (AI 글이 숫자와 반대로 말하지 않게, 11-30)
+    metrics: 물은 기준들(있으면) 또는 가장 많이 말한 기준 하나. 언급 5건 미만(숫자 없음)인 기준은 문장 없음
+    기준 이름은 '…없음'을 뗀 말 ('백탁 없음' → '백탁은 …')"""
+    parts = []
+    for m in metrics:
+        if m.get("pct") is None or (m.get("mention") or 0) < MIN_MENTION:
+            continue
+        base = _re.sub(r"\s*없음$", "", m["label"])
+        parts.append(f"{josa(base, '은/는')} {praise_phrase(m['pct'])}.")
+    return " ".join(parts)
+
+
 def few_mention_notice(cat: str, mention: int, ai: bool = False, word_reviews: int = 0) -> str:
     """언급이 MIN_MENTION 미만인 즉석 · AI 기준의 안내 한 줄
     11-30 olive_docs 결정 3: 0건이면 "0건뿐이라 …"가 어색함
@@ -1130,6 +1154,8 @@ def summarize(
         summary_status = "failed"
 
     done(sid, "✍️", "리뷰 요약 완료")
+    # 11-30: 총평 첫 문장은 코드 (물은 기준 → 그 기준들, 없으면 가장 많이 말한 기준)
+    lead = lead_sentence(focus_metrics if asked_now and focus_metrics else [m for m in rest if m["pos"] is not None][:1])
     notices = []
     # 답 맨 위: 숫자가 어디서 왔는지 (11-30) — 1층 "리뷰 ○건을 세어 낸 숫자", 2층 "판별해 세어 낸"(instant_notice),
     #   3층 "집계하지 않은 기준 · 관련 리뷰 ○건 요약"(숫자 없음), 제품 정보면 "리뷰로 판단할 수 없어요"
@@ -1202,7 +1228,11 @@ def summarize(
         lines += [f"- {c}" for c in cons] or ["- 눈에 띄는 단점은 적어요"]
         if others and focus_txt != "없음":
             lines.append(f"\n그 밖에: {others}")
-        lines.append(f"\n> 💬 {overall}")
+        if lead:
+            lines.append(f"\n> {lead}")
+        lines.append(f"{'' if lead else chr(10)}> 💬 {overall} · AI 작성")
+    if summary_status != "ok" and lead:      # AI 글이 없어도 코드 첫 문장은 냄
+        lines.append(f"\n> {lead}")
     tail = evidence.markdown_tail(ev, ev_labels)
     if tail:
         lines += ["", "### 🧾 근거 리뷰"] + tail
@@ -1222,7 +1252,8 @@ def summarize(
             "instant": {raw: {"cat": v["cat"], "reviews": v["res"]["reviews"], "judged_now": v["res"]["judged_now"],
                               "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
-            "summary_status": summary_status,      # ok | skipped(LLM 안 부름) | failed — 화면 AI 상자는 ok일 때만
+            "summary_status": summary_status,
+            "lead": lead,      # 총평 첫 문장 (코드, AI 글 아님)      # ok | skipped(LLM 안 부름) | failed — 화면 AI 상자는 ok일 때만
             "suggest": suggest, "docs": docs, "evidence": evidence.public(ev),
             "memo": {"goods_no": goods_no, "name": meta["name"]},
             "say": f"{meta['name']} 리뷰를 정리해 봤어요.",

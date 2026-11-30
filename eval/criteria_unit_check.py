@@ -228,6 +228,20 @@ def main():
     lb["metric_of가 AI 기준 이름표를 넘김"] = metric_of({g: {"pos": 3, "mention": 6}}, g, "이름표시험", C.spec_of(d2))["label_neg"] == "어두워져요"
     check("AI 기준 이름표: 검사 · 저장 · 버전 그대로 · 넘김 (8경우)", all(lb.values()), lb)
 
+    # 5-d. (11-30) 총평 첫 문장 = 코드 (칭찬 비율 경계는 설계 값: 90 · 70 · 50)
+    from graph.tools import praise_phrase, lead_sentence
+    ld = {"90": praise_phrase(90) == "대부분 칭찬해요", "89": praise_phrase(89) == "칭찬이 많아요",
+          "70": praise_phrase(70) == "칭찬이 많아요", "69": praise_phrase(69) == "칭찬이 많지만 불만도 꽤 있어요",
+          "50": praise_phrase(50) == "칭찬이 많지만 불만도 꽤 있어요", "49": praise_phrase(49) == "불만이 더 많아요",
+          "'…없음' 떼고 조사": lead_sentence([{"label": "가나 없음", "pct": 65, "mention": 30}]) == "가나는 칭찬이 많지만 불만도 꽤 있어요.",
+          "언급 5건 미만 → 없음": lead_sentence([{"label": "가나", "pct": 80, "mention": 4}]) == "",
+          "여러 기준 → 문장 여럿": lead_sentence([{"label": "가나", "pct": 95, "mention": 9}, {"label": "다라", "pct": 40, "mention": 9}])
+          == "가나는 대부분 칭찬해요. 다라는 불만이 더 많아요."}
+    out_ld = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
+    want = lead_sentence([tools.metric(g, "백탁없음")])
+    ld["요약 data.lead · 마크다운에 첫 문장 (AI 실패여도)"] = out_ld["data"]["lead"] == want and (not want or f"> {want}" in out_ld["markdown"])
+    check("총평 첫 문장: 경계 · 말 · 요약에 들어감 (10경우)", all(ld.values()), {**ld, "예": want})
+
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
     check("7개: '미리 센 숫자'", "미리 센 숫자" in out["notices"][0], out["notices"][0])
