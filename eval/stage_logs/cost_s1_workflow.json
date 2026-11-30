@@ -1,0 +1,21 @@
+{
+ "name": "s1_workflow",
+ "script": "eval/regression.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--only",
+  "S1",
+  "--out",
+  "eval/stage_logs/regression_S1_workflow.json"
+ ],
+ "usd": 0.01423,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 89517,
+   "output": 1333,
+   "usd": 0.01423
+  }
+ },
+ "error": null
+}

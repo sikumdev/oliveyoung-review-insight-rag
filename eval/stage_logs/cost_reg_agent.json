@@ -1,0 +1,17 @@
+{
+ "name": "reg_agent",
+ "script": "eval/regression.py",
+ "args": [
+  "--graph",
+  "agent"
+ ],
+ "usd": 0.12688,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 776371,
+   "output": 17377,
+   "usd": 0.12688
+  }
+ },
+ "error": "exit 1"
+}

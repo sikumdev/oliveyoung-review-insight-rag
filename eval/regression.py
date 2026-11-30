@@ -294,11 +294,19 @@ def run_scenario(graph, sid, desc, turns):
     if sid == "S1":
         v = res[-1]["values"]
         docs = v.get("retrieved_docs", [])
-        kinds = {CODE2SKIN.get(x.metadata.get("skin_type"), "기타") for x in docs}
         if v.get("skin_type") != "지성":
             ok = False; why.append(f"skin_type={v.get('skin_type')}")
-        if kinds != {"지성"}:
-            ok = False; why.append(f"근거 리뷰 피부타입 {kinds}")
+        # 11-30 설계(근거 리뷰 사다리): 요약 조건 칸(지성 사용자)에서 고른 리뷰는 모두 지성,
+        #   모자란 기준 칸만 넓혀 채움 → 넓힌 리뷰는 level로 표시되고 답에 넓혔다는 안내가 있어야 함
+        top = [x for x in docs if x.metadata.get("level") == "지성 사용자"]
+        wide = [x for x in docs if x.metadata.get("level") != "지성 사용자"]
+        kinds = {CODE2SKIN.get(x.metadata.get("skin_type"), "기타") for x in top}
+        if not top or kinds != {"지성"}:
+            ok = False; why.append(f"지성 칸 근거 리뷰 피부타입 {kinds} ({len(top)}건)")
+        if any(not x.metadata.get("level") for x in docs):
+            ok = False; why.append("level 없는 근거 리뷰")
+        if wide and "더 넓은 조건의 리뷰로 채웠어요" not in res[-1]["answer"]:
+            ok = False; why.append(f"넓힌 리뷰 {len(wide)}건인데 안내 없음")
         if asks(res):
             ok = False; why.append("피부타입을 다시 물음")
     elif sid == "S2":

@@ -1,0 +1,21 @@
+{
+ "name": "s1_agent",
+ "script": "eval/regression.py",
+ "args": [
+  "--graph",
+  "agent",
+  "--only",
+  "S1",
+  "--out",
+  "eval/stage_logs/regression_S1_agent.json"
+ ],
+ "usd": 0.01904,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 109647,
+   "output": 4327,
+   "usd": 0.01904
+  }
+ },
+ "error": null
+}

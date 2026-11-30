@@ -1,0 +1,17 @@
+{
+ "name": "reg_workflow",
+ "script": "eval/regression.py",
+ "args": [
+  "--graph",
+  "workflow"
+ ],
+ "usd": 0.10665,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 671814,
+   "output": 9802,
+   "usd": 0.10665
+  }
+ },
+ "error": "exit 1"
+}

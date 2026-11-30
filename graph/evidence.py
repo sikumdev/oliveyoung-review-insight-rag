@@ -132,7 +132,8 @@ def _ev(r: dict, crit: str, sentiment: str | None, quote: str, rung_label: str) 
     return {"id": r["id"], "criterion": crit, "sentiment": sentiment, "score": r["score"], "quote": quote,
             "who": _who(r.get("skin_type"), r.get("skin_tone")), "level": rung_label,
             "date": str(r.get("created_at") or "")[:10],
-            "_content": r["content"], "_created": r.get("created_at")}
+            "_content": r["content"], "_created": r.get("created_at"),
+            "_st": r.get("skin_type") or "", "_tn": r.get("skin_tone") or ""}
 
 
 def _fill(fetch, k: int, words: tuple, rungs: list, seen: set, crit: str, sentiment: str | None) -> list[dict]:
@@ -270,7 +271,7 @@ def to_docs(ev: dict, labels: dict) -> list:
             lab = f"평점 {it['score']}" + (f" · {lab}" if lab else "")
         docs.append(Document(page_content=it["_content"], metadata={
             "id": it["id"], "score": it["score"], "aspect_label": lab or f"평점 {it['score']}",
-            "created_at": it["_created"]}))
+            "created_at": it["_created"], "skin_type": it["_st"], "skin_tone": it["_tn"], "level": it["level"]}))
     return docs
 
 
@@ -384,6 +385,7 @@ def compare_docs(ev: dict) -> list:
     from langchain_core.documents import Document
     return [Document(page_content=it["_content"], metadata={
         "id": it["id"], "goods_no": g, "score": it["score"], "created_at": it["_created"],
+        "skin_type": it["_st"], "skin_tone": it["_tn"], "level": it["level"],
         "aspect_label": f"{axis} {SENT_WORD.get(it['sentiment'], '언급')}"}) for g, axis, it in compare_items(ev)]
 
 

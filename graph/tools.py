@@ -1086,6 +1086,9 @@ def summarize(
         notices += other_need_notices(rest_other)
     elif rest_other:
         notices += other_need_notices(rest_other)
+    # 사다리: 요약 조건 칸에서 모자란 기준 칸만 넓혀 채웠으면 밝힘 (11-30, 비교와 같은 문구)
+    if len(ladder) > 1 and any(d.metadata.get("level") not in (cond_label, "필터에 걸린 리뷰 전부") for d in docs):
+        notices.append(f"{cond_label} 리뷰가 모자란 칸은 더 넓은 조건의 리뷰로 채웠어요 (리뷰마다 쓴 사람의 피부타입을 붙였어요).")
     if len(docs) < 3 and not instant:
         notices.append(f"이 조건의 리뷰가 {len(docs)}건뿐이에요.")
     notices += extra_notices or []
