@@ -1,0 +1,19 @@
+{
+ "name": "sumnum_dev",
+ "script": "eval/summary_numbers_runner.py",
+ "args": [
+  "--split",
+  "dev",
+  "--runs",
+  "3"
+ ],
+ "usd": 0.01595,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 83157,
+   "output": 5792,
+   "usd": 0.01595
+  }
+ },
+ "error": null
+}
