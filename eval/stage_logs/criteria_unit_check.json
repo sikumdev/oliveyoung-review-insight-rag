@@ -305,6 +305,16 @@
    }
   },
   {
+   "name": "운영: AI 총평 끔 — 요약 LLM 호출 없음, 판정 · 숫자 · 리뷰 인용만 (4경우)",
+   "ok": true,
+   "detail": {
+    "요약 LLM 호출 0": true,
+    "summary_status = off · 총평 없음": true,
+    "판정 문장 + 숫자 + 인용": true,
+    "v6 글 보관": true
+   }
+  },
+  {
    "name": "7개: '미리 센 숫자'",
    "ok": true,
    "detail": "'백탁 없음'은 미리 센 숫자예요 (언급 리뷰 29건)."
@@ -761,7 +771,7 @@
    "name": "임베딩 호출 0",
    "ok": true,
    "detail": {
-    "llm": 14,
+    "llm": 9,
     "embedding": 0,
     "draft": 22,
     "fix": 21
@@ -769,7 +779,7 @@
   }
  ],
  "calls": {
-  "llm": 14,
+  "llm": 9,
   "embedding": 0,
   "draft": 22,
   "fix": 21

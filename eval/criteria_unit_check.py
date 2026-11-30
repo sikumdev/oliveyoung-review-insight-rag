@@ -262,6 +262,9 @@ def main():
              "6글자 겹침 없음": not _ovs}
     check("요약 글 프롬프트 v2 (5경우)", all(sp_ok.values()), {**sp_ok, "숫자 칸 예": nt, "겹침": _ovs})
     # 5-f. (11-30) v3: focus도 숫자 방향 — 가짜 LLM으로 실제로 넘기는 글 · 구조화 칸을 잡아 확인
+    #   12-01: 운영은 AI 총평 꺼짐 → 보관 버전 시험은 SUMMARY_AI_OVERALL=1로 켜고 봄
+    import os as _os0
+    _os0.environ["SUMMARY_AI_OVERALL"] = "1"
     import graph.llm as _L
     seen3 = {}
 
@@ -387,6 +390,27 @@ def main():
           "마크다운에 '(리뷰 인용)' · 총평은 AI 작성": "(리뷰 인용)" in _md6 and "가나다 분께 맞아요 · AI 작성" in _md6,
           "v6 글이 시험 문항과 6글자 겹침 없음": not _ov6}
     check("요약 v6 — AI는 총평만, 좋은 점 · 아쉬운 점은 코드 인용 (7경우, 가짜 LLM)", all(v6.values()), {**v6, "겹침": _ov6, "목록": _d6["quote_lists"]})
+    _os0.environ.pop("SUMMARY_AI_OVERALL", None)
+    # 5-j. (12-01) 운영: AI 총평 끔 — 요약 LLM을 부르지 않고 판정 문장 + 숫자 + 리뷰 인용만
+    seen3["off_calls"] = 0
+
+    class _FakeOff:
+        def with_structured_output(self, schema, **kw):
+            seen3["off_calls"] += 1
+            raise RuntimeError("부르면 안 됨")
+    _L.get_llm = lambda *a, **k: _FakeOff()
+    try:
+        _of = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
+    finally:
+        _L.get_llm = _old_get
+    _mdo, _do = _of["markdown"], _of["data"]
+    _ldo = lead_sentence([tools.metric(g, "백탁없음")])
+    off = {"요약 LLM 호출 0": seen3["off_calls"] == 0 and not SP.ai_overall_on(),
+           "summary_status = off · 총평 없음": _do["summary_status"] == "off" and not _do["overall"] and "AI 작성" not in _mdo,
+           "판정 문장 + 숫자 + 인용": (not _ldo or f"**{_ldo}**" in _mdo) and "칭찬 " in _mdo and "(리뷰 인용)" in _mdo
+           and _do["pros"] == [__import__("graph.evidence", fromlist=["x"]).quote_line(it) for it in _do["pros_items"]],
+           "v6 글 보관": "v6" in SP.VERSION_NOTES}
+    check("운영: AI 총평 끔 — 요약 LLM 호출 없음, 판정 · 숫자 · 리뷰 인용만 (4경우)", all(off.values()), off)
 
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")

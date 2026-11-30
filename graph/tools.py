@@ -990,6 +990,10 @@ class _SkipSummary(Exception):
     """요약 문장을 만들지 않는 경우 (3층 관련 리뷰 3건 미만만 물었을 때)"""
 
 
+class _AiOff(Exception):
+    """12-01: AI 총평을 운영에서 끔 — 요약 LLM을 부르지 않음 (summary_status 'off')"""
+
+
 def summary_level(goods_no: str, skin_type: str, skin_tone: str):
     """요약 조건 사다리 → (사다리, [(설명, 리뷰 수)], 고른 칸 (피부타입 코드, 피부톤 코드, 설명))"""
     from rag.retriever import count_reviews
@@ -1146,7 +1150,9 @@ def summarize(
                               quote_criteria(focus_metrics, rest, instant))
 
     done(sid, "🔎", f"{meta['name']} · {cond_label} 리뷰 {len(docs)}건 확인")
-    sid = start("✍️", f"{meta['name'].split()[0]} 리뷰를 요약하는 중…")
+    from graph import summary_prompts as _SPo
+    _ai_on = _SPo.ai_overall_on()          # 12-01: 운영에서는 꺼짐 (LLM 호출 없음)
+    sid = start("✍️", f"{meta['name'].split()[0]} 리뷰를 요약하는 중…") if _ai_on else None
     # LLM 요약 1번
     # 리뷰 전체 (길면 물은 기준을 말한 부분 앞뒤)
     from graph.review_text import words_for, excerpt
@@ -1167,6 +1173,8 @@ def summarize(
     try:
         if skip_llm:
             raise _SkipSummary
+        if not _ai_on:
+            raise _AiOff
 
         # 11-30 (가): 버전 관리 프롬프트 (graph/summary_prompts, LangSmith) — v2는 기준별 칭찬 · 불만 숫자를 같이 줌
         from graph import summary_prompts as SP
@@ -1199,6 +1207,9 @@ def summarize(
     except _SkipSummary:
         focus_line, pros, cons, others, overall = "", [], [], "", ""
         summary_status = "skipped"
+    except _AiOff:
+        focus_line, pros, cons, others, overall = "", [], [], "", ""
+        summary_status = "off"
     except Exception:
         # 11-30 사용자 결정: 실패하면 AI 글을 만들지 않음 (실패 문장을 'AI 작성'처럼 보이지 않게) — 상태 값으로 화면 · 글이 가름
         focus_line, pros, cons, others, overall = "", [], [], "", ""
@@ -1212,7 +1223,8 @@ def summarize(
         cons = [evidence.quote_line(it) for it in qp["cons"]]
         pros_items = [{k: v for k, v in it.items() if not k.startswith("_")} for it in qp["pros"]]
     cons_items = [{k: v for k, v in it.items() if not k.startswith("_")} for it in qp["cons"]] if quotes_by_code else []
-    done(sid, "✍️", "리뷰 요약 완료")
+    if sid is not None:
+        done(sid, "✍️", "리뷰 요약 완료")
     # 11-30: 총평 첫 문장은 코드 (물은 기준 → 그 기준들, 없으면 가장 많이 말한 기준)
     lead = lead_sentence(focus_metrics if asked_now and focus_metrics else [m for m in rest if m["pos"] is not None][:1])
     notices = []

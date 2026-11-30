@@ -180,7 +180,7 @@ VERSION_NOTES = {"v1": "11-30까지 운영 글 (숫자 없음)",
                  "v3": "v2 + focus(물은 기준 문장)도 숫자와 같은 방향 · 불만 30% 이상이면 불만 먼저 · 반대 · 줄여 말하기 금지, focus 칸 설명도 (11-30)",
                  "v4": "v2 + 판정(양 · 비교)은 코드 lead만, AI는 이유 · 상황만 (focus · pros · cons 양 표현 · 줄여 말하기 금지, 불만 30% 이상 기준은 좋은 점에 X), 코드 판정을 입력에, v3 형식 예 없음 (12-01)",
                  "v5": "하나로 정리한 글: focus를 칭찬한 이유 · 불만인 이유 두 칸(코드가 이음), 숫자 · 판정은 입력에서 빼고 코드가 고른 두 목록(좋은 점에 쓸 수 있는 기준 · 아쉬운 점에 꼭 넣을 기준), pros = {criterion, reason}, 금지 단어 목록 대신 쓸 것(~라서 · ~할 때) (12-01, dev 17/30 실패)",
-                 "v6": "역할 나눔: AI는 총평 한 문장만, 좋은 점 · 아쉬운 점 · focus는 코드가 DB 라벨로 고른 리뷰 인용. 입력 리뷰에 [기준 칭찬/불만] 표시 · 두 목록 (운영 기본, 12-01)"}
+                 "v6": "역할 나눔: AI는 총평 한 문장만, 좋은 점 · 아쉬운 점 · focus는 코드가 DB 라벨로 고른 리뷰 인용. 입력 리뷰에 [기준 칭찬/불만] 표시 · 두 목록 (12-01, 총평 dev 9/30 → 운영에서 AI 총평 끔, 보관)"}
 
 
 def local(version: str) -> ChatPromptTemplate:
@@ -190,6 +190,12 @@ def local(version: str) -> ChatPromptTemplate:
 
 def _sha(version: str) -> str:
     return hashlib.sha1("".join(m.prompt.template for m in local(version).messages).encode()).hexdigest()[:8]
+
+
+# 12-01 사용자 결정: AI 총평(v6)도 기준표를 못 넘음(dev 9/30) → 운영에서 끔. 요약 LLM 호출 자체를 하지 않음
+#   답 = 판정 문장(코드) + 숫자 + 👍/👎 리뷰 인용(코드). v6 글은 보관 (SUMMARY_AI_OVERALL=1이면 다시 켜짐 — 시험용)
+def ai_overall_on() -> bool:
+    return os.environ.get("SUMMARY_AI_OVERALL", "0") == "1"
 
 
 _CACHE: dict = {}
