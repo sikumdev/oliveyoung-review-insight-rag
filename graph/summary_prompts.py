@@ -12,7 +12,7 @@ import os
 from langchain_core.prompts import ChatPromptTemplate
 
 NAME = "olyoung-summary-write"
-DEFAULT_TAG = "v5"
+DEFAULT_TAG = "v6"
 NEG_MUST = 30          # 불만이 이 % 이상인 기준은 아쉬운 점에 반드시 (설계 값)
 
 NUMBER_RULES = f"""- 아래 '기준별 칭찬 · 불만'은 코드가 센 숫자입니다. 이 숫자와 반대되는 말은 쓰지 않습니다
@@ -81,6 +81,19 @@ PROS_DESC_V5 = "좋은 점 2~3개. 기준은 '좋은 점에 쓸 수 있는 기�
 CONS_DESC_V5 = "아쉬운 점 1~2개 (각 1문장, 불만 리뷰에 적힌 이유 · 상황). '아쉬운 점에 꼭 넣을 기준'은 모두 포함. 불만 리뷰가 없으면 '눈에 띄는 단점은 적어요'"
 
 
+# v6 (12-01 사용자 결정 · 시니어 3명 검토): 역할 나눔 — 좋은 점 · 아쉬운 점 · focus는 코드(DB 라벨로 고른 리뷰 인용),
+#   AI는 총평(overall) 한 문장만. 입력 리뷰마다 [기준 칭찬] · [기준 불만] 표시(코드 라벨), 숫자 · 판정 문장은 주지 않고 두 목록만
+V6_SYSTEM = """당신은 올리브영 실구매 리뷰로 선크림 한 제품의 총평 한 문장을 쓰는 도우미입니다.
+숫자, 판정, 좋은 점 · 아쉬운 점 리뷰는 코드가 화면에 따로 보여 줍니다. 당신은 overall 한 문장만 씁니다.
+- 리뷰 앞의 [기준 칭찬] · [기준 불만]은 그 리뷰가 그 기준을 칭찬했는지 불만인지 코드가 붙인 표시입니다
+- 리뷰로 보아 어떤 피부, 어떤 때 쓰기 맞는지를 씁니다 (~한 분께, ~할 때)
+- '아쉬운 점에 꼭 넣을 기준'은 장점으로 쓰지 않습니다. 그 기준이 있으면 그것이 걸리는 분이 누구인지 함께 씁니다
+- 리뷰가 몇 개인지, 어느 쪽 리뷰가 더 많은지는 쓰지 않습니다
+- 주어진 리뷰에 있는 내용만, 친근한 존댓말 (~요 체)"""
+V6_HUMAN = V5_HUMAN
+OVERALL_DESC_V6 = "총평 1문장: 리뷰로 보아 어떤 피부 · 어떤 때 쓰기 맞는지 ('아쉬운 점에 꼭 넣을 기준'은 장점으로 쓰지 않음)"
+
+
 def criteria_lists(metrics: list[dict]) -> tuple[str, str]:
     """요약에 보이는 기준 → (좋은 점에 쓸 수 있는 기준, 아쉬운 점에 꼭 넣을 기준) 글 — 숫자 있는 기준만, 기준 NEG_MUST %"""
     ok, must = [], []
@@ -114,6 +127,13 @@ def result_model(version: str):
         class SummaryWriteResultV3(SummaryWriteResult):
             focus: str = Field(default="", description=FOCUS_DESC_V3)
         return SummaryWriteResultV3
+
+    if version == "v6":
+        from pydantic import BaseModel
+
+        class SummaryWriteResultV6(BaseModel):
+            overall: str = Field(description=OVERALL_DESC_V6)
+        return SummaryWriteResultV6
 
     if version == "v5":
         from pydantic import BaseModel
@@ -150,6 +170,8 @@ def texts(version: str) -> tuple[str, str]:
         return SUMMARY_WRITE_SYSTEM + "\n" + NUMBER_RULES + "\n" + V4_RULES, SUMMARY_WRITE_HUMAN + NUMBERS_HUMAN + LEAD_HUMAN
     if version == "v5":
         return V5_SYSTEM, V5_HUMAN
+    if version == "v6":
+        return V6_SYSTEM, V6_HUMAN
     raise KeyError(version)
 
 
@@ -157,7 +179,8 @@ VERSION_NOTES = {"v1": "11-30까지 운영 글 (숫자 없음)",
                  "v2": "v1 + 기준별 칭찬 · 불만 숫자, 숫자와 반대되는 말 금지, 불만 30% 이상 기준은 아쉬운 점에 반드시 (11-30)",
                  "v3": "v2 + focus(물은 기준 문장)도 숫자와 같은 방향 · 불만 30% 이상이면 불만 먼저 · 반대 · 줄여 말하기 금지, focus 칸 설명도 (11-30)",
                  "v4": "v2 + 판정(양 · 비교)은 코드 lead만, AI는 이유 · 상황만 (focus · pros · cons 양 표현 · 줄여 말하기 금지, 불만 30% 이상 기준은 좋은 점에 X), 코드 판정을 입력에, v3 형식 예 없음 (12-01)",
-                 "v5": "하나로 정리한 글: focus를 칭찬한 이유 · 불만인 이유 두 칸(코드가 이음), 숫자 · 판정은 입력에서 빼고 코드가 고른 두 목록(좋은 점에 쓸 수 있는 기준 · 아쉬운 점에 꼭 넣을 기준), pros = {criterion, reason}, 금지 단어 목록 대신 쓸 것(~라서 · ~할 때) (운영 기본, 12-01)"}
+                 "v5": "하나로 정리한 글: focus를 칭찬한 이유 · 불만인 이유 두 칸(코드가 이음), 숫자 · 판정은 입력에서 빼고 코드가 고른 두 목록(좋은 점에 쓸 수 있는 기준 · 아쉬운 점에 꼭 넣을 기준), pros = {criterion, reason}, 금지 단어 목록 대신 쓸 것(~라서 · ~할 때) (12-01, dev 17/30 실패)",
+                 "v6": "역할 나눔: AI는 총평 한 문장만, 좋은 점 · 아쉬운 점 · focus는 코드가 DB 라벨로 고른 리뷰 인용. 입력 리뷰에 [기준 칭찬/불만] 표시 · 두 목록 (운영 기본, 12-01)"}
 
 
 def local(version: str) -> ChatPromptTemplate:

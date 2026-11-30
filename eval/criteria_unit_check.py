@@ -329,14 +329,17 @@ def main():
                     return _w5
             return _I()
     _L.get_llm = lambda *a, **k: _Fake5()
+    import os as _os
+    _os.environ["SUMMARY_PROMPT_TAG"] = "v5"      # 12-01: 운영 기본은 v6 — v5 보관 확인은 태그를 바꿔서
     try:
         _o5 = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
     finally:
         _L.get_llm = _old_get
+        _os.environ.pop("SUMMARY_PROMPT_TAG", None)
     _d5 = _o5["data"]
     _sys5, _hum5 = seen3["msgs5"][0].content, seen3["msgs5"][-1].content
     _md5 = _o5.get("answer") or _o5.get("markdown") or ""
-    v5 = {"운영 기본 v5": SP.DEFAULT_TAG == "v5" and seen3.get("schema5") is not None
+    v5 = {"v5 보관 · 태그로 부름": "v5" in SP.VERSION_NOTES and seen3.get("schema5") is not None
           and "praise_reasons" in seen3["schema5"].model_fields,
           "보내는 글 = v5 글 하나 (v1 덧붙인 규칙 · 숫자 칸 · 판정 줄 없음)": _sys5 == SP.V5_SYSTEM and "긍정·부정으로 섞여" not in _sys5
           and "기준별 칭찬 · 불만" not in _hum5 and "판정 (코드" not in _hum5 and not __import__("re").search(r"(칭찬|불만) \d+%", _hum5),
@@ -347,7 +350,43 @@ def main():
           "pros 글 목록(화면용) + pros_items": _d5["pros"] == ["다라 할 때"] and _d5["pros_items"] == [{"criterion": "보습", "reason": "다라 할 때"}],
           "pros 칸 = {criterion, reason}": list(_m5.model_fields["pros"].annotation.__args__[0].model_fields) == ["criterion", "reason"],
           "v5 글이 시험 문항 · 확인 문항과 6글자 겹침 없음": not _ov5}
-    check("요약 글 프롬프트 v5 — 이유 두 칸 · 코드가 고른 목록 (8경우, 가짜 LLM)", all(v5.values()), {**v5, "겹침": _ov5, "목록": [_ok5, _must5]})
+    check("요약 글 프롬프트 v5 보관 — 이유 두 칸 · 코드가 고른 목록 (8경우, 가짜 LLM)", all(v5.values()), {**v5, "겹침": _ov5, "목록": [_ok5, _must5]})
+    # 5-i. (12-01) v6 운영: AI는 총평만, 좋은 점 · 아쉬운 점 = 코드가 DB 라벨로 고른 리뷰 인용
+    _m6 = SP.result_model("v6")
+
+    class _Fake6:
+        def with_structured_output(self, schema, **kw):
+            seen3["schema6"] = schema
+
+            class _I:
+                def invoke(self_, msgs):
+                    seen3["msgs6"] = msgs
+                    return _m6(overall="가나다 분께 맞아요")
+            return _I()
+    _L.get_llm = lambda *a, **k: _Fake6()
+    try:
+        _o6 = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
+    finally:
+        _L.get_llm = _old_get
+    _d6, _md6 = _o6["data"], _o6["markdown"]
+    _sys6, _hum6 = seen3["msgs6"][0].content, seen3["msgs6"][-1].content
+    _items = (_d6.get("pros_items") or []) + (_d6.get("cons_items") or [])
+    _r6 = (SP.V6_SYSTEM + SP.OVERALL_DESC_V6).replace(" ", "")
+    _ov6 = sorted({_r6[k:k + 6] for k in range(len(_r6) - 5) if any(_r6[k:k + 6] in q for q in _qs2) or _r6[k:k + 6] in _src20})
+    from graph import evidence as _E
+    _lab = {it["id"]: it for it in _items}
+    v6 = {"운영 기본 v6 · 칸은 overall 하나": SP.DEFAULT_TAG == "v6" and list(seen3["schema6"].model_fields) == ["overall"],
+          "보내는 글 = v6 글 · 숫자 · 판정 없음 · 리뷰에 [기준 칭찬/불만]": _sys6 == SP.V6_SYSTEM and "판정 (코드" not in _hum6
+          and not __import__("re").search(r"(칭찬|불만) \d+%", _hum6) and __import__("re").search(r"\[[^\]]+ (칭찬|불만)\]", _hum6) is not None,
+          "총평 = AI 글, 좋은 점 · 아쉬운 점 = 코드 인용 (화면 칸은 글 목록)": _d6["overall"] == "가나다 분께 맞아요" and _d6["quotes_by_code"]
+          and all(isinstance(x, str) for x in _d6["pros"] + _d6["cons"]) and _d6["pros"] == [_E.quote_line(it) for it in _d6["pros_items"]],
+          "인용은 그 기준 라벨 리뷰 · 원문에 있음": all(it["quote"] and it["sentiment"] == ("positive" if it in (_d6.get("pros_items") or []) else "negative")
+                                          for it in _items),
+          "아쉬운 점 = 꼭 넣을 기준, 좋은 점 = 쓸 수 있는 기준": [it["label"] for it in _d6.get("cons_items") or []] == [x for x in _d6["quote_lists"]["must"]
+          if x in [it["label"] for it in _d6.get("cons_items") or []]] and all(it["label"] in _d6["quote_lists"]["ok"] for it in _d6.get("pros_items") or []),
+          "마크다운에 '(리뷰 인용)' · 총평은 AI 작성": "(리뷰 인용)" in _md6 and "가나다 분께 맞아요 · AI 작성" in _md6,
+          "v6 글이 시험 문항과 6글자 겹침 없음": not _ov6}
+    check("요약 v6 — AI는 총평만, 좋은 점 · 아쉬운 점은 코드 인용 (7경우, 가짜 LLM)", all(v6.values()), {**v6, "겹침": _ov6, "목록": _d6["quote_lists"]})
 
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")

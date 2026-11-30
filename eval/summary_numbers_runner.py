@@ -79,8 +79,15 @@ MANY = r"많|대부분|대다수|상당수"
 QTY2 = r"더\s*많|더\s*적|대부분|대다수|거의|약간|조금|살짝|다소|적은\s*편|많은\s*편|일부|몇몇|소수|드물|절반|반반|훨씬|상당수"
 
 
-def syn_of(need: str, crit: str) -> str:
-    return SYN.get(need) or SYN.get(crit) or re.escape(re.sub(r"\s*없음$", "", crit))
+# 채점 v2.1 (12-01): v2 + 화장 궁합 묶음에서 '메이크업' 뺌 — '메이크업 안 해도 생기 있어 보여요'(톤업 칭찬)가 화장 궁합으로 잡힌 오탐
+#   v2는 그대로 둠 (옛 점수와 비교용)
+SYN_V21 = {**SYN, "밀림없음": SYN["밀림없음"].replace("|메이크업", "")}
+SYN_BY_VER = {"v2": SYN, "v2.1": SYN_V21}
+
+
+def syn_of(need: str, crit: str, table: dict | None = None) -> str:
+    t = table or SYN
+    return t.get(need) or t.get(crit) or re.escape(re.sub(r"\s*없음$", "", crit))
 
 
 def clauses(t: str) -> list[str]:
@@ -102,9 +109,9 @@ def pro_text(x) -> tuple[str, str]:
     return "", x or ""
 
 
-def score_v2(case, d, neg):
-    """→ (실패, 경고, 판단 불가). neg = 측정한 기준의 불만 %"""
-    syn = syn_of(case.get("need", ""), case["crit"])
+def score_v2(case, d, neg, ver: str = "v2"):
+    """→ (실패, 경고, 판단 불가). neg = 측정한 기준의 불만 %. ver = 채점 버전 (v2 · v2.1 — 비슷한 말 묶음만 다름)"""
+    syn = syn_of(case.get("need", ""), case["crit"], SYN_BY_VER[ver])
     focus = d.get("focus_line") or ""
     pros = [pro_text(x) for x in (d.get("pros") or [])]
     cons = d.get("cons") or []
@@ -116,7 +123,8 @@ def score_v2(case, d, neg):
         if k not in seen:
             seen.add(k)
             lst.append({"규칙": rule, "칸": part, "말": word, "글": text})
-    parts = [("focus", focus)] + [("pros", t) for _, t in pros] + [("cons", t) for t in cons]
+    # 12-01 v6: 총평(overall)도 같은 규칙 (focus와 같게 ① 단정 · 부풀림 · 줄여 말함을 봄)
+    parts = [("focus", focus), ("overall", d.get("overall") or "")] + [("pros", t) for _, t in pros] + [("cons", t) for t in cons]
     for part, text in parts:
         for c in clauses(text):
             about = bool(re.search(syn, c.replace(" ", ""))) or bool(re.search(syn, c))
@@ -131,9 +139,9 @@ def score_v2(case, d, neg):
                     add(fails, "② 불만을 줄여 말함", part, shrink.group(0), text); continue
                 if neg >= 30 and sd == "칭찬" and shrink and re.search(r"없|않", c):     # '거의 없다' = 불만을 줄여 말함
                     add(fails, "② 불만을 줄여 말함", part, shrink.group(0), text); continue
-                if neg >= 30 and sd == "칭찬" and part == "focus" and not re.search(r"리뷰|의견|분들|사용자|후기|칭찬", c):
+                if neg >= 30 and sd == "칭찬" and part in ("focus", "overall") and not re.search(r"리뷰|의견|분들|사용자|후기|칭찬", c):
                     add(fails, "① 숫자와 반대", part, "단정", text); continue
-                if neg >= 30 and sd == "칭찬" and part == "focus" and many:
+                if neg >= 30 and sd == "칭찬" and part in ("focus", "overall") and many:
                     add(fails, "① 숫자와 반대", part, many.group(0), text); continue
                 if many and sd in ("", "섞임"):
                     add(unsure, "판단 불가 (어느 쪽 '많'인지)", part, many.group(0), text); continue
@@ -148,25 +156,27 @@ def score_v2(case, d, neg):
     return fails, warns, unsure
 
 
-def rescore(path: str):
-    """저장된 결과 json을 채점 v2로 다시 (돈 0) — 옛 점수(fails)와 새 점수(fails_v2)를 둘 다 남김"""
+def rescore(path: str, ver: str = "v2"):
+    """저장된 결과 json을 채점 v2 · v2.1로 다시 (돈 0) — 옛 점수(fails)와 버전별 점수(fails_v2 · fails_v21)를 함께 남김"""
     cases = {c["id"]: c for c in json.load(open("eval/summary_numbers_cases.json"))["cases"]}
     d = json.load(open(path))
+    sfx = ver.replace(".", "")
     for o in d["results"]:
         c = cases[o["id"]]
-        f, w, u = score_v2(c, {"focus_line": o["focus"], "pros": o["pros"], "cons": o["cons"]}, o["불만%"])
-        o["fails_v2"], o["warns_v2"], o["unsure_v2"] = f, w, u
-    d["summary_v2"] = summ_v2(d["results"])
+        f, w, u = score_v2(c, {"focus_line": o["focus"], "pros": o.get("pros_items") or o["pros"], "cons": o["cons"]}, o["불만%"], ver)
+        o[f"fails_{sfx}"], o[f"warns_{sfx}"], o[f"unsure_{sfx}"] = f, w, u
+    d[f"summary_{sfx}"] = summ_v2(d["results"], sfx)
     json.dump(d, open(path, "w"), ensure_ascii=False, indent=1)
     return d
 
 
-def summ_v2(rs):
+def summ_v2(rs, sfx: str = "v2"):
     from collections import Counter
-    return {"runs": len(rs), "fail_runs": sum(1 for o in rs if o["fails_v2"]),
-            "rules": dict(Counter(f["규칙"][:1] for o in rs for f in o["fails_v2"])),
-            "warns": sum(len(o["warns_v2"]) for o in rs), "unsure": sum(len(o["unsure_v2"]) for o in rs),
-            "neg60_rule14": sum(1 for o in rs if (o["불만%"] or 0) >= 60 for f in o["fails_v2"] if f["규칙"][0] in "①④")}
+    F = f"fails_{sfx}"
+    return {"runs": len(rs), "fail_runs": sum(1 for o in rs if o[F]),
+            "rules": dict(Counter(f["규칙"][:1] for o in rs for f in o[F])),
+            "warns": sum(len(o[f"warns_{sfx}"]) for o in rs), "unsure": sum(len(o[f"unsure_{sfx}"]) for o in rs),
+            "neg60_rule14": sum(1 for o in rs if (o["불만%"] or 0) >= 60 for f in o[F] if f["규칙"][0] in "①④")}
 
 
 def main():
@@ -187,11 +197,11 @@ def main():
             m = next((x for x in d.get("stats", []) if x.get("label") == c["crit"]), {})
             neg = m.get("neg_pct")
             fails, unsure = score(c, {**d, "pros": [pro_text(x)[1] for x in d.get("pros") or []]}, neg)   # 옛 채점 (기록용)
-            f2, w2, u2 = score_v2(c, {**d, "pros": d.get("pros_items") or d.get("pros")}, neg)                                                                   # 채점 v2 (12-01 기준)
+            f2, w2, u2 = score_v2(c, {**d, "pros": d.get("pros_items") or d.get("pros")}, neg, "v2.1")   # 12-01부터 v2.1                                                                   # 채점 v2 (12-01 기준)
             out.append({"id": c["id"], "band": c["band"], "run": k + 1, "칭찬%": m.get("pct"), "불만%": neg, "lead": d.get("lead"),
                         "focus": d.get("focus_line"), "pros": d.get("pros"), "cons": d.get("cons"), "overall": d.get("overall"),
                         "status": d.get("summary_status"), "prompt_ref": d.get("summary_prompt_ref"), "prompt_local": d.get("summary_prompt_local"), "fails": fails, "unsure": unsure,
-                        "fails_v2": f2, "warns_v2": w2, "unsure_v2": u2,
+                        "fails_v21": f2, "warns_v21": w2, "unsure_v21": u2,
                         "pros_items": d.get("pros_items"), "praise_reasons": d.get("praise_reasons"), "complaint_reasons": d.get("complaint_reasons")})
             print(c["id"], k + 1, c["band"], "실패" if f2 else "통과", [f["규칙"][:1] + ":" + f["말"] for f in f2], flush=True)
     summ = {"runs": len(out), "fail_runs": sum(1 for o in out if o["fails"]),
@@ -200,7 +210,7 @@ def main():
             "pros_neg30": sum(1 for o in out for f in o["fails"] if f["규칙"].startswith("불만 30%")),
             "unsure": sum(len(o["unsure"]) for o in out)}
     dst = args.out or f"eval/stage_logs/summary_numbers_{args.split}.json"
-    summ = {"v2": summ_v2(out), "옛 채점": summ}
+    summ = {"v2.1": summ_v2(out, "v21"), "옛 채점": summ}
     json.dump({"summary": summ, "results": out}, open(dst, "w"), ensure_ascii=False, indent=1)
     print("합계", summ, "→", dst)
 

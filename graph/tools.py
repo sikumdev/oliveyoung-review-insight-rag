@@ -1038,6 +1038,26 @@ def summary_evidence(goods_no: str, ladder: list, cond_label: str, focus_needs: 
     return ev, crit
 
 
+def quote_criteria(focus_metrics: list[dict], rest: list[dict], instant: dict) -> list[dict]:
+    """요약에 보이는 기준(물은 기준 + 다른 기준 4개) → evidence.pick_quotes 입력 (숫자 있는 기준만, 12-01)"""
+    from graph.needs_lexicon import NEEDS_BY_KEY
+    by_cat = {v["cat"]: v for v in instant.values()}
+    out, seen = [], set()
+    for m in focus_metrics + rest[:4]:
+        if m.get("pct") is None or m["label"] in seen:
+            continue
+        seen.add(m["label"])
+        neg = m.get("neg_pct") if m.get("neg_pct") is not None else 100 - m["pct"]
+        if m["need"] in NEEDS_BY_KEY:
+            out.append({"key": m["need"], "label": m["label"], "kind": "stat", "col": NEEDS_BY_KEY[m["need"]].stat, "neg_pct": neg})
+        elif m["need"] in by_cat:
+            v = by_cat[m["need"]]
+            out.append({"key": v["cat"], "label": m["label"], "kind": "instant", "cat": v["cat"], "aspect": v.get("aspect") or v["cat"],
+                        "spec": v.get("spec"), "words": tuple((v.get("spec") or {}).get("words") or v["res"].get("words") or ()),
+                        "neg_pct": neg})
+    return out
+
+
 def summarize(
     goods_no: str,
     skin_type: str = "",
@@ -1121,6 +1141,9 @@ def summarize(
     ev_labels = {c["key"]: c["label"] for c in crit}
     docs = evidence.to_docs(ev, ev_labels)
     ev_rows = {r["key"]: r for r in ev["rows"]}
+    # 12-01: 좋은 점 · 아쉬운 점은 코드가 DB 라벨로 고른 리뷰 인용 (요약 조건 사다리, 물은 기준이 있어도 다른 기준 리뷰까지)
+    qp = evidence.pick_quotes(goods_no, ladder[[x[2] for x in ladder].index(cond_label):],
+                              quote_criteria(focus_metrics, rest, instant))
 
     done(sid, "🔎", f"{meta['name']} · {cond_label} 리뷰 {len(docs)}건 확인")
     sid = start("✍️", f"{meta['name'].split()[0]} 리뷰를 요약하는 중…")
@@ -1155,9 +1178,16 @@ def summarize(
               or "(판정 없음 — 언급이 적음)"}
         # v5 (12-01): 숫자 대신 코드가 고른 두 목록 (불만 30% 미만 / 이상)
         sv["allowed_pros"], sv["must_cons"] = SP.criteria_lists(focus_metrics + rest[:4])
+        # v6 (12-01): 총평만 — 좋은 점 · 아쉬운 점 인용 리뷰도 [기준 칭찬/불만] 표시로 같이 읽힘
+        _ids = {d.metadata.get("id") for d in docs}
+        _extra = [f"- [{it['label']} {'칭찬' if it['sentiment'] == 'positive' else '불만'}] {excerpt(it['_content'], sum_words)}"
+                  for it in qp["pros"] + qp["cons"] if it["id"] not in _ids]
+        sv["reviews"] = "\n".join(x for x in (reviews_txt, *_extra) if x) or "(리뷰 없음)"
         w: SummaryWriteResult = get_llm().with_structured_output(SP.result_model(SP.current_tag())).invoke(
             sp.format_messages(**{k: v for k, v in sv.items() if k in sp.input_variables}))
-        if hasattr(w, "praise_reasons"):      # v5: 두 칸을 코드가 이음 · pros는 {criterion, reason}
+        if not hasattr(w, "pros"):            # v6 (12-01): AI는 총평만 — focus · pros · cons는 코드
+            focus_line, pros, cons, others, overall = "", [], [], "", w.overall
+        elif hasattr(w, "praise_reasons"):      # v5: 두 칸을 코드가 이음 · pros는 {criterion, reason}
             praise_reasons, complaint_reasons = list(w.praise_reasons), list(w.complaint_reasons)
             focus_line = SP.join_focus(praise_reasons, complaint_reasons)
             pros_items = [i.model_dump() for i in w.pros]
@@ -1174,6 +1204,14 @@ def summarize(
         focus_line, pros, cons, others, overall = "", [], [], "", ""
         summary_status = "failed"
 
+    from graph import summary_prompts as _SP
+    # 요약을 건너뛴 경우(7개 밖 기준만 물었는데 언급 5건 미만)는 11-30 결정대로 필터에 걸린 리뷰만 — 인용도 안 냄
+    quotes_by_code = _SP.current_tag() not in ("v1", "v2", "v3", "v4", "v5") and summary_status != "skipped"
+    if quotes_by_code:      # 12-01: 좋은 점 · 아쉬운 점 = 코드가 고른 리뷰 인용 (화면이 쓰는 글 목록 칸 그대로 · 원본은 pros_items · cons_items)
+        pros = [evidence.quote_line(it) for it in qp["pros"]]
+        cons = [evidence.quote_line(it) for it in qp["cons"]]
+        pros_items = [{k: v for k, v in it.items() if not k.startswith("_")} for it in qp["pros"]]
+    cons_items = [{k: v for k, v in it.items() if not k.startswith("_")} for it in qp["cons"]] if quotes_by_code else []
     done(sid, "✍️", "리뷰 요약 완료")
     # 11-30: 총평 첫 문장은 코드 (물은 기준 → 그 기준들, 없으면 가장 많이 말한 기준)
     lead = lead_sentence(focus_metrics if asked_now and focus_metrics else [m for m in rest if m["pos"] is not None][:1])
@@ -1244,11 +1282,19 @@ def summarize(
     if focus_line and focus_txt != "없음":
         lines.append(f"**{focus_txt}**: {focus_line}")
         lines.append("")
-    if summary_status == "ok":     # AI 글은 요약이 만들어졌을 때만 (실패 · 건너뜀이면 좋은 점 · 아쉬운 점 · 총평 줄 없음)
+    if quotes_by_code:      # 12-01: 리뷰 인용 (코드) — AI 실패여도 냄
+        if pros:
+            lines.append("### 👍 좋은 점 (리뷰 인용)")
+            lines += [f"- {p}" for p in pros]
+        if cons:
+            lines.append("### 👎 아쉬운 점 (리뷰 인용)")
+            lines += [f"- {c}" for c in cons]
+    if summary_status == "ok" and not quotes_by_code:     # v5까지: AI가 쓴 좋은 점 · 아쉬운 점
         lines.append("### 👍 좋은 점")
         lines += [f"- {p}" for p in pros] or ["- (정리하지 못했어요)"]
         lines.append("### 👎 아쉬운 점")
         lines += [f"- {c}" for c in cons] or ["- 눈에 띄는 단점은 적어요"]
+    if summary_status == "ok":
         if others and focus_txt != "없음":
             lines.append(f"\n그 밖에: {others}")
         lines.append(f"\n> 💬 {overall} · AI 작성")
@@ -1272,6 +1318,8 @@ def summarize(
                               "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
             "praise_reasons": praise_reasons, "complaint_reasons": complaint_reasons, "pros_items": pros_items,   # v5 (12-01)
+            "cons_items": cons_items, "quotes_by_code": quotes_by_code,      # v6 (12-01): 좋은 점 · 아쉬운 점 = 코드 인용
+            "quote_lists": {"ok": qp["ok"], "must": qp["must"], "excluded": qp["excluded"]},
             "summary_status": summary_status,
             "lead": lead,      # 총평 첫 문장 (코드, AI 글 아님)
             "summary_prompt_ref": summary_prompt_ref,

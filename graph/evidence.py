@@ -412,3 +412,61 @@ def compare_markdown(ev: dict, names: dict) -> list[str]:
     if more:
         lines += [f"\n<details><summary>리뷰 더 보기 ({len(more)}개)</summary>\n"] + more + ["\n</details>"]
     return lines
+
+
+# ── 좋은 점 · 아쉬운 점 인용 (12-01 사용자 결정 · 시니어 3명 검토) ─────────────────────────────────────
+#   AI가 쓰던 pros · cons를 코드가 DB 라벨로 고른 리뷰 인용으로 바꿈 (요약 v5까지 AI는 근거 리뷰가 없는 기준까지 채웠음)
+#   - 아쉬운 점: 불만 MUST_NEG % 이상 기준마다 그 기준 negative 라벨 리뷰 인용 1개
+#   - 좋은 점: 불만 MUST_NEG % 미만 기준마다 그 기준 positive 라벨 리뷰 인용 1개.
+#     불만 MUST_NEG % 이상 기준에 라벨(positive · negative)이 붙은 리뷰는 후보에서 뺌 (단어 목록이 아니라 DB 라벨로)
+#   - 고르는 순서는 pick과 같은 일반 규칙 (요약 조건 → 넓힘, 기준 단어가 든 문장 → 10~80자 → 최근). 인용이 없으면 그 기준은 비움
+MUST_NEG = 30
+
+
+def _labeled_ids(goods_no: str, c: dict) -> set:
+    """그 기준에 칭찬 · 불만 라벨이 붙은 이 제품 리뷰 id 전부 (사다리 무관 — 거르기용)"""
+    if c["kind"] == "stat":
+        rows = _q(f"SELECT r.id::text AS id FROM reviews r WHERE r.goods_no = %s AND r.{c['col']} IN ('positive','negative')",
+                  (goods_no,))
+    else:
+        rows = _q("""SELECT x.review_id AS id FROM review_aspects_extra x JOIN reviews r ON r.id::text = x.review_id
+                     WHERE r.goods_no = %s AND x.aspect = %s AND x.sentiment IN ('positive','negative')""",
+                  (goods_no, c.get("aspect") or c["cat"]))
+    return {r["id"] for r in rows}
+
+
+def pick_quotes(goods_no: str, rungs: list, criteria: list[dict]) -> dict:
+    """
+    criteria: [{"key", "label", "kind": "stat"|"instant", "col" | "cat"/"aspect", "neg_pct", "spec"?, "words"?}] (숫자 있는 기준만)
+    → {"pros": [ev + label], "cons": [ev + label], "must": [기준 이름], "ok": [기준 이름], "excluded": 뺀 리뷰 수}
+    """
+    must = [c for c in criteria if c.get("neg_pct") is not None and c["neg_pct"] >= MUST_NEG]
+    ok = [c for c in criteria if c.get("neg_pct") is not None and c["neg_pct"] < MUST_NEG]
+    excluded = set()
+    for c in must:
+        excluded |= _labeled_ids(goods_no, c)
+    seen: set = set()
+
+    def one(c, sent, extra_ex=()):
+        words = tuple(c.get("words") or ()) if c.get("spec") else words_for([c["key"] if c["kind"] == "stat" else c["cat"]])
+        if c["kind"] == "stat":
+            fetch = lambda st, tn, ex: _stat_rows(goods_no, c["col"], sent, st, tn, ex)
+        else:
+            fetch = lambda st, tn, ex: _instant_rows(goods_no, c["cat"], sent, st, tn, ex, aspect=c.get("aspect") or c["cat"])
+        tmp = set(seen) | set(extra_ex)
+        got = _fill(fetch, 1, words, rungs, tmp, c["key"], sent)
+        got = [g for g in got if g["quote"]]
+        if got:
+            seen.add(got[0]["id"])
+            return {**got[0], "label": c["label"]}
+        return None
+    cons = [x for x in (one(c, "negative") for c in must) if x]
+    pros = [x for x in (one(c, "positive", excluded) for c in ok) if x]
+    return {"pros": pros, "cons": cons, "must": [c["label"] for c in must], "ok": [c["label"] for c in ok],
+            "excluded": len(excluded)}
+
+
+def quote_line(it: dict) -> str:
+    """화면 · 답 글 한 줄: 기준 · “리뷰 쓴 사람의 말” (피부 · 별점)"""
+    tail = " · ".join(x for x in (it.get("who"), f"⭐{it['score']}" if it.get("score") is not None else "") if x)
+    return f"{it['label']} · “{it['quote']}”" + (f" ({tail})" if tail else "")
