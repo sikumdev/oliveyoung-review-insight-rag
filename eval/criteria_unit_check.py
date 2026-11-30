@@ -303,6 +303,25 @@ def main():
     same = [x for x in ex if x.replace(" ", "") in tests]
     check("질문 해석 경계 예시가 시험 문항 표현과 같지 않음", ex and not same, {"예시": ex, "같은 것": same})
 
+    # 6-i. (11-30 olive_docs 결정 1) 제품 이름 떼기: 코드가 찾은 이름 부분(span)을 지우고 남은 말에서만 물은 항목
+    #   시험용 제품 문장은 DB 30개 제품 이름으로 만듦 (특정 시험 문항 단어를 코드에 넣지 않음 — 시험 쪽 고정 값)
+    from graph.needs import code_product_names, strip_product_names, compact
+    from rag.products import catalog
+    cat = list(catalog().values())
+    pick = next(c for c in cat if len(c["tokens"]) >= 4)          # 4낱말 이상인 실제 제품 이름 하나
+    nm = " ".join(pick["tokens"][:3])
+    q1 = f"{nm} 선크림 시험항목 어때?"
+    names1 = code_product_names(q1)
+    rn2 = {"이름 부분이 질문 글 그대로(span)": bool(names1) and all(compact(n) in compact(q1) for n in names1),
+           "AI가 이름째 넘긴 표현 → 이름 뗌": strip_product_names(f"{nm} 시험항목 어때", names1, q1) == "시험항목 어때",
+           "이름의 일부(브랜드)만 붙어 와도 뗌": strip_product_names(f"{pick['tokens'][0]} 시험항목", names1, q1) == "시험항목",
+           "이름 조각 낱말만 넘기면 빈 표현": strip_product_names(pick["tokens"][1], names1, q1) == "",
+           # (이름 바로 뒤에 같은 낱말을 붙여 쓰면 이름 찾기가 그 낱말까지 이름으로 먹음 — 기존 names_in_text 한계, 보고함)
+           "이름 밖에서 따로 쓴 낱말은 남김": strip_product_names(pick["tokens"][1], code_product_names(f"{nm} 선크림 {pick['tokens'][1]} 어때?"),
+                                                       f"{nm} 선크림 {pick['tokens'][1]} 어때?") == pick["tokens"][1],
+           "refine_needs: 이름째 넘긴 기타 → 항목만": refine_needs([], [], [f"{nm} 시험항목 어때"], q1, [])[2] == ["시험항목 어때"]}
+    check("제품 이름 떼기: 이름 부분을 지우고 남은 말에서만 물은 항목 (6경우)", all(rn2.values()), {**rn2, "제품": nm, "찾은 이름": names1})
+
     # 6-h. (11-30 olive_docs 결정 2) 겹침 검사를 정의 문장까지: NeedDef 설명 · 동의어 예시, rag/instant 판별 설명, data/relabel_v2 판별 설명
     #   기준: 시험 질문(공백 뺌)과 6글자 이상 같은 조각. 겹침이 나오면 고치지 않고 목록만 보고 (사용자가 정함)
     from graph.needs_lexicon import NEEDS

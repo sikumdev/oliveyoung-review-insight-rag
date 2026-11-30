@@ -138,6 +138,9 @@ def refine_needs(
     # AI가 제품 이름에 붙여 온 낱말 중 코드가 찾은 제품 이름 밖의 것 → 물은 항목 후보 (11-30)
     #   예: AI 제품 "A XX" · 코드 제품 "A" → 'XX'. AI 제품이 30개 제품으로 정해지면 건드리지 않음
     asked_terms = list(asked_terms or []) + leftover_from_products(llm_products, products)
+    # 11-30: AI가 넘긴 7개 밖 표현 · 물은 표현에서 제품 이름 부분을 뗌 (이름째 들어가 기준 만들기 · 판별에 이름이 섞이던 것)
+    others = [x for x in (strip_product_names(o, products, current_text) for o in others) if compact(x.replace("선크림", ""))]
+    asked_terms = [x for x in (strip_product_names(t, products, current_text) for t in asked_terms) if compact(x)]
 
     # ① 사전 ② 표현을 근거로 쓴 기준 → 버리고 그 표현을 기타로
     kept = []
@@ -233,9 +236,49 @@ def leftover_from_products(llm_products: list[str], code_names: list[str]) -> li
 
 
 def code_product_names(text: str) -> list[str]:
-    """질문에서 코드가 30개 제품 이름과 맞춘 부분 (graph/agent_tools.names_in_text)"""
+    """질문에서 코드가 30개 제품 이름과 맞춘 부분 (graph/agent_tools.names_in_text)
+    11-30: 질문 글에 있는 그대로의 부분(span)을 돌려줌 — 이름(query)은 조사 · 사이 일반 단어를 빼서 글과 달라
+      지우기(find_hits blank)가 안 먹고 이름 속 낱말이 기준으로 잡혔음"""
     from graph.agent_tools import names_in_text
-    return [x["query"] for x in names_in_text(text or "")]
+    return [x.get("span") or x["query"] for x in names_in_text(text or "")]
+
+
+_NAME_FILLER = {"선크림", "썬크림", "선세럼", "선", "크림", "세럼", "제품", "선케어", "썬스크린", "선스크린"}
+
+
+def strip_product_names(term: str, names: list[str], text: str = "") -> str:
+    """물은 표현에서 제품 이름 부분을 뗌 (11-30, 워크플로 · 에이전트 공통 · 일반 규칙)
+      AI가 넘긴 표현이 "제품이름 + 항목 + 요청말"처럼 이름째일 때가 있음 → 코드가 질문에서 찾은 이름(span)을 지우고,
+      맨 앞에 남은 낱말 중 이름 조각 · 일반 단어(선크림 등)를 뗌. 이름이 사용자 말과 조금 달라도
+      (사용자가 쓴 이름 꼴이 DB 이름과 다름) 코드가 찾은 부분 기준이라 같이 떨어짐"""
+    toks = (term or "").split()
+    name_c = [compact(n) for n in names or [] if compact(n)]
+    if not toks or not name_c:
+        return term
+    # 이름 밖에서도 쓴 낱말은 이름 조각이라도 떼지 않음 (예: 이름에 든 낱말을 따로 또 물은 경우)
+    rest = compact(text or "")
+    for n in sorted(name_c, key=len, reverse=True):
+        rest = rest.replace(n, " ")
+
+    def name_only(tok: str) -> bool:
+        c = compact(tok)
+        return bool(c) and any(c in n for n in name_c) and not (text and c in rest)
+    # ① 이름이 표현 속에 붙어 있으면 그 자리 낱말들을 뗌 (공백을 무시하고 낱말 단위로)
+    i = 0
+    while i < len(toks):
+        hit = 0
+        for j in range(len(toks), i, -1):
+            if compact(" ".join(toks[i:j])) in name_c and not (text and compact(" ".join(toks[i:j])) in rest):
+                hit = j - i
+                break
+        if hit:
+            del toks[i:i + hit]
+        else:
+            i += 1
+    # ② 맨 앞의 이름 조각 · 일반 단어 (이름 일부만 붙어 온 경우 · 이름 뒤 '선세럼' 같은 말)
+    while toks and (toks[0] in _NAME_FILLER or name_only(toks[0])):
+        toks.pop(0)
+    return " ".join(toks)
 
 
 def _is_product_name(t: str, products: list[str] | None) -> bool:

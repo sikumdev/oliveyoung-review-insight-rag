@@ -205,6 +205,10 @@ def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone
                 moved.append(cand)
                 why += f" → 7개 밖 기준 '{cand}'로 옮김"
             rejected.append({"필드": "needs", "기준": n.get("기준"), "근거": n.get("근거"), "이유": why})
+    # 11-30: 옮긴 후보에서도 제품 이름 부분을 뗌 (refine_needs와 같은 규칙 — 워크플로 · 에이전트 공통)
+    from graph.needs import strip_product_names, code_product_names
+    names_now = code_product_names(cur)
+    moved = [m for m in (strip_product_names(x, names_now, cur) for x in moved) if compact(m) and m not in others]
     others = list(others) + moved
     needs_state = carry_needs(state, cur, needs, quotes, others, "")
     return {"skin_type": skin_type, "skin_tone": skin_tone, "skin_type_note": note,
@@ -431,8 +435,8 @@ def names_in_text(text: str) -> list[dict]:
     import re
     from rag.products import resolve_product, catalog
     brands = {compact(c["tokens"][0]) for c in catalog().values() if len(compact(c["tokens"][0])) >= 2}
-    words = [re.sub(r"(이랑|랑|하고|은|는|이|가|을|를|도|요|와|과|의)$", "", w)
-             for w in re.findall(r"[가-힣A-Za-z0-9]+", text or "")]
+    ms = list(re.finditer(r"[가-힣A-Za-z0-9]+", text or ""))
+    words = [re.sub(r"(이랑|랑|하고|은|는|이|가|을|를|도|요|와|과|의)$", "", m.group()) for m in ms]
     out, i = [], 0
     while i < len(words):
         if not any(compact(words[i]).startswith(b) for b in brands):
@@ -452,7 +456,9 @@ def names_in_text(text: str) -> list[dict]:
             # 끝의 일반 단어("선크림")는 이름에서 뺌 — 되묻기 문구용
             from rag.products import STOPWORDS
             qs = [w for w in q.split() if w not in GENERIC_NAME_WORDS and w not in STOPWORDS] or q.split()
-            out.append({"query": " ".join(qs), "r": r})
+            # span (11-30): 질문 글에서 이 이름이 차지한 그대로의 부분 (조사 · 사이의 '선크림'까지) — 이름 지우기용
+            #   query는 조사를 떼고 일반 단어를 빼서 글과 글자가 달라질 수 있음 (끝 '이'를 조사로 떼거나 사이 '선크림'을 뺌)
+            out.append({"query": " ".join(qs), "r": r, "span": (text or "")[ms[i].start():ms[i + best_size - 1].end()]})
             i += best_size
         else:
             i += 1
