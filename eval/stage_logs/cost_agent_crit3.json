@@ -1,0 +1,14 @@
+{
+ "name": "agent_crit3",
+ "script": "eval/agent_criterion_check.py",
+ "args": [],
+ "usd": 0.0103,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 64266,
+   "output": 1106,
+   "usd": 0.0103
+  }
+ },
+ "error": null
+}

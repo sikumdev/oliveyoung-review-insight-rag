@@ -45,13 +45,14 @@ def check(name, ok, detail=""):
 
 
 def draft(**kw):
-    base = dict(usable=True, same_as="", name="다크닝시험", pos_words=["다크닝없", "안어두워"], neg_words=["다크닝", "어두워져"],
+    base = dict(usable=True, same_as="", name="다크닝시험", pos_words=["다크닝없"], neg_words=["다크닝", "어두워져", "칙칙해"],
                 exclude=[], desc_pos="시간이 지나도 얼굴이 어두워지지 않는다", desc_neg="시간이 지나면 얼굴이 어두워진다(다크닝)",
                 desc_none="다크닝 얘기가 아님")
     base.update(kw)
     return B.CriterionDraft(**base)
 
 
+# 11-30: 코드 검사에 '30개 제품 리뷰에서 0건' 규칙이 생겨, 가짜 기준의 단어도 실제 리뷰에 있는 단어로 씀
 def fake_draft(d):
     def f(raw, question, products, existing, skip=""):
         CALLS["draft"] += 1
@@ -104,7 +105,7 @@ def main():
 
     # 2-b. 문제 → 고침 1번 → 통과
     B.draft_llm = fake_draft(draft(name="광채시험", pos_words=["광채", "촉촉"], neg_words=["번들"]))
-    B.fix_llm = fake_fix([(["광채", "윤광"], ["광이과해"])])
+    B.fix_llm = fake_fix([(["광채", "윤광"], ["모공"])])
     r = B.build("광채시험", "", [])
     check("7개 단어 겹침('촉촉' · '번들') → 고침 1번 → 저장", r["status"] == "saved" and r["fixes"] == 1, r.get("history", [])[-1:])
 
@@ -138,7 +139,7 @@ def main():
 
     # 2-f. 묶음이 바뀌면 버전 올림 → 판별 열쇠가 바뀜
     old = C.aspect_key(C.find_saved("다크닝시험"))
-    C.save({**draft().model_dump(), "pos_words": ["다크닝없"]}, "다크닝시험", 0, [], "test", "test")
+    C.save({**draft().model_dump(), "pos_words": ["다크닝없", "윤광"]}, "다크닝시험", 0, [], "test", "test")
     new = C.aspect_key(C.find_saved("다크닝시험"))
     check("묶음이 바뀌면 버전 올림 (이전 판별을 쓰지 않음)", old.endswith("@v1") and new.endswith("@v2"), f"{old} → {new}")
 
@@ -226,9 +227,12 @@ def main():
                 ("밀림없음", "커버력 비교", "넘버즈인 3번이랑 체이싱래빗 커버력 비교해줘"): "커버력",   # 끼워 맞추기
                 ("백탁없음", "백탁", "닥터지 백탁 어때"): "",                                          # 7개 검색 단어 → 옮기지 않음
                 ("산뜻함", "가볍게", "가볍게 발리는 거"): "",                                          # 근거에 그 기준 표현 있음
-                ("다크닝", "다크닝", "유이크 어때?"): ""}                                              # 사용자 말에 없음
+                ("다크닝", "다크닝", "유이크 어때?"): "",                                              # 사용자 말에 없음
+                ("밀림없음", "커버력이 좋고 밀리지 않아서", "체이싱래빗 커버력 어때?"): "커버력"}       # 지어낸 근거 → 사용자 말에 있는 낱말만
     got = {k: other_candidate({"기준": k[0], "근거": k[1]}, k[2]) for k in oc_cases}
-    check("에이전트 needs → 7개 밖 후보 옮기기 · 끼워 맞추기 막기 (5경우)", all(got[k] == v for k, v in oc_cases.items()),
+    z = C.check_words(["다크닝없다"], ["다크닝생기다"])["words"]
+    check("리뷰에서 0건인 단어('…다' 기본형)는 걸림", any("0건" in p for p in z["다크닝생기다"]["problems"]), z["다크닝생기다"]["problems"])
+    check("에이전트 needs → 7개 밖 후보 옮기기 · 끼워 맞추기 막기 (6경우)", all(got[k] == v for k, v in oc_cases.items()),
           {f"{k[0]}←{k[1]}": v for k, v in got.items()})
 
     # 6-c. 물은 표현 전부(asked_terms, 11-30): 7개 · 기타에 안 들어간 표현은 기타로 — 말없이 빠지지 않음
@@ -252,7 +256,7 @@ def main():
     check("물은 표현 전부: 7개 / 기타 / 근거 검사 / 제품 · 피부 · 요청어 거름 (11경우)", all(rn.values()), rn)
 
     # 6-d. 기준 지우기(retire) → 다시 만들면 버전이 올라 이전 판별 라벨을 쓰지 않음
-    B.draft_llm, B.fix_llm = fake_draft(draft(name="지움시험", pos_words=["지움시험좋"], neg_words=["지움시험별로"])), fake_fix([])
+    B.draft_llm, B.fix_llm = fake_draft(draft(name="지움시험", pos_words=["광채"], neg_words=["윤광"])), fake_fix([])
     r1 = B.build("지움시험", "", [])
     k1 = C.aspect_key(C.find_saved("지움시험"))
     C.retire("지움시험")

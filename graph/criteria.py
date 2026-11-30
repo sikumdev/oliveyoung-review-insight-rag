@@ -366,6 +366,9 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
                         if len(info["examples"]) < 3:
                             info["examples"] += _sentences(text, w)
                 info["hits"], info["share"] = hits, round(hits / total, 4)
+                if hits == 0:
+                    # 11-30: 30개 제품 리뷰에서 한 건도 안 걸리는 단어는 쓸모없음 (v7로 만든 '다크닝없다'처럼 '…다' 기본형을 쓴 경우)
+                    info["problems"].append("30개 제품 리뷰에서 0건 — 리뷰에 쓰이는 줄기(어간)로")
                 if hits / total > COVERAGE_MAX:
                     info["problems"].append(f"전체 리뷰의 {round(100 * hits / total)}%에 걸림 (10% 넘음)")
                 if hits and in_name / hits > NAME_SHARE_MAX:

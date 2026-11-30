@@ -84,6 +84,16 @@ def _log_rejected(rejected: list[dict]):
 FIT_TAILS = ("비교해줘", "비교", "어때요", "어때", "있어요", "있어", "좋아", "돼요", "돼", "는", "은", "이", "가", "을", "를", "도")
 
 
+def _said_core(word: str, said: str) -> bool:
+    """낱말(조사 · 어미를 뗀 앞부분)이 사용자 말에 있는지"""
+    c = compact(word)
+    for t in FIT_TAILS + ("이좋고", "좋고", "이"):
+        if c.endswith(t) and len(c) > len(t):
+            c = c[: -len(t)]
+            break
+    return len(c) >= 2 and c in said
+
+
 def other_candidate(n: dict, cur: str) -> str:
     """
     에이전트가 needs로 넘긴 {기준, 근거} 하나 → 7개 밖 기준 후보 (사용자 표현) 또는 ""
@@ -95,6 +105,14 @@ def other_candidate(n: dict, cur: str) -> str:
     from graph.needs_lexicon import find_hits, NEEDS_BY_KEY
     said = compact(cur)
     need, quote = n.get("기준") or "", n.get("근거") or ""
+    if compact(quote) and compact(quote) not in said:
+        # 근거 문구가 사용자 말에 그대로 없음(지어낸 근거) → 그 문구에서 사용자 말에 실제로 있는 낱말만 봄 (11-30)
+        #   예: 근거 "XX이 좋고 밀리지 않아서" · 사용자 말 "A XX 어때?" → 'XX' (밀리 등 지어낸 부분은 버림)
+        quote = " ".join(w for w in quote.split() if _said_core(w, said))
+        if not quote:
+            return ""
+        if need in NEEDS_BY_KEY and not any(h.kind == "need" and h.key == need for h in find_hits(quote)):
+            pass      # 남은 낱말에 그 기준 표현이 없으면 아래에서 끼워 맞추기로 처리
     if need in NEEDS_BY_KEY:
         if any(h.kind == "need" and h.key == need for h in find_hits(quote)):
             return ""          # 근거에 그 기준 표현이 있음 → 끼워 맞추기 아님 (v1이 다르게 본 것뿐)
