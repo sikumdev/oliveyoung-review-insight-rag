@@ -87,6 +87,7 @@ def sql(q, p=()):
 
 
 def main():
+    C.REUSE_LOG = "eval/stage_logs/criteria_reuse_unit.jsonl"     # 11-30: 재사용 기록은 운영 로그(logs/)와 다른 파일에
     sql(f"DROP TABLE IF EXISTS {C.TABLE}")
     # 1. 층 나누기 (LLM 없음)
     exp = {"촉촉한": "7개", "향": "저장", "지속력": "저장", "가격": "안내", "배송 빨라": "안내", "전성분 궁금": "안내", "다크닝시험": "처음"}
@@ -430,13 +431,13 @@ def main():
 
     # 6-m. (11-30 olive_docs 결정 5 (나)) 재사용 기록: 차단 없음 · 결과와 운영 로그에 숫자 · dry_run에서도 판단 칸
     import os as _os
-    n_log = sum(1 for _ in open("logs/criteria_reuse.jsonl")) if _os.path.exists("logs/criteria_reuse.jsonl") else 0
+    n_log = sum(1 for _ in open(C.REUSE_LOG)) if _os.path.exists(C.REUSE_LOG) else 0
     B.draft_llm = fake_draft(draft(name="속당김시험", same_as="보습", target="피부 속 수분", timing="바른 뒤 겉모습",
                                    direction="없기를 바람"))
     rr1 = B.build("속당김시험", "", [])
     st = B.subgraph().invoke({"raw": "속당김시험", "question": "", "products": [], "dry_run": True})
     rr2 = st["result"]
-    n_log2 = sum(1 for _ in open("logs/criteria_reuse.jsonl"))
+    n_log2 = sum(1 for _ in open(C.REUSE_LOG))
     us = rr1.get("reuse") or {}
     check("재사용 기록: 차단 없이 재사용 · n · X 라벨 수 · lift · 상대 lift · 순위 · 1위 열 · 운영 로그 한 줄 · dry_run에도 판단 칸",
           rr1["status"] == "reused" and all(k in us for k in ("n", "x_labels", "lift", "rel_lift", "x_rank", "top"))

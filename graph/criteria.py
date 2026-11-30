@@ -461,12 +461,15 @@ def _corpus_ids() -> tuple:
         conn.close()
 
 
+REUSE_LOG = "logs/criteria_reuse.jsonl"     # 단위 시험은 다른 파일로 바꿔 씀 (운영 기록과 섞이지 않게)
+
+
 def log_reuse(rec: dict) -> None:
-    """운영 로그: logs/criteria_reuse.jsonl (logs/는 .gitignore)"""
+    """운영 로그: REUSE_LOG (기본 logs/criteria_reuse.jsonl, logs/는 .gitignore)"""
     import os
     import time
-    os.makedirs("logs", exist_ok=True)
-    with open("logs/criteria_reuse.jsonl", "a", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(REUSE_LOG) or ".", exist_ok=True)
+    with open(REUSE_LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S"), **rec}, ensure_ascii=False) + "\n")
 
 
