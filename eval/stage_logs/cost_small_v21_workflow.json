@@ -1,0 +1,25 @@
+{
+ "name": "small_v21_workflow",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--cases",
+  "eval/heldout_phrasing.json",
+  "--only",
+  "Q07,Q14,Q15,Q17,Q20",
+  "--no-build",
+  "--no-early-stop",
+  "--out",
+  "eval/stage_logs/small_v21_workflow.json"
+ ],
+ "usd": 0.01326,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 82085,
+   "output": 1578,
+   "usd": 0.01326
+  }
+ },
+ "error": null
+}

@@ -1,0 +1,25 @@
+{
+ "name": "small_v31_agent",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "agent",
+  "--cases",
+  "eval/heldout_phrasing.json",
+  "--only",
+  "Q07,Q14,Q15,Q17,Q20",
+  "--no-build",
+  "--no-early-stop",
+  "--out",
+  "eval/stage_logs/small_v31_agent.json"
+ ],
+ "usd": 0.02174,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 132095,
+   "output": 3215,
+   "usd": 0.02174
+  }
+ },
+ "error": null
+}

@@ -331,9 +331,9 @@ INTAKE_PROMPT_VERSIONS = {"v1": INTAKE_SYSTEM_V1, "v2": INTAKE_SYSTEM_V2, "v3": 
 INTAKE_PROMPT_NOTES = {"v1": "11-30까지 운영 글",
                        "v2": "v1 + 불만 쪽을 물어도 그 기준(형식 예 2) · 불만 쪽 표현 가족 · 끼워 맞추기 주의는 7개 밖 범주와 헷갈릴 때만 (11-30)",
                        "v3": "v2 + 구어 · 활용 꼴 = 같은 기준 · 바른 뒤 피부 결과까지 · 산뜻함 / 번들거림 경계 · 물은 표현마다 기준 고르기(asked_items) (12-01, 실패: asked_items를 거의 늘 []로 냄)",
-                       "v3.1": "v3 + asked_items 형식 예를 객체 꼴로 + strict json_schema (12-01 안 ①)",
+                       "v3.1": "v3 + asked_items 형식 예를 객체 꼴로 + strict json_schema (운영 기본, 12-01 안 ① — 작은 시험 채움 10/10)",
                        "v2.1": "v2 스키마(asked_terms) + v3 규칙 글 (12-01 안 ②)"}
-INTAKE_PROMPT_TAG = os.environ.get("INTAKE_PROMPT_TAG", "v3")
+INTAKE_PROMPT_TAG = os.environ.get("INTAKE_PROMPT_TAG", "v3.1")
 INTAKE_SYSTEM = INTAKE_PROMPT_VERSIONS[INTAKE_PROMPT_TAG]
 
 # 대화 이력은 메시지 객체로 직접 언패킹(*state["messages"][-6:])해서 전달
