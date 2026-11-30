@@ -231,7 +231,7 @@ def part7():
     old = P.INTAKE_PROMPT_TAG
     snap = {}
     try:
-        for tag in ("v2", "v2.1", "v3", "v3.1"):
+        for tag in ("v2", "v2.1", "v3", "v3.1", "v3.2"):
             P.INTAKE_PROMPT_TAG = tag
             M = P.intake_model()
             sch = M.model_json_schema()
@@ -261,7 +261,9 @@ def part7():
               v["필수"] and v["needs보다 앞"] and v["other_needs보다 앞"] and v["strict 변환"] is True for v in snap.values()),
           "v3 · v3.1 = asked_items, v2 · v2.1 = asked_terms": [snap[t]["칸"] for t in ("v2", "v2.1", "v3", "v3.1")]
           == ["asked_terms", "asked_terms", "asked_items", "asked_items"],
-          "strict는 v3.1만": [t for t, v in snap.items() if v["strict로 부름"]] == ["v3.1"],
+          "strict는 v3.1 · v3.2만": [t for t, v in snap.items() if v["strict로 부름"]] == ["v3.1", "v3.2"],
+          "v3.2 = v3.1 + 항목 뜻 줄 한 곳": P.INTAKE_PROMPT_VERSIONS["v3.2"] == v31.replace(P._ITEM_LINE, P._ITEM_LINE + P._V32_ITEM_MEANING)
+          and snap["v3.2"]["칸"] == "asked_items",
           "v3.1: asked_items 안내 아래 형식 예가 객체 꼴 (글자 목록 꼴 없음)": P._V31_ASKED_EX in under and P._V2_ASKED_EX not in v31,
           "v2.1 = v2 + v3 규칙 글 (asked_terms 안내 그대로)": v21 == P.INTAKE_SYSTEM_V2.replace(P.INTAKE_NEG_RULE, P.INTAKE_NEG_RULE + "\n" + P.INTAKE_V3_RULES)
           and P._V2_ASKED_HEAD in v21 and "asked_items" not in v21,

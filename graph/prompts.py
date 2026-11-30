@@ -106,7 +106,7 @@ IntakeResultV3 = _intake_v3_model()
 
 def intake_model():
     """지금 질문 해석 버전의 구조화 출력 모델 (v3 · v3.1은 asked_items, 그 밖은 asked_terms)"""
-    return IntakeResultV3 if INTAKE_PROMPT_TAG in ("v3", "v3.1") else IntakeResult
+    return IntakeResultV3 if INTAKE_PROMPT_TAG in ("v3", "v3.1", "v3.2") else IntakeResult
 
 
 def intake_structured(llm):
@@ -325,14 +325,22 @@ assert INTAKE_SYSTEM_V3.count(_V2_ASKED_EX) == 1
 INTAKE_SYSTEM_V31 = INTAKE_SYSTEM_V3.replace(_V2_ASKED_EX, _V31_ASKED_EX)
 INTAKE_SYSTEM_V21 = INTAKE_SYSTEM_V2.replace(INTAKE_NEG_RULE, INTAKE_NEG_RULE + "\n" + INTAKE_V3_RULES)
 assert INTAKE_V3_RULES in INTAKE_SYSTEM_V21 and _V2_ASKED_HEAD in INTAKE_SYSTEM_V21
-INTAKE_STRICT_TAGS = {"v3.1"}          # strict json_schema로 부르는 버전
+# v3.2 (12-01 사용자 결정 · 고치기 2번 중 1번째): 항목 정의를 말끝 목록에서 뜻으로 넓힘
+#   v3.1은 '어때 · 있어 · 돼 …'의 대상만 항목이라, 상황 · 조건에서 제품이 어떻게 되는지 묻는 꼴을 빈 칸으로 냄 (dev S08)
+_ITEM_LINE = "    '어때 · 있어 · 돼 · 편해 · 괜찮아 · 비교'의 대상이 되는 말이 항목 (제품 이름 바로 뒤에 붙은 말도 제품 이름이 아니면 항목)"
+_V32_ITEM_MEANING = ("\n    말끝이 위 목록에 없어도, 어떤 상황 · 조건에서 제품이 어떻게 되는지 묻는 말이면 항목입니다. "
+                     "7개에 안 맞으면 버리지 말고 '7개 밖'으로 고릅니다")
+assert INTAKE_SYSTEM_V31.count(_ITEM_LINE) == 1
+INTAKE_SYSTEM_V32 = INTAKE_SYSTEM_V31.replace(_ITEM_LINE, _ITEM_LINE + _V32_ITEM_MEANING)
+INTAKE_STRICT_TAGS = {"v3.1", "v3.2"}          # strict json_schema로 부르는 버전
 INTAKE_PROMPT_VERSIONS = {"v1": INTAKE_SYSTEM_V1, "v2": INTAKE_SYSTEM_V2, "v3": INTAKE_SYSTEM_V3,
-                          "v3.1": INTAKE_SYSTEM_V31, "v2.1": INTAKE_SYSTEM_V21}
+                          "v3.1": INTAKE_SYSTEM_V31, "v2.1": INTAKE_SYSTEM_V21, "v3.2": INTAKE_SYSTEM_V32}
 INTAKE_PROMPT_NOTES = {"v1": "11-30까지 운영 글",
                        "v2": "v1 + 불만 쪽을 물어도 그 기준(형식 예 2) · 불만 쪽 표현 가족 · 끼워 맞추기 주의는 7개 밖 범주와 헷갈릴 때만 (11-30)",
                        "v3": "v2 + 구어 · 활용 꼴 = 같은 기준 · 바른 뒤 피부 결과까지 · 산뜻함 / 번들거림 경계 · 물은 표현마다 기준 고르기(asked_items) (12-01, 실패: asked_items를 거의 늘 []로 냄)",
                        "v3.1": "v3 + asked_items 형식 예를 객체 꼴로 + strict json_schema (운영 기본, 12-01 안 ① — 작은 시험 채움 10/10)",
-                       "v2.1": "v2 스키마(asked_terms) + v3 규칙 글 (12-01 안 ②)"}
+                       "v2.1": "v2 스키마(asked_terms) + v3 규칙 글 (12-01 안 ②)",
+                       "v3.2": "v3.1 + 항목 정의를 뜻으로 (상황 · 조건에서 제품이 어떻게 되는지 묻는 말이면 말끝이 목록에 없어도 항목, 7개에 안 맞으면 '7개 밖') (12-01)"}
 INTAKE_PROMPT_TAG = os.environ.get("INTAKE_PROMPT_TAG", "v3.1")
 INTAKE_SYSTEM = INTAKE_PROMPT_VERSIONS[INTAKE_PROMPT_TAG]
 
