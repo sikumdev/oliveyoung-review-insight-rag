@@ -122,6 +122,8 @@ def n_finish(st: BuildState) -> dict:
     from graph import criteria as C
     from graph.llm import CRITERIA_MODEL
     d, ch = st["draft"], st.get("check") or {"flagged": [], "words": {}}
+    if not (d.get("name") or "").strip():   # 실험 (b)에서 이름을 비워 낸 경우가 있었음 → 사용자 표현으로 (빈 열쇠로 저장되지 않게)
+        d = {**d, "name": st["raw"]}
     base = {"raw": st["raw"], "fixes": st.get("fixes", 0), "history": st.get("history", []), "prompt_ref": st.get("prompt_ref", "")}
     if d.get("same_as") and not st.get("dry_run"):
         r = C.resolve_name(d["same_as"])

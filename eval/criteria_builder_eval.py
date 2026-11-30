@@ -145,6 +145,71 @@ def run(n: int, limit_usd: float = 0.10):
     return {"model": CRITERIA_MODEL, "total": total, "items": out}
 
 
+def run_ls(versions: list[str], raws: list[str], limit_usd: float = 0.20) -> dict:
+    """
+    돈 듦 — LangSmith 실험으로 (langsmith.evaluate). 버전마다 실험 하나: criteria-builder-{버전}-…
+      데이터 = 데이터셋 olyoung-criteria-builder에서 raws만
+      target = 서브그래프 dry_run (저장 안 함), 프롬프트 버전 = CRITERIA_PROMPT_TAG
+      evaluator = score() (코드만) → recall · extra · trap_words_first · trap_words_final · fixes
+      프로젝트는 환경 변수로 넣지 않음 (evaluate가 실험 프로젝트를 코드에서 정함 — .env의 에이전트 주소와 겹치지 않음)
+      버전 하나가 끝날 때마다 실제 토큰으로 누적 금액을 보고, limit_usd를 넘으면 다음 버전을 돌리지 않음
+    """
+    import os
+    from langsmith import Client, evaluate
+    from langchain_core.callbacks import get_usage_metadata_callback
+    from graph import criteria_builder as B
+    from graph.llm import CRITERIA_MODEL
+    pin, pout = PRICE[CRITERIA_MODEL]
+    c = Client()
+    exs = [e for e in c.list_examples(dataset_name=DATASET_NAME) if e.inputs["raw"] in raws]
+    by_raw = {it["raw"]: it for it in DATASET}
+    out = {"model": CRITERIA_MODEL, "versions": {}, "total": {"input": 0, "output": 0, "usd": 0.0}, "stopped": None}
+
+    def target(inputs: dict) -> dict:
+        it = by_raw[inputs["raw"]]
+        with get_usage_metadata_callback() as cb:
+            st = B.subgraph().invoke({"raw": it["raw"], "question": inputs.get("question", ""), "products": [],
+                                      "dry_run": True, "target": it["seven"] or it["raw"]})
+        u = {"input": sum(v.get("input_tokens", 0) for v in cb.usage_metadata.values()),
+             "output": sum(v.get("output_tokens", 0) for v in cb.usage_metadata.values())}
+        return {"result": st["result"], "usage": u}
+
+    def evaluator(run, example) -> dict:
+        it = by_raw[example.inputs["raw"]]
+        sc = score(it, run.outputs["result"])
+        return {"results": [{"key": k, "score": sc[k]} for k in ("recall", "extra", "trap_words_first", "trap_words_final", "fixes")
+                            if sc[k] is not None]}
+
+    for v in versions:
+        os.environ["CRITERIA_PROMPT_TAG"] = v
+        res = evaluate(target, data=exs, evaluators=[evaluator], experiment_prefix=f"criteria-builder-{v}",
+                       metadata={"prompt_version": v, "model": CRITERIA_MODEL, "dry_run": True},
+                       max_concurrency=2, client=c)
+        rows = []
+        for r in res:
+            o = r["run"].outputs
+            raw = r["example"].inputs["raw"]
+            if not o or "result" not in o:     # 실행 오류 (크레딧 · 429 등) → 기록하고 멈춤
+                err = str(getattr(r["run"], "error", "") or "")[:300]
+                rows.append({"raw": raw, "error": err})
+                out["stopped"] = f"{v} · {raw} 실행 오류: {err}"
+                continue
+            u = o["usage"]
+            usd = u["input"] / 1e6 * pin + u["output"] / 1e6 * pout
+            out["total"]["input"] += u["input"]; out["total"]["output"] += u["output"]; out["total"]["usd"] += usd
+            rows.append({"raw": raw, "usage": u, "usd": round(usd, 5), "score": score(by_raw[raw], o["result"]),
+                         "result": o["result"]})
+        out["versions"][v] = {"experiment": res.experiment_name, "items": sorted(rows, key=lambda x: raws.index(x["raw"]))}
+        print(v, res.experiment_name, f"누적 ${out['total']['usd']:.4f}", flush=True)
+        if out["stopped"]:
+            break
+        if out["total"]["usd"] > limit_usd:
+            out["stopped"] = f"누적 ${out['total']['usd']:.4f}가 한도 ${limit_usd}를 넘어 {v} 뒤에서 멈춤"
+            break
+    out["total"]["usd"] = round(out["total"]["usd"], 5)
+    return out
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--estimate", action="store_true")

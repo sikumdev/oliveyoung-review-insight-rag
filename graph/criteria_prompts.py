@@ -16,7 +16,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 DRAFT_NAME = "olyoung-criteria-draft"
 FIX_NAME = "olyoung-criteria-fix"
-TAG = os.environ.get("CRITERIA_PROMPT_TAG", "v2")      # 실험에서 버전을 바꿀 때: CRITERIA_PROMPT_TAG=v2
+# 버전: 환경 변수 CRITERIA_PROMPT_TAG (기본 v2 — 운영 기본값은 문서 세션 확인 뒤에 바꿈). get_prompt가 부를 때마다 읽음
 
 TRAP_RULES = """단어 규칙 (꼭 지키세요)
 - 단어는 리뷰에서 찾을 줄기(어간) 형태로, 2~5글자. 한 글자 단어 금지 (예: '안', '좀')
@@ -61,10 +61,56 @@ def _bake(system: str) -> str:
     return system.replace("{trap_rules}", TRAP_RULES)
 
 
-LOCAL = {
-    DRAFT_NAME: ChatPromptTemplate.from_messages([("system", _bake(DRAFT_SYSTEM)), ("human", DRAFT_HUMAN)]),
-    FIX_NAME: ChatPromptTemplate.from_messages([("system", _bake(FIX_SYSTEM)), ("human", FIX_HUMAN)]),
+# v3 (11-30 실험 (b)): v2 + 재현율 쪽 지시 — 실험 (a)에서 흔한 대표 단어를 빠뜨려 재현율 0.2~0.3
+#   예시는 시험 대상(향 · 흡수 · 지속력 · 눈시림)이 아닌 기준으로 (답을 알려 주지 않게)
+RECALL_RULES = """
+- 그 기준을 가리키는 가장 흔한 대표 단어는 반드시 넣을 것 (예: 다크닝 → '다크닝', 커버력 → '커버')
+- 칭찬 쪽 · 불만 쪽 모두 리뷰에서 흔히 쓰는 말투를 줄기 형태로 넓게 (예: 커버력 — 칭찬 '잘가려', '커버잘' / 불만 '안가려', '커버안')
+- 단, 위 함정 규칙과 부딪히면 함정 규칙이 먼저"""
+
+# v4: v3 + 예시 하나 (이미 있는 기준 '백탁 없음'의 묶음과 판별 설명 — 시험 대상이 아닌 기준)
+FEWSHOT = """
+
+예시 (이미 있는 기준 '백탁 없음'을 이 형식으로 정의한다면)
+- name: 백탁 없음
+- pos_words: 백탁없, 백탁이없, 하얗게안, 안하얘
+- neg_words: 백탁, 하얗게떠, 허옇, 허여, 하얘
+- exclude: (없음)
+- desc_pos: 바른 뒤 하얗게 뜨지 않는다고 함 (백탁 없다 · 하얗게 안 뜬다)
+- desc_neg: 바른 뒤 하얗게 뜬다고 함 (백탁 있다 · 허옇다)
+- desc_none: 톤업(일부러 밝게 보정) · 화사해짐 · 화장 들뜸 · 각질 들뜸은 이 기준이 아님"""
+
+VERSIONS = {
+    "v2": (TRAP_RULES, ""),
+    "v3": (TRAP_RULES + RECALL_RULES, ""),
+    "v4": (TRAP_RULES + RECALL_RULES, FEWSHOT),
 }
+VERSION_NOTES = {
+    "v1": "함정 규칙에 기존 7개 기준 이름을 글로 박음 (시험 대상 자신도 금지 → 실험 (a)에서 빈 묶음)",
+    "v2": "기존 기준 목록을 변수 {seven}으로 (실험에서는 시험 대상을 뺌)",
+    "v3": "v2 + 재현율 지시: 가장 흔한 대표 단어는 반드시 · 칭찬 · 불만 양쪽 흔한 말투를 줄기로 넓게 (예시는 시험 대상이 아닌 기준)",
+    "v4": "v3 + 예시 하나: 이미 있는 기준 '백탁 없음'의 묶음 · 판별 설명 (few-shot)",
+}
+
+
+def texts(version: str) -> dict:
+    """버전마다 프롬프트 글 (함정 규칙 · 예시를 넣은 것). {seven} 등 변수는 남김"""
+    trap, shot = VERSIONS[version]
+    return {DRAFT_NAME: (DRAFT_SYSTEM.replace("{trap_rules}", trap) + shot, DRAFT_HUMAN),
+            FIX_NAME: (FIX_SYSTEM.replace("{trap_rules}", trap), FIX_HUMAN)}
+
+
+# 글이 같은 버전은 LangSmith에 새 커밋이 생기지 않음(409 Nothing to commit) → 같은 글의 태그로 받음
+#   고치기 프롬프트는 v4 = v3 (v4는 만들기 프롬프트에만 예시를 더함)
+PULL_ALIAS = {(FIX_NAME, "v4"): "v3"}
+
+
+def local(name: str, version: str) -> ChatPromptTemplate:
+    sys_t, hum_t = texts(version if version in VERSIONS else "v2")[name]
+    return ChatPromptTemplate.from_messages([("system", sys_t), ("human", hum_t)])
+
+
+LOCAL = {DRAFT_NAME: local(DRAFT_NAME, "v2"), FIX_NAME: local(FIX_NAME, "v2")}
 
 
 def seven_names(skip: str = "") -> str:
@@ -75,26 +121,28 @@ def seven_names(skip: str = "") -> str:
 _CACHE: dict = {}
 
 
-def _sha(name: str) -> str:
-    p = LOCAL[name]
+def _sha(name: str, version: str = "v2") -> str:
+    p = local(name, version)
     raw = "".join(m.prompt.template for m in p.messages)
     return hashlib.sha1(raw.encode()).hexdigest()[:8]
 
 
 def get_prompt(name: str) -> tuple[ChatPromptTemplate, str]:
-    """→ (프롬프트, prompt_ref). LangSmith에서 받지 못하면 저장소의 같은 프롬프트"""
-    if name in _CACHE:
-        return _CACHE[name]
-    out = (LOCAL[name], f"local:{name}:{_sha(name)}")
+    """→ (프롬프트, prompt_ref). 버전 = 환경 변수 CRITERIA_PROMPT_TAG(기본 v2). LangSmith에서 받지 못하면 저장소의 같은 버전"""
+    TAG = os.environ.get("CRITERIA_PROMPT_TAG", "v2")
+    if (name, TAG) in _CACHE:
+        return _CACHE[(name, TAG)]
+    out = (local(name, TAG), f"local:{name}:{TAG}:{_sha(name, TAG)}")
     if os.environ.get("CRITERIA_PROMPT_SOURCE", "langsmith") != "local" and \
             (os.environ.get("LANGSMITH_API_KEY") or os.environ.get("LANGCHAIN_API_KEY")):
         try:
             from langsmith import Client
             c = Client()
-            p = c.pull_prompt(f"{name}:{TAG}")
+            tag = PULL_ALIAS.get((name, TAG), TAG)
+            p = c.pull_prompt(f"{name}:{tag}")
             commit = ""
             try:
-                commit = c.pull_prompt_commit(f"{name}:{TAG}").commit_hash[:8]
+                commit = c.pull_prompt_commit(f"{name}:{tag}").commit_hash[:8]
             except Exception:
                 pass
             if "trap_rules" in getattr(p, "input_variables", []):
@@ -102,5 +150,5 @@ def get_prompt(name: str) -> tuple[ChatPromptTemplate, str]:
             out = (p, f"langsmith:{name}:{commit or TAG}")
         except Exception:
             pass
-    _CACHE[name] = out
+    _CACHE[(name, TAG)] = out
     return out
