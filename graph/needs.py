@@ -217,6 +217,7 @@ def refine_needs(
         if any(compact(x) == c for x in final_others):
             continue
         final_others.append(o.replace("선크림", "").strip())
+    final_others = merge_same_items(final_others, current_text)     # 11-30: 같은 항목 두 번 → 하나 (사용자 말 그대로)
     return [n for n, _ in pairs], [q for _, q in pairs], final_others
 
 
@@ -241,6 +242,49 @@ def code_product_names(text: str) -> list[str]:
       지우기(find_hits blank)가 안 먹고 이름 속 낱말이 기준으로 잡혔음"""
     from graph.agent_tools import names_in_text
     return [x.get("span") or x["query"] for x in names_in_text(text or "")]
+
+
+def _word_span(expr: str, words: list[str]) -> set:
+    """표현의 낱말이 사용자 말의 몇 번째 낱말인지 (끝 활용 1~2글자를 떼 가며 찾음, 2글자 이상 줄기만)"""
+    idx = set()
+    for t in (expr or "").split():
+        c = compact(t)
+        stems = [c[:k] for k in range(len(c), max(len(c) - 2, 2) - 1, -1) if k >= 2] or ([c] if c else [])
+        for stem in stems:
+            found = [i for i, w in enumerate(words) if stem and stem in compact(w)]
+            if found:
+                idx.update(found)
+                break
+    return idx
+
+
+def merge_same_items(items: list[str], text: str) -> list[str]:
+    """한 질문 안의 물은 표현 중 같은 항목을 하나로 (11-30 olive_docs 결정 2, 워크플로 · 에이전트 공통 · 일반 규칙)
+      같은 항목 = 사용자 말에서 같은 낱말을 가리킴(줄기로 찾은 자리가 겹침) 또는 줄기가 같거나 한쪽이 다른 쪽을 품음
+      대표 = 사용자 말 글자 그대로: 겹친 표현들이 가리키는 낱말 자리를 처음부터 끝까지 사용자 말에서 잘라 씀
+      (AI가 바꿔 쓴 '○○ 잘 되는' 과 사용자 말 '○○ 잘 돼'가 따로 기준 만들기로 가던 것)
+      자리만 붙어 있고 겹치지 않는 표현은 합치지 않음 ('A 좋고 B 없는'의 A · B는 다른 항목)"""
+    words = (text or "").split()
+    groups: list[dict] = []
+    for it in items or []:
+        sp, c = _word_span(it, words), compact(it)
+        g = next((g for g in groups if (sp and sp & g["span"]) or (c and any(c in compact(x) or compact(x) in c for x in g["items"]))), None)
+        if g:
+            g["items"].append(it); g["span"] |= sp
+        else:
+            groups.append({"items": [it], "span": set(sp)})
+    out = []
+    for g in groups:
+        if len(g["items"]) == 1:
+            out.append(g["items"][0])
+            continue
+        if g["span"]:
+            lo, hi = min(g["span"]), max(g["span"])
+            rep = " ".join(words[lo:hi + 1])
+        else:
+            rep = max(g["items"], key=lambda x: (compact(x) in compact(text), len(x)))
+        out.append(rep)
+    return list(dict.fromkeys(out))
 
 
 _NAME_FILLER = {"선크림", "썬크림", "선세럼", "선", "크림", "세럼", "제품", "선케어", "썬스크린", "선스크린"}

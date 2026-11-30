@@ -209,7 +209,8 @@ def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone
     from graph.needs import strip_product_names, code_product_names
     names_now = code_product_names(cur)
     moved = [m for m in (strip_product_names(x, names_now, cur) for x in moved) if compact(m) and m not in others]
-    others = list(others) + moved
+    from graph.needs import merge_same_items
+    others = merge_same_items(list(others) + moved, cur)     # 11-30: 같은 항목 두 번 → 하나 (워크플로와 같은 규칙)
     needs_state = carry_needs(state, cur, needs, quotes, others, "")
     return {"skin_type": skin_type, "skin_tone": skin_tone, "skin_type_note": note,
             "needs_state": needs_state, "rejected": rejected}
