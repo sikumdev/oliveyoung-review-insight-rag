@@ -176,8 +176,8 @@ def run_instant(cat: str, goods_nos: list[str]) -> dict:
 def instant_notice(raw: str, cat: str, res: dict) -> str:
     """즉석 판별 안내 — 이름은 범주(지속력 · 눈시림 · 향 …)로. 사용자 표현 조각('땀에 안 지')을 그대로 보여 주지 않음 (11-28)
     이번에 새로 판별한 리뷰가 없으면(저장분만 씀) '방금 판별'이라고 하지 않음"""
-    how = "방금 판별한" if res.get("judged_now") else "판별해 둔"
-    return f"{josa(cat or raw, '은/는', True)} 미리 집계한 기준이 아니라 리뷰 {res['reviews']:,}건을 {how} 결과예요."
+    how = "방금 판별해" if res.get("judged_now") else "판별해"
+    return f"{josa(cat or raw, '은/는', True)} 미리 집계한 기준이 아니라 리뷰 {res['reviews']:,}건을 {how} 세어 낸 숫자예요."
 
 
 # 톤업 답변에 "같은 피부톤 사용자 숫자"를 붙일지 (11-27 사용자 결정: 붙이지 않음)
@@ -624,7 +624,10 @@ def compare(
             elif kind == "official":
                 rows.append(("official", ax, judge_official(goods_nos)))
             else:
-                rows.append(("other", ax, None))
+                # 3층(집계하지 않은 기준)은 비교 판정을 하지 않음 — 안내 한 줄 (11-30 사용자 결정, 비교 3층은 다음 단계)
+                rows.append(("other", ax, {"basis": "집계하지 않은 기준", "verdict": "판정하지 않음", "winner": None,
+                                           "reason": "집계하지 않은 기준이라 비교 판정은 하지 않았어요",
+                                           "cells": {g: "—" for g in goods_nos}, "values": {}}))
     for ax, j in extra_judgments.items():
         from graph.needs_lexicon import other_category
         rows.append(("instant", other_category(ax) or ax, j))
@@ -668,7 +671,7 @@ def compare(
             if j else "(7개 밖 기준 — 리뷰로 판정해 주세요)")
         for k, ax, j in rows
     )
-    others = [ax for k, ax, j in rows if k == "other"]
+    others = [ax for k, ax, j in rows if k == "other" and j is None]
     best_for, conclusion = {}, ""
     try:
         w: CompareWriteResult = get_llm().with_structured_output(CompareWriteResult).invoke([
@@ -681,7 +684,7 @@ def compare(
         conclusion = w.conclusion
         oj = {j.axis: j for j in w.other_judgments}
         for i, (k, ax, j) in enumerate(rows):
-            if k == "other":
+            if k == "other" and j is None:
                 o = oj.get(ax)
                 win = o.winner_goods_no if o and o.winner_goods_no in goods_nos else None
                 rows[i] = (k, ax, {
@@ -691,7 +694,7 @@ def compare(
                 })
     except Exception:
         for i, (k, ax, j) in enumerate(rows):
-            if k == "other":
+            if k == "other" and j is None:
                 rows[i] = (k, ax, {"basis": "리뷰 요약(LLM)", "verdict": "비슷", "winner": None,
                                    "reason": "판정하지 못했어요", "cells": {g: "—" for g in goods_nos}, "values": {}})
 
@@ -766,6 +769,10 @@ SUMMARY_MIN_REVIEWS = 10   # 조건 사다리: 이보다 적으면 한 칸 넓�
 # 근거 리뷰 개수는 graph/evidence.py (11-30: 유사도 검색 SUMMARY_SIMILAR_K · SUMMARY_LABELED_SIM 없앰)
 
 
+class _SkipSummary(Exception):
+    """요약 문장을 만들지 않는 경우 (3층 관련 리뷰 3건 미만만 물었을 때)"""
+
+
 def summary_level(goods_no: str, skin_type: str, skin_tone: str):
     """요약 조건 사다리 → (사다리, [(설명, 리뷰 수)], 고른 칸 (피부타입 코드, 피부톤 코드, 설명))"""
     from rag.retriever import count_reviews
@@ -782,17 +789,19 @@ def summary_level(goods_no: str, skin_type: str, skin_tone: str):
 
 
 def summary_evidence(goods_no: str, ladder: list, cond_label: str, focus_needs: list[str],
-                     instant_pg: dict, stats: list[dict]) -> tuple[dict, list[dict]]:
+                     instant_pg: dict, stats: list[dict], tier3_rows: list[dict] | None = None) -> tuple[dict, list[dict]]:
     """
     요약 근거 리뷰 고르기 (11-30) — DB 조회만 (임베딩 · LLM 없음). 확인 스크립트가 이 함수만 따로 부름
     instant_pg: {즉석 판별 범주: 이 제품의 per_goods 값 {pos, mention, word_reviews}}
     stats: 성적표 (기준 안 물음이면 앞 4칸에 근거를 붙임)
+    tier3_rows: 3층(검색 요약) 기준의 근거 row (graph/tier3.evidence_row) — 있으면 '기준을 물은 요약'으로 봄
     """
     from rag.retriever import count_reviews
     from graph.needs_lexicon import NEEDS_BY_KEY
     from graph import evidence
     rungs = ladder[[x[2] for x in ladder].index(cond_label):]
-    asked_mode = bool(focus_needs or instant_pg)
+    tier3_rows = tier3_rows or []
+    asked_mode = bool(focus_needs or instant_pg or tier3_rows)
     crit = []
     if asked_mode:
         for n in focus_needs:
@@ -808,7 +817,15 @@ def summary_evidence(goods_no: str, ladder: list, cond_label: str, focus_needs: 
             pos_n = round((m["pos"] or 0) * m["mention"])
             crit.append({"key": m["need"], "label": n.label, "kind": "stat", "col": n.stat,
                          "pos": pos_n, "neg": m["mention"] - pos_n})
-    return evidence.pick(goods_no, rungs, crit, asked=asked_mode, low=not asked_mode), crit
+    ev = evidence.pick(goods_no, rungs, crit, asked=asked_mode, low=not asked_mode)
+    # 3층 row: 1 · 2층에서 이미 고른 리뷰는 빼고 덧붙임 (한 리뷰가 화면에 두 번 나오지 않게)
+    have = {it["id"] for it in evidence.all_items(ev)}
+    for r in tier3_rows:
+        r = {**r, "visible": [x for x in r["visible"] if x["id"] not in have], "more": [x for x in r["more"] if x["id"] not in have]}
+        have |= {x["id"] for x in r["visible"] + r["more"]}
+        ev["rows"].append(r)
+        crit.append({"key": r["key"], "label": r["label"], "kind": "search"})
+    return ev, crit
 
 
 def summarize(
@@ -862,6 +879,16 @@ def summarize(
                 not_toneup_note = f"{josa(meta['name'], '은/는')} 톤업 제품이 아니에요. 톤업은 판정하지 않았어요."
                 continue
             instant[raw] = {"cat": cat, "res": run_instant(cat, [goods_no])}
+    # 3층: 1 · 2층도 아니고 제품 정보(가격 · 자차 종류 …)도 아닌 기준 → 검색 요약 (11-30, graph/tier3.py)
+    tier3 = {}
+    if asked_now:
+        from graph import tier3 as t3
+        for raw in other_needs:
+            if t3.layer_of(raw)[0] == "3층" and raw not in tier3:
+                sid3 = start("🔎", f"'{raw}' 이야기가 있는 리뷰를 찾는 중…")
+                tier3[raw] = t3.run(raw, question, goods_no, meta["name"])
+                done(sid3, "🔎", f"'{raw}' 관련 리뷰 {len(tier3[raw]['related'])}건")
+    tier3_ok = {raw: r for raw, r in tier3.items() if r["layer"] == "3층"}
     focus_needs = needs if asked_now else []
 
     # 숫자 (전체 사용자 기준): 원하는 기준 먼저, 나머지는 언급 많은 순
@@ -878,8 +905,10 @@ def summarize(
 
     # 근거 리뷰 (11-30): 성적표 칸마다 그 칸을 만든 리뷰 — 조건 사다리는 요약 조건부터
     from graph import evidence
+    from graph import tier3 as t3
     ev, crit = summary_evidence(goods_no, ladder, cond_label, focus_needs,
-                                {v["cat"]: v["res"]["per_goods"][goods_no] for v in instant.values()}, stats)
+                                {v["cat"]: v["res"]["per_goods"][goods_no] for v in instant.values()}, stats,
+                                [t3.evidence_row(r) for r in tier3_ok.values()])
     ev_labels = {c["key"]: c["label"] for c in crit}
     docs = evidence.to_docs(ev, ev_labels)
     ev_rows = {r["key"]: r for r in ev["rows"]}
@@ -889,14 +918,22 @@ def summarize(
     # LLM 요약 1번
     # 리뷰 전체 (길면 물은 기준을 말한 부분 앞뒤)
     from graph.review_text import words_for, excerpt
-    sum_words = words_for(list(focus_needs) + [v["cat"] for v in instant.values()] or [c["key"] for c in crit])
+    sum_words = words_for(list(focus_needs) + [v["cat"] for v in instant.values()]
+                          or [c["key"] for c in crit if c["kind"] != "search"]) \
+        + tuple(w for r in tier3_ok.values() for w in r.get("words", []))
     reviews_txt = "\n".join(
         f"- [{d.metadata.get('aspect_label') or ('평점 ' + str(d.metadata.get('score')))}] {excerpt(d.page_content, sum_words)}"
         for d in docs
     )
-    focus_txt = ", ".join([NEEDS_BY_KEY[n].label for n in focus_needs] + [v["cat"] for v in instant.values()]) \
+    focus_txt = ", ".join([NEEDS_BY_KEY[n].label for n in focus_needs] + [v["cat"] for v in instant.values()]
+                          + [r["plan"].get("topic") or raw for raw, r in tier3_ok.items()]) \
         or ", ".join(other_needs if asked_now else []) or "없음"
+    # 3층만 물었는데 관련 리뷰가 모자라면(3건 미만) 요약하지 않음 — 안내 + 그 리뷰만
+    skip_llm = bool(tier3_ok) and all(r["rare"] for r in tier3_ok.values()) and not focus_needs and not instant
     try:
+        if skip_llm:
+            raise _SkipSummary
+
         w: SummaryWriteResult = get_llm().with_structured_output(SummaryWriteResult).invoke([
             {"role": "system", "content": SUMMARY_WRITE_SYSTEM},
             {"role": "human", "content": SUMMARY_WRITE_HUMAN.format(
@@ -904,11 +941,20 @@ def summarize(
                 reviews=reviews_txt or "(리뷰 없음)")},
         ])
         focus_line, pros, cons, others, overall = w.focus, w.pros, w.cons, w.others, w.overall
+    except _SkipSummary:
+        focus_line, pros, cons, others, overall = "", [], [], "", ""
     except Exception:
         focus_line, pros, cons, others, overall = "", [], [], "", "요약을 만들지 못했어요."
 
     done(sid, "✍️", "리뷰 요약 완료")
     notices = []
+    # 답 맨 위: 숫자가 어디서 왔는지 (11-30) — 1층 "리뷰 ○건을 세어 낸 숫자", 2층 "판별해 세어 낸"(instant_notice),
+    #   3층 "집계하지 않은 기준 · 관련 리뷰 ○건 요약"(숫자 없음), 제품 정보면 "리뷰로 판단할 수 없어요"
+    for m in focus_metrics:
+        if not m.get("instant") and asked_now:
+            notices.append(f"{josa(m['label'], '은/는', True)} 리뷰 {m['mention']:,}건을 세어 낸 숫자예요.")
+    for raw, r in tier3.items():
+        notices.append(t3.notice(r))
     if skin_type_note:
         notices.append(skin_type_note)
     if needs and not asked_now:
@@ -923,12 +969,13 @@ def summarize(
                 notices.append(m["tone_note"])
     if not_toneup_note:
         notices.append(not_toneup_note)
-    rest_other = [o for o in other_needs if o not in instant and not (not_toneup_note and other_category(o) == "톤업")]
+    rest_other = [o for o in other_needs if o not in instant and o not in tier3
+                  and not (not_toneup_note and other_category(o) == "톤업")]
     if rest_other and asked_now and not focus_needs and not instant:
         notices += other_need_notices(rest_other)
     elif rest_other:
         notices += other_need_notices(rest_other)
-    if len(docs) < 3:
+    if len(docs) < 3 and not tier3_ok:
         notices.append(f"이 조건의 리뷰가 {len(docs)}건뿐이에요.")
     notices += extra_notices or []
 
@@ -941,6 +988,12 @@ def summarize(
     if meta["recent_note"]:
         head_meta.append(f"⚠️ {meta['recent_note']}")
     lines = [f"## 📊 {meta['name']} 리뷰 요약", f"> {' · '.join(head_meta)}  \n> {condition}", ""]
+    for raw, r in tier3_ok.items():     # 3층: 숫자 없이 관련 리뷰만
+        row = ev_rows.get(raw)
+        n_rel = len(row["visible"]) + len(row["more"]) if row else 0
+        lines.append(f"### {r['plan'].get('topic') or raw} · 집계하지 않은 기준 (근거 리뷰 {n_rel}건)")
+        if row:
+            lines += evidence.markdown_rows(row)
     if focus_metrics and (asked_now or instant):
         for m in focus_metrics:
             lines.append(f"### {metric_text(m)}")
@@ -958,13 +1011,14 @@ def summarize(
     if focus_line and focus_txt != "없음":
         lines.append(f"**{focus_txt}**: {focus_line}")
         lines.append("")
-    lines.append("### 👍 좋은 점")
-    lines += [f"- {p}" for p in pros] or ["- (정리하지 못했어요)"]
-    lines.append("### 👎 아쉬운 점")
-    lines += [f"- {c}" for c in cons] or ["- 눈에 띄는 단점은 적어요"]
-    if others and focus_txt != "없음":
-        lines.append(f"\n그 밖에: {others}")
-    lines.append(f"\n> 💬 {overall}")
+    if not skip_llm:
+        lines.append("### 👍 좋은 점")
+        lines += [f"- {p}" for p in pros] or ["- (정리하지 못했어요)"]
+        lines.append("### 👎 아쉬운 점")
+        lines += [f"- {c}" for c in cons] or ["- 눈에 띄는 단점은 적어요"]
+        if others and focus_txt != "없음":
+            lines.append(f"\n그 밖에: {others}")
+        lines.append(f"\n> 💬 {overall}")
     tail = evidence.markdown_tail(ev, ev_labels)
     if tail:
         lines += ["", "### 🧾 근거 리뷰"] + tail
@@ -978,6 +1032,9 @@ def summarize(
             "tool": "summarize", "goods_no": goods_no, "name": meta["name"], "rating": meta["rating"],
             "review_count": meta["review_count"], "recent_note": meta["recent_note"], "condition": condition,
             "stats": stats, "focus": [m["need"] for m in focus_metrics] if asked_now else [],
+            "tier3": [{"raw": raw, "layer": r["layer"], "topic": r["plan"].get("topic"), "basis": r["plan"].get("basis"),
+                       "related": len(r["related"]), "rare": r["rare"], "summarized": not skip_llm and r["layer"] == "3층"}
+                      for raw, r in tier3.items()],
             "instant": {raw: {"cat": v["cat"], "reviews": v["res"]["reviews"], "judged_now": v["res"]["judged_now"],
                               "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
