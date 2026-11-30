@@ -1,0 +1,274 @@
+{
+ "rows": [
+  {
+   "key": "커버력",
+   "name": "커버력",
+   "llm": [
+    "커버력 최고",
+    "커버력 부족"
+   ],
+   "saved": [
+    "커버력 최고",
+    "커버력 부족"
+   ],
+   "check_ok": true
+  },
+  {
+   "key": "다크닝",
+   "name": "다크닝",
+   "llm": [
+    "다크닝 없음",
+    "다크닝 생김"
+   ],
+   "saved": [
+    "다크닝 없음",
+    "다크닝 생김"
+   ],
+   "check_ok": true
+  },
+  {
+   "key": "각질부각",
+   "name": "각질 부각",
+   "llm": [
+    "각질 부각 없음",
+    "각질 부각 있음"
+   ],
+   "saved": [
+    "각질 부각 없음",
+    "각질 부각 있음"
+   ],
+   "check_ok": true
+  },
+  {
+   "key": "용기사용성",
+   "name": "용기 사용성",
+   "llm": [
+    "편리한 펌프",
+    "펌프 불편"
+   ],
+   "saved": [
+    "편리한 펌프",
+    "펌프 불편"
+   ],
+   "check_ok": true
+  },
+  {
+   "key": "쿨링감",
+   "name": "쿨링감",
+   "llm": [
+    "시원함이 오래가요",
+    "시원함이 부족해요"
+   ],
+   "saved": [
+    "시원함이 오래가요",
+    "시원함이 부족해요"
+   ],
+   "check_ok": true
+  },
+  {
+   "key": "물광",
+   "name": "물광",
+   "llm": [
+    "물광이 나요",
+    "매트해 보여요"
+   ],
+   "saved": [
+    "물광이 나요",
+    "매트해 보여요"
+   ],
+   "check_ok": true
+  },
+  {
+   "key": "끈적임없음",
+   "name": "끈적임 없음",
+   "llm": [
+    "끈적임이 없어요",
+    "끈적임이 있어요"
+   ],
+   "saved": [
+    "끈적임이 없어요",
+    "끈적임이 있어요"
+   ],
+   "check_ok": true
+  },
+  {
+   "key": "세정력",
+   "name": "세정력",
+   "llm": [
+    "물로 잘 씻겨",
+    "물로 안 씻겨"
+   ],
+   "saved": [
+    "물로 잘 씻겨",
+    "물로 안 씻겨"
+   ],
+   "check_ok": true
+  }
+ ],
+ "before": [
+  {
+   "key": "각질부각",
+   "name": "각질 부각",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "끈적임없음",
+   "name": "끈적임 없음",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "다크닝",
+   "name": "다크닝",
+   "version": 3,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "물광",
+   "name": "물광",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "세정력",
+   "name": "세정력",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "용기사용감",
+   "name": "용기 사용감",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": true
+  },
+  {
+   "key": "용기사용성",
+   "name": "용기 사용성",
+   "version": 2,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "용기쓰기",
+   "name": "용기 쓰기",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": true
+  },
+  {
+   "key": "커버력",
+   "name": "커버력",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  },
+  {
+   "key": "쿨링감",
+   "name": "쿨링감",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": false
+  }
+ ],
+ "after": [
+  {
+   "key": "각질부각",
+   "name": "각질 부각",
+   "version": 1,
+   "label_pos": "각질 부각 없음",
+   "label_neg": "각질 부각 있음",
+   "retired": false
+  },
+  {
+   "key": "끈적임없음",
+   "name": "끈적임 없음",
+   "version": 1,
+   "label_pos": "끈적임이 없어요",
+   "label_neg": "끈적임이 있어요",
+   "retired": false
+  },
+  {
+   "key": "다크닝",
+   "name": "다크닝",
+   "version": 3,
+   "label_pos": "다크닝 없음",
+   "label_neg": "다크닝 생김",
+   "retired": false
+  },
+  {
+   "key": "물광",
+   "name": "물광",
+   "version": 1,
+   "label_pos": "물광이 나요",
+   "label_neg": "매트해 보여요",
+   "retired": false
+  },
+  {
+   "key": "세정력",
+   "name": "세정력",
+   "version": 1,
+   "label_pos": "물로 잘 씻겨",
+   "label_neg": "물로 안 씻겨",
+   "retired": false
+  },
+  {
+   "key": "용기사용감",
+   "name": "용기 사용감",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": true
+  },
+  {
+   "key": "용기사용성",
+   "name": "용기 사용성",
+   "version": 2,
+   "label_pos": "편리한 펌프",
+   "label_neg": "펌프 불편",
+   "retired": false
+  },
+  {
+   "key": "용기쓰기",
+   "name": "용기 쓰기",
+   "version": 1,
+   "label_pos": "",
+   "label_neg": "",
+   "retired": true
+  },
+  {
+   "key": "커버력",
+   "name": "커버력",
+   "version": 1,
+   "label_pos": "커버력 최고",
+   "label_neg": "커버력 부족",
+   "retired": false
+  },
+  {
+   "key": "쿨링감",
+   "name": "쿨링감",
+   "version": 1,
+   "label_pos": "시원함이 오래가요",
+   "label_neg": "시원함이 부족해요",
+   "retired": false
+  }
+ ],
+ "changed_rows": 8,
+ "version_retired_name_same": true
+}
