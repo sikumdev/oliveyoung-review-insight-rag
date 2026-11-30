@@ -1,0 +1,22 @@
+{
+ "name": "v31_dev_phr_wf",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--cases",
+  "eval/heldout_phrasing.json",
+  "--no-build",
+  "--out",
+  "eval/stage_logs/v31_dev_phrasing_workflow.json"
+ ],
+ "usd": 0.05338,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 326511,
+   "output": 7337,
+   "usd": 0.05338
+  }
+ },
+ "error": null
+}
