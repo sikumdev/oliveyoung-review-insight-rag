@@ -30,6 +30,24 @@ OTHER_BRANDS = ("피지오겔", "라로슈포제", "아벤느", "세타필", "�
                 "스킨푸드", "닥터지", "라운드랩", "달바", "구달", "아누아", "풀리", "메디힐", "넘버즈인", "피지오")
 
 
+def one_char_exclude() -> dict:
+    """한 글자 기준 예외 (11-30): 그 글자를 품은 흔한 다른 낱말 — 자동으로 제외 낱말에 넣음
+    확인해 둔 '향' 묶음이 쓰는 목록(rag/instant.EXCLUDE_WORDS)과 같은 것을 씀"""
+    from rag.instant import EXCLUDE_WORDS
+    return {k: list(v) for k, v in EXCLUDE_WORDS.items() if len(k) == 1}
+
+
+def allowed_one_char(w: str, name: str) -> bool:
+    """한 글자 단어 예외: 기준 이름 자체가 한 글자이고 그 글자가 단어일 때만 (예: 기준 '향'의 '향')"""
+    return len(w) == 1 and w == key_of(name)
+
+
+def auto_exclude(words: list[str], name: str, exclude: list[str]) -> list[str]:
+    """한 글자 예외 단어가 있으면 그 글자의 흔한 다른 낱말을 제외 낱말에 더함"""
+    extra = [x for w in words if allowed_one_char(compact(w), name) for x in one_char_exclude().get(compact(w), [])]
+    return list(dict.fromkeys(list(exclude or []) + extra))
+
+
 def key_of(name: str) -> str:
     """정규화한 기준 이름 (공백 · 문장부호를 지운 소문자)"""
     return compact(name or "")
@@ -148,7 +166,8 @@ def aspect_key(d: dict) -> str:
 
 def spec_of(d: dict) -> dict:
     """rag/instant.judge에 넘길 판별 정의 (공통 규칙은 instant가 뒤에 붙임)"""
-    return {"name": d["name"], "words": list(dict.fromkeys(d["pos_words"] + d["neg_words"])), "exclude": d["exclude"],
+    return {"name": d["name"], "words": list(dict.fromkeys(d["pos_words"] + d["neg_words"])),
+            "exclude": auto_exclude(d["pos_words"] + d["neg_words"], d["name"], d["exclude"]),
             "desc": f"positive = {d['desc_pos']} / negative = {d['desc_neg']} / none = {d['desc_none']}"}
 
 
@@ -264,7 +283,7 @@ def _sentences(text: str, w: str) -> list[str]:
 
 
 def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] | None = None,
-                skip_seven: str = "") -> dict:
+                skip_seven: str = "", name: str = "") -> dict:
     """
     단어마다: 걸린 리뷰 수 · 비율 · 문장 2~3개 · 문제 목록
       한 글자 / 전체 리뷰의 10% 넘게 걸림 / 제품 · 브랜드 이름 조각 / 기존 7개 기준 단어와 겹침
@@ -272,6 +291,7 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
     """
     corpus = _corpus()
     total = len(corpus) or 1
+    exclude = auto_exclude(list(pos_words) + list(neg_words), name, exclude or [])   # 한 글자 예외의 자동 제외 낱말
     # 제외 낱말 검사 (11-30 실험 (a) v2에서 발견): 제외 낱말은 '찾을 단어를 품은 더 긴 다른 낱말'이어야 함 (예: '향' → '영향').
     #   찾을 단어와 같거나 찾을 단어 속에 들어 있는 제외 낱말은 그 단어를 지워 버림 → 검사를 피해 가는 길이 됨
     #   (보습: 걸린 '촉촉' · '건조'를 제외 낱말에 넣어 통과 → '촉촉함' · '건조함'까지 0건) → 문제로 보고 뺌
@@ -287,7 +307,7 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
         for raw in ws:
             w = compact(raw)
             info = {"side": side, "hits": 0, "share": 0.0, "examples": [], "problems": []}
-            if len(w) < 2:
+            if len(w) < 2 and not allowed_one_char(w, name):
                 info["problems"].append("한 글자")
             else:
                 hits, in_name = 0, 0
@@ -322,4 +342,4 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
         out[f"(제외) {x}"] = {"side": "exclude", "hits": 0, "share": 0.0, "examples": [],
                              "problems": ["제외 낱말이 찾을 단어를 품은 더 긴 낱말이 아님 (찾을 단어를 지워 버림)"]}
         flagged.append(f"(제외) {x}")
-    return {"words": out, "flagged": flagged, "total": total, "bad_exclude": bad_exclude}
+    return {"words": out, "flagged": flagged, "total": total, "bad_exclude": bad_exclude, "exclude": exclude}

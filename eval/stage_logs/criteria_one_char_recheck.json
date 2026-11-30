@@ -1,0 +1,96 @@
+{
+ "auto_exclude": {
+  "향": [
+   "영향",
+   "방향",
+   "향상",
+   "지향",
+   "성향",
+   "경향",
+   "취향",
+   "향후",
+   "향해"
+  ]
+ },
+ "rescore": [
+  {
+   "version": "v2",
+   "before": {
+    "recall": 0.021,
+    "extra": 0.25,
+    "ref_reviews": 145,
+    "ai_reviews": 4,
+    "trap_words_first": 0,
+    "trap_words_final": 0,
+    "fixes": 0,
+    "status": "dry_run"
+   },
+   "after": {
+    "recall": 0.012,
+    "extra": 0.0,
+    "ref_reviews": 321,
+    "ai_reviews": 4,
+    "trap_words_first": 0,
+    "trap_words_final": 0,
+    "fixes": 0,
+    "status": "dry_run"
+   }
+  },
+  {
+   "version": "v3",
+   "before": {
+    "recall": 0.021,
+    "extra": 0.25,
+    "ref_reviews": 145,
+    "ai_reviews": 4,
+    "trap_words_first": 0,
+    "trap_words_final": 0,
+    "fixes": 0,
+    "status": "dry_run"
+   },
+   "after": {
+    "recall": 0.012,
+    "extra": 0.0,
+    "ref_reviews": 321,
+    "ai_reviews": 4,
+    "trap_words_first": 0,
+    "trap_words_final": 0,
+    "fixes": 0,
+    "status": "dry_run"
+   }
+  },
+  {
+   "version": "v4",
+   "before": {
+    "recall": 0.014,
+    "extra": 0.333,
+    "ref_reviews": 145,
+    "ai_reviews": 3,
+    "trap_words_first": 0,
+    "trap_words_final": 0,
+    "fixes": 0,
+    "status": "dry_run"
+   },
+   "after": {
+    "recall": 0.009,
+    "extra": 0.0,
+    "ref_reviews": 321,
+    "ai_reviews": 3,
+    "trap_words_first": 0,
+    "trap_words_final": 0,
+    "fixes": 0,
+    "status": "dry_run"
+   }
+  }
+ ],
+ "assume_v2_plus_hyang": {
+  "recall": 0.86,
+  "extra": 0.0,
+  "ref_reviews": 321,
+  "ai_reviews": 276,
+  "trap_words_first": 0,
+  "trap_words_final": 0,
+  "fixes": 0,
+  "status": "dry_run"
+ }
+}

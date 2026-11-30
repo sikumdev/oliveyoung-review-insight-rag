@@ -106,7 +106,8 @@ def n_draft(st: BuildState) -> dict:
 def n_check(st: BuildState) -> dict:
     from graph import criteria as C
     d = st["draft"]
-    ch = C.check_words(d["pos_words"], d["neg_words"], d.get("exclude"), skip_seven=st.get("target", ""))
+    ch = C.check_words(d["pos_words"], d["neg_words"], d.get("exclude"), skip_seven=st.get("target", ""),
+                       name=d.get("name") or st["raw"])
     return {"check": ch, "history": st.get("history", []) + [
         {"step": "check", "flagged": ch["flagged"], "hits": {w: i["hits"] for w, i in ch["words"].items()}}]}
 
@@ -134,7 +135,8 @@ def n_finish(st: BuildState) -> dict:
     dropped = list(ch["flagged"])
     pos = [w for w in d["pos_words"] if w not in dropped]
     neg = [w for w in d["neg_words"] if w not in dropped]
-    d = {**d, "exclude": [x for x in d.get("exclude", []) if x not in ch.get("bad_exclude", [])]}
+    d = {**d, "exclude": C.auto_exclude(pos + neg, d.get("name") or st["raw"],
+                                        [x for x in d.get("exclude", []) if x not in ch.get("bad_exclude", [])])}
     if not pos and not neg:
         return {"result": {**base, "status": "failed", "name": d.get("name") or st["raw"], "dropped": dropped}}
     if st.get("dry_run"):

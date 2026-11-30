@@ -147,6 +147,13 @@ def main():
     check("겹침: '잘먹'(= 잘먹 · ⊂ 화잘먹)은 막힘", any("겹침" in p for p in ow["잘먹"]["problems"]), ow["잘먹"]["problems"])
     check("겹침: '눈따갑'(⊃ 따갑, 뜻을 좁힌 말)은 허용", not any("겹침" in p for p in ow["눈따갑"]["problems"]), ow["눈따갑"]["problems"])
 
+    # 2-h. 한 글자 예외 (11-30): 기준 이름 자체가 한 글자일 때만 그 글자 허용 + 흔한 다른 낱말을 자동 제외
+    oc1 = C.check_words(["향", "향긋"], ["냄새"], [], name="향")
+    oc2 = C.check_words(["향", "향긋"], ["냄새"], [], name="냄새")
+    check("한 글자: 기준 이름이 '향'이면 '향' 허용 + 제외 낱말 자동(영향 · 방향 …)",
+          "한 글자" not in oc1["words"]["향"]["problems"] and "영향" in oc1["exclude"], oc1["exclude"])
+    check("한 글자: 기준 이름이 다르면 '향'은 막힘", "한 글자" in oc2["words"]["향"]["problems"])
+
     # 3. 실패한 판별 묶음은 저장하지 않음
     dk = C.find_saved("다크닝시험")
     g = sql("SELECT goods_no FROM products WHERE goods_name ILIKE '%%유이크%%'")[0][0]

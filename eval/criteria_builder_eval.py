@@ -34,6 +34,7 @@ DATASET = [
     {"raw": "눈시림", "ref": "눈시림", "seven": ""},
 ]
 DATASET_NAME = "olyoung-criteria-builder"
+ONE_CHAR_RULE = True   # 11-30 한 글자 예외를 점수에 적용 (False = 실험 (b) 때 규칙으로 다시 점수)
 PRICE = {"gpt-4o": (2.50, 10.00), "gpt-4o-mini": (0.15, 0.60)}   # $/1M (11-28 가격표)
 
 
@@ -44,11 +45,13 @@ def ref_words(ref: str) -> list[str]:
     return json.loads(c.fetchone()[0])
 
 
-def matched(words: list[str], exclude: list[str] | None = None) -> set:
-    """30개 제품 전체 리뷰 중 단어가 든 리뷰 번호 (공백을 지운 글, 제외 낱말을 지운 뒤)"""
-    from graph.criteria import _corpus
+def matched(words: list[str], exclude: list[str] | None = None, name: str = "") -> set:
+    """30개 제품 전체 리뷰 중 단어가 든 리뷰 번호 (공백을 지운 글, 제외 낱말을 지운 뒤)
+    한 글자 단어는 기준 이름 자체일 때만 (11-30 한 글자 예외, 그 글자의 흔한 다른 낱말은 제외)"""
+    from graph.criteria import _corpus, auto_exclude, allowed_one_char
     from graph.needs import compact
-    ws = [compact(w) for w in words if len(compact(w)) >= 2]
+    exclude = auto_exclude(words, name, exclude or [])
+    ws = [compact(w) for w in words if len(compact(w)) >= 2 or allowed_one_char(compact(w), name)]
     ex = sorted((compact(x) for x in exclude or [] if compact(x)), key=len, reverse=True)
     out = set()
     for i, (_, c) in enumerate(_corpus()):
@@ -62,12 +65,13 @@ def matched(words: list[str], exclude: list[str] | None = None) -> set:
 def score(item: dict, result: dict) -> dict:
     """코드만 (LLM 없음)"""
     from graph.criteria import check_words
-    ref = matched(ref_words(item["ref"]))
+    ref = matched(ref_words(item["ref"]), name=item["raw"] if ONE_CHAR_RULE else "")
     d = result.get("draft") or {}
     words = (d.get("pos_words") or []) + (d.get("neg_words") or [])
-    ai = matched(words, d.get("exclude"))
+    ai = matched(words, d.get("exclude"), name=(d.get("name") or item["raw"]) if ONE_CHAR_RULE else "")
     first = next((h for h in result.get("history", []) if h["step"] == "check"), {"flagged": []})
-    final = check_words(d.get("pos_words") or [], d.get("neg_words") or [], d.get("exclude"), skip_seven=item["seven"])
+    final = check_words(d.get("pos_words") or [], d.get("neg_words") or [], d.get("exclude"), skip_seven=item["seven"],
+                        name=(d.get("name") or item["raw"]) if ONE_CHAR_RULE else "")
     return {"recall": round(len(ref & ai) / len(ref), 3) if ref else None,
             "extra": round(len(ai - ref) / len(ai), 3) if ai else None,
             "ref_reviews": len(ref), "ai_reviews": len(ai),
