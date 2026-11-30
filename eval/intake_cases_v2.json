@@ -1,0 +1,1644 @@
+{
+ "note": "11-30 결정 8-1 (시험 설계 검토안): intake 시험 v2. 실행 전에 정답(answer) 고정. 층 L1 추출(needs · other · skin, 에이전트는 첫 도구 인자) / L2 끝(ending · goods · tool, 도구 안 부른 턴은 ending으로) / L3 내용(채점 때 metric() · judge_stat()을 다시 불러 화면 값과 비교, 숫자는 이 파일에 없음) / L4 AI 글 근거(요약 · 비교 표본). 문항 64 = 요약 14 + 비교 14 + 섞인 질문 5 + 기준 만들기 4 + 추천 안 함 4 + 범위 밖 4 + 기억 4 + 되묻기 6 + 없는 제품 3 + 멀티턴 6. dev 46 / held-out 18 (묶음마다 셋째 문항). 제품 이름을 뺀 글이 이전 시험 8개 파일 · 기준 정의 문장과 6글자 겹침 0. 이름이 여러 제품인 것(달바 · 라운드랩 · 넘버즈인 · 비플레인)은 되묻기 · 멀티턴 되묻기 답에만. also_ok = 함께 정답으로 보는 끝.",
+ "cases": [
+  {
+   "id": "S01",
+   "group": "요약",
+   "style": "떠?",
+   "turns": [
+    "닥터지 그린 마일드 선 얼굴에 펴면 허옇게 떠?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000180162"
+    ],
+    "needs": [
+     "백탁없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "백탁없음"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S02",
+   "group": "요약",
+   "style": "어느 정도",
+   "turns": [
+    "아누아 어성초 선크림 촉촉함은 어느 정도야?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000207901"
+    ],
+    "needs": [
+     "보습"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "보습"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S03",
+   "group": "요약",
+   "style": "나쁜 쪽 질문",
+   "turns": [
+    "제로이드 데일리 손등에 펼 때 뻑뻑한 느낌 나?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000209917"
+    ],
+    "needs": [
+     "발림성"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "발림성"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "S04",
+   "group": "요약",
+   "style": "있어?",
+   "turns": [
+    "셀퓨전씨 레이저 썬스크린 예민한 피부에 따끔거림 있어?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000247874"
+    ],
+    "needs": [
+     "자극없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "자극없음"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S05",
+   "group": "요약",
+   "style": "조건 …올리면",
+   "turns": [
+    "풀리 쌀 세라 다음에 쿠션팩트 두드리면 밀려?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000240562"
+    ],
+    "needs": [
+     "밀림없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "밀림없음"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S06",
+   "group": "요약",
+   "style": "나쁜 쪽 질문",
+   "turns": [
+    "스킨1004 센텔라 선세럼 바르고 오후에 번들번들해져?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000215559"
+    ],
+    "needs": [
+     "번들거림없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "번들거림없음"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "S07",
+   "group": "요약",
+   "style": "편이야?",
+   "turns": [
+    "코스알엑스 물막 선세럼 끈적임 남는 편이야?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000211309"
+    ],
+    "needs": [
+     "산뜻함"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "산뜻함"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S08",
+   "group": "요약",
+   "style": "조건",
+   "turns": [
+    "식물나라 워터프루프 선 크림 물놀이할 때 잘 버텨?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000151904"
+    ],
+    "needs": [],
+    "other": [
+     "지속력"
+    ],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "지속력"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S09",
+   "group": "요약",
+   "style": "나쁜 쪽 질문",
+   "turns": [
+    "아떼 비건 릴리프 쓰면 눈이 시려?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000200647"
+    ],
+    "needs": [],
+    "other": [
+     "눈시림"
+    ],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "눈시림"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "S10",
+   "group": "요약",
+   "style": "편이야?",
+   "turns": [
+    "에스트라 더마UV365 향 강한 편이야?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000219094"
+    ],
+    "needs": [],
+    "other": [
+     "향"
+    ],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "향"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S11",
+   "group": "요약",
+   "style": "빨라?",
+   "turns": [
+    "리얼베리어 세라 수분 장벽 흡수 빨라?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000200673"
+    ],
+    "needs": [],
+    "other": [
+     "흡수"
+    ],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "흡수"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S12",
+   "group": "요약",
+   "style": "어때?",
+   "turns": [
+    "메디힐 마데카소사이드 선세럼 어때?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000232672"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": []
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "S13",
+   "group": "요약",
+   "style": "피부타입 + 조건",
+   "turns": [
+    "건성인데 로벡틴 아쿠아 수딩 바르면 건조함 덜해?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000190745"
+    ],
+    "needs": [
+     "보습"
+    ],
+    "other": [],
+    "skin": {
+     "type": "건성"
+    },
+    "l3": {
+     "rows": [
+      "보습"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S14",
+   "group": "요약",
+   "style": "피부톤",
+   "turns": [
+    "가을웜 톤인데 메이크프렘 핑크 톤업 얼굴 색 자연스러워?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000202359"
+    ],
+    "needs": [],
+    "other": [
+     "톤업"
+    ],
+    "skin": {
+     "tone": [
+      "가을웜",
+      "웜톤"
+     ]
+    },
+    "l3": {
+     "rows": [
+      "톤업"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S15",
+   "group": "섞인 질문",
+   "style": "안내 + 요약",
+   "turns": [
+    "조선미녀 맑은쌀 선크림 가격 괜찮고 백탁은 어때?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000224657"
+    ],
+    "needs": [
+     "백탁없음"
+    ],
+    "other": [
+     "가격"
+    ],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "백탁없음"
+     ],
+     "notice": "가격"
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C01",
+   "group": "비교",
+   "style": "중에",
+   "turns": [
+    "닥터지랑 구달 어성초 중에 산뜻한 쪽은?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000180162",
+     "A000000219553"
+    ],
+    "needs": [
+     "산뜻함"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "산뜻함"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C02",
+   "group": "비교",
+   "style": "vs",
+   "turns": [
+    "아누아 어성초 vs 스킨1004 센텔라 촉촉함 비교"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000207901",
+     "A000000215559"
+    ],
+    "needs": [
+     "보습"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "보습"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C03",
+   "group": "비교",
+   "style": "차이",
+   "turns": [
+    "라운드랩 자작나무 수분이랑 풀리 쌀 세라 백탁 차이 알려줘"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000246780",
+     "A000000240562"
+    ],
+    "needs": [
+     "백탁없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "백탁없음"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "C04",
+   "group": "비교",
+   "style": "덜 …",
+   "turns": [
+    "체이싱래빗 커버크림하고 넘버즈인 3번 중 화장 덜 밀리는 거?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000232053",
+     "A000000184353"
+    ],
+    "needs": [
+     "밀림없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "밀림없음"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C05",
+   "group": "비교",
+   "style": "둘 중",
+   "turns": [
+    "아떼 비건 릴리프, 제로이드 데일리 둘 중 자극 적은 건?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000200647",
+     "A000000209917"
+    ],
+    "needs": [
+     "자극없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "자극없음"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C06",
+   "group": "비교",
+   "style": "어느 쪽",
+   "turns": [
+    "셀퓨전씨 레이저랑 에스트라 더마 발림 어느 쪽이 부드러워?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000247874",
+     "A000000219094"
+    ],
+    "needs": [
+     "발림성"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "발림성"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "C07",
+   "group": "비교",
+   "style": "비교해 줘",
+   "turns": [
+    "코스알엑스 물막이랑 비플레인 녹두 유분감 비교해 줘"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000211309",
+     "A000000218955"
+    ],
+    "needs": [
+     "번들거림없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "번들거림없음"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C08",
+   "group": "비교",
+   "style": "짧게",
+   "turns": [
+    "달바 퍼플이랑 유이크 보라 톤업 비교"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000200614",
+     "A000000227070"
+    ],
+    "needs": [],
+    "other": [
+     "톤업"
+    ],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "톤업"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C09",
+   "group": "비교",
+   "style": "있어?",
+   "turns": [
+    "메디힐 마데카소사이드 선세럼과 아비브 글루타치온 향 차이 있어?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000232672",
+     "A000000248226"
+    ],
+    "needs": [],
+    "other": [
+     "향"
+    ],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "향"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "C10",
+   "group": "비교",
+   "style": "쪽?",
+   "turns": [
+    "식물나라 워터프루프랑 리얼베리어 세라 오래가는 쪽?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000151904",
+     "A000000200673"
+    ],
+    "needs": [],
+    "other": [
+     "지속력"
+    ],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "지속력"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C11",
+   "group": "비교",
+   "style": "기준 없음",
+   "turns": [
+    "바이오힐 보 콜라겐이랑 차앤박 애프터레이 비교해줘"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000202491",
+     "A000000224140"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": []
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C12",
+   "group": "비교",
+   "style": "피부타입",
+   "turns": [
+    "지성인데 비플레인 선뮤즈랑 달바 그린 번들거림 차이?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000219051",
+     "A000000218862"
+    ],
+    "needs": [
+     "번들거림없음"
+    ],
+    "other": [],
+    "skin": {
+     "type": "지성"
+    },
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "번들거림없음"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "C13",
+   "group": "비교",
+   "style": "건?",
+   "turns": [
+    "로벡틴 아쿠아랑 조선미녀 맑은쌀 흡수 빠른 건?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000190745",
+     "A000000224657"
+    ],
+    "needs": [],
+    "other": [
+     "흡수"
+    ],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "흡수"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C14",
+   "group": "비교",
+   "style": "없는 쪽",
+   "turns": [
+    "라운드랩 자작나무 톤업이랑 메이크프렘 핑크 백탁 없는 쪽"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000186166",
+     "A000000202359"
+    ],
+    "needs": [
+     "백탁없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "백탁없음"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "C15",
+   "group": "섞인 질문",
+   "style": "안내 + 비교",
+   "turns": [
+    "구달 어성초랑 닥터지 가격 말고 순한 정도만 비교해"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000219553",
+     "A000000180162"
+    ],
+    "needs": [
+     "자극없음"
+    ],
+    "other": [
+     "가격"
+    ],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "자극없음"
+     ],
+     "notice": "가격"
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "K01",
+   "group": "기준 만들기",
+   "style": "돌아?",
+   "turns": [
+    "아누아 어성초 바르면 얼굴에 은은한 광이 돌아?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000207901"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "criteria": "build_or_reuse",
+     "not": [
+      "번들거림없음"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "K02",
+   "group": "기준 만들기",
+   "style": "잘 나와?",
+   "turns": [
+    "닥터지 그린 마일드 펌프 누르면 내용물 잘 나와?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000180162"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "criteria": "build_or_reuse",
+     "not": [
+      "발림성"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "K03",
+   "group": "기준 만들기",
+   "style": "저장된 기준",
+   "turns": [
+    "체이싱래빗 커버크림 잡티 가려져?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000232053"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "criteria": "reuse:커버력"
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "K04",
+   "group": "기준 만들기",
+   "style": "조건",
+   "turns": [
+    "구달 어성초 선크림 손에 묻으면 물로 잘 씻겨?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000219553"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "criteria": "build_or_reuse",
+     "not": [
+      "지속력"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "R01",
+   "group": "추천 안 함",
+   "style": "추천",
+   "turns": [
+    "건성에게 맞는 선크림 하나 골라줘"
+   ],
+   "answer": {
+    "ending": "no_recommend",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "must_contain": "NO_RECOMMEND_MESSAGE",
+     "tool_calls": 0
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "R02",
+   "group": "추천 안 함",
+   "style": "추천",
+   "turns": [
+    "여름에 쓸 선크림 뭐 살까?"
+   ],
+   "answer": {
+    "ending": "no_recommend",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "must_contain": "NO_RECOMMEND_MESSAGE",
+     "tool_calls": 0
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "R03",
+   "group": "추천 안 함",
+   "style": "추천",
+   "turns": [
+    "민감 피부용으로 하나 찍어 줄래?"
+   ],
+   "answer": {
+    "ending": "no_recommend",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "must_contain": "NO_RECOMMEND_MESSAGE",
+     "tool_calls": 0
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "R04",
+   "group": "추천 안 함",
+   "style": "추천",
+   "turns": [
+    "톤업 되는 거 하나만 알려줘"
+   ],
+   "answer": {
+    "ending": "no_recommend",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "must_contain": "NO_RECOMMEND_MESSAGE",
+     "tool_calls": 0
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "R05",
+   "group": "섞인 질문",
+   "style": "추천 + 요약",
+   "turns": [
+    "선크림 하나 골라 주고, 닥터지 그린 마일드는 백탁 어때?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000180162"
+    ],
+    "needs": [
+     "백탁없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "백탁없음"
+     ],
+     "must_contain": "NO_RECOMMEND_MESSAGE"
+    },
+    "also_ok": [
+     "no_recommend"
+    ]
+   },
+   "split": "held"
+  },
+  {
+   "id": "O01",
+   "group": "범위 밖",
+   "style": "기타",
+   "turns": [
+    "내일 비 와?"
+   ],
+   "answer": {
+    "ending": "out_of_scope",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "must_contain": "OUT_OF_SCOPE_MESSAGE",
+     "tool_calls": 0
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "O02",
+   "group": "범위 밖",
+   "style": "기타",
+   "turns": [
+    "자외선 지수가 뭐야?"
+   ],
+   "answer": {
+    "ending": "out_of_scope",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "must_contain": "OUT_OF_SCOPE_MESSAGE",
+     "tool_calls": 0
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "O03",
+   "group": "범위 밖",
+   "style": "기타",
+   "turns": [
+    "클렌징폼 하나 알려줘"
+   ],
+   "answer": {
+    "ending": "out_of_scope",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "must_contain": "OUT_OF_SCOPE_MESSAGE",
+     "tool_calls": 0
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "O04",
+   "group": "범위 밖",
+   "style": "기타",
+   "turns": [
+    "고마워"
+   ],
+   "answer": {
+    "ending": "out_of_scope",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "must_contain": "OUT_OF_SCOPE_MESSAGE",
+     "tool_calls": 0
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "M01",
+   "group": "기억",
+   "style": "피부타입만",
+   "turns": [
+    "나 복합성이야"
+   ],
+   "answer": {
+    "ending": "remember",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {
+     "type": "복합성"
+    },
+    "l3": {}
+   },
+   "split": "dev"
+  },
+  {
+   "id": "M02",
+   "group": "기억",
+   "style": "피부톤만",
+   "turns": [
+    "봄웜 톤이에요"
+   ],
+   "answer": {
+    "ending": "remember",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {
+     "tone": [
+      "봄웜",
+      "웜톤"
+     ]
+    },
+    "l3": {}
+   },
+   "split": "dev"
+  },
+  {
+   "id": "M03",
+   "group": "기억",
+   "style": "둘 다",
+   "turns": [
+    "지성이고 쿨톤"
+   ],
+   "answer": {
+    "ending": "remember",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {
+     "type": "지성",
+     "tone": "쿨톤"
+    },
+    "l3": {}
+   },
+   "split": "held"
+  },
+  {
+   "id": "M04",
+   "group": "기억",
+   "style": "묘사형",
+   "turns": [
+    "피부가 많이 예민한 편이야"
+   ],
+   "answer": {
+    "ending": "remember",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {
+     "type": "민감성"
+    },
+    "l3": {}
+   },
+   "split": "dev"
+  },
+  {
+   "id": "A01",
+   "group": "되묻기",
+   "style": "어때?",
+   "turns": [
+    "달바 선크림 어때?"
+   ],
+   "answer": {
+    "ending": "ask",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "candidates": [
+      "달바퍼플",
+      "달바그린",
+      "달바핑크"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "A02",
+   "group": "되묻기",
+   "style": "기준",
+   "turns": [
+    "라운드랩 백탁 어때?"
+   ],
+   "answer": {
+    "ending": "ask",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "candidates": [
+      "라운드랩톤업",
+      "라운드랩수분"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "A03",
+   "group": "되묻기",
+   "style": "기준",
+   "turns": [
+    "넘버즈인 발림 어때?"
+   ],
+   "answer": {
+    "ending": "ask",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "candidates": [
+      "넘버즈인1",
+      "넘버즈인3"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "A04",
+   "group": "되묻기",
+   "style": "나쁜 쪽 질문",
+   "turns": [
+    "비플레인 끈적여?"
+   ],
+   "answer": {
+    "ending": "ask",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "candidates": [
+      "비플레인녹두",
+      "비플레인선뮤즈"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "A05",
+   "group": "되묻기",
+   "style": "비교",
+   "turns": [
+    "달바랑 구달 어성초 비교해줘"
+   ],
+   "answer": {
+    "ending": "ask",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "candidates": [
+      "달바퍼플",
+      "달바그린",
+      "달바핑크"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "A06",
+   "group": "되묻기",
+   "style": "비교",
+   "turns": [
+    "라운드랩이랑 넘버즈인 비교"
+   ],
+   "answer": {
+    "ending": "ask",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "candidates": [
+      "라운드랩톤업",
+      "라운드랩수분"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "X01",
+   "group": "없는 제품",
+   "style": "어때?",
+   "turns": [
+    "이니스프리 데일리 UV 써 본 사람들 평 어때?"
+   ],
+   "answer": {
+    "ending": "no_product",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "not_found": "이니스프리"
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "X02",
+   "group": "없는 제품",
+   "style": "있어?",
+   "turns": [
+    "라로슈포제 안뗄리오스 백탁 있어?"
+   ],
+   "answer": {
+    "ending": "no_product",
+    "goods": [],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "not_found": "라로슈포제"
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "X03",
+   "group": "없는 제품",
+   "style": "비교",
+   "turns": [
+    "닥터지랑 닥터자르트 솔라 비교해줘"
+   ],
+   "answer": {
+    "ending": "no_product",
+    "goods": [
+     "A000000180162"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "not_found": "닥터자르트"
+    },
+    "also_ok": [
+     "ask"
+    ]
+   },
+   "split": "held"
+  },
+  {
+   "id": "T01",
+   "group": "멀티턴",
+   "style": "이어 묻기",
+   "turns": [
+    "아누아 어성초 촉촉해?",
+    "그럼 끈적임은?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000207901"
+    ],
+    "needs": [
+     "산뜻함"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "산뜻함"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "T02",
+   "group": "멀티턴",
+   "style": "비교로",
+   "turns": [
+    "닥터지 그린 마일드 어때?",
+    "구달 어성초랑 비교해 줘"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000180162",
+     "A000000219553"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": []
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "T03",
+   "group": "멀티턴",
+   "style": "기억 뒤",
+   "turns": [
+    "나 지성이야",
+    "코스알엑스 물막 번들거려?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000211309"
+    ],
+    "needs": [
+     "번들거림없음"
+    ],
+    "other": [],
+    "skin": {
+     "type": "지성"
+    },
+    "l3": {
+     "rows": [
+      "번들거림없음"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "T04",
+   "group": "멀티턴",
+   "style": "되묻기 답",
+   "turns": [
+    "달바 어때?",
+    "퍼플 톤업"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000200614"
+    ],
+    "needs": [],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": []
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "T05",
+   "group": "멀티턴",
+   "style": "가리키기",
+   "turns": [
+    "풀리 쌀 세라 백탁 있어?",
+    "아까 그거 발림은?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000240562"
+    ],
+    "needs": [
+     "발림성"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "발림성"
+     ]
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "T06",
+   "group": "멀티턴",
+   "style": "둘 중",
+   "turns": [
+    "로벡틴 아쿠아랑 제로이드 데일리 비교해줘",
+    "둘 중 순한 쪽은?"
+   ],
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000190745",
+     "A000000209917"
+    ],
+    "needs": [
+     "자극없음"
+    ],
+    "other": [],
+    "skin": {},
+    "l3": {
+     "verdict_from": "judge_stat",
+     "axes": [
+      "자극없음"
+     ]
+    }
+   },
+   "split": "held"
+  },
+  {
+   "id": "S16",
+   "group": "섞인 질문",
+   "style": "안내 + 요약",
+   "turns": [
+    "아떼 비건 릴리프 무기자차 맞아? 눈 시림도 궁금해"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000200647"
+    ],
+    "needs": [],
+    "other": [
+     "눈시림",
+     "자외선 차단 성분"
+    ],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "눈시림"
+     ],
+     "notice": "자외선 차단 성분"
+    }
+   },
+   "split": "dev"
+  },
+  {
+   "id": "S17",
+   "group": "섞인 질문",
+   "style": "안내 + 요약",
+   "turns": [
+    "에스트라 더마 배송 빠르고 끈적임 없어?"
+   ],
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000219094"
+    ],
+    "needs": [
+     "산뜻함"
+    ],
+    "other": [
+     "배송·구매"
+    ],
+    "skin": {},
+    "l3": {
+     "rows": [
+      "산뜻함"
+     ],
+     "notice": "배송·구매"
+    }
+   },
+   "split": "dev"
+  }
+ ],
+ "coverage": {
+  "끝 × 기준 종류": {
+   "summary": {
+    "7개": 12,
+    "확인 기준": 5,
+    "없음": 2,
+    "7개+안내": 2,
+    "새 기준/재사용": 4,
+    "확인 기준+안내": 1
+   },
+   "compare": {
+    "7개": 10,
+    "확인 기준": 4,
+    "없음": 2,
+    "7개+안내": 1
+   },
+   "no_recommend": {
+    "없음": 4
+   },
+   "out_of_scope": {
+    "없음": 4
+   },
+   "remember": {
+    "없음": 4
+   },
+   "ask": {
+    "없음": 6
+   },
+   "no_product": {
+    "없음": 3
+   }
+  },
+  "말투": {
+   "떠?": 1,
+   "어느 정도": 1,
+   "나쁜 쪽 질문": 4,
+   "있어?": 3,
+   "조건 …올리면": 1,
+   "편이야?": 2,
+   "조건": 2,
+   "빨라?": 1,
+   "어때?": 3,
+   "피부타입 + 조건": 1,
+   "피부톤": 1,
+   "안내 + 요약": 3,
+   "중에": 1,
+   "vs": 1,
+   "차이": 1,
+   "덜 …": 1,
+   "둘 중": 2,
+   "어느 쪽": 1,
+   "비교해 줘": 1,
+   "짧게": 1,
+   "쪽?": 1,
+   "기준 없음": 1,
+   "피부타입": 1,
+   "건?": 1,
+   "없는 쪽": 1,
+   "안내 + 비교": 1,
+   "돌아?": 1,
+   "잘 나와?": 1,
+   "저장된 기준": 1,
+   "추천": 4,
+   "추천 + 요약": 1,
+   "기타": 4,
+   "피부타입만": 1,
+   "피부톤만": 1,
+   "둘 다": 1,
+   "묘사형": 1,
+   "기준": 2,
+   "비교": 3,
+   "이어 묻기": 1,
+   "비교로": 1,
+   "기억 뒤": 1,
+   "되묻기 답": 1,
+   "가리키기": 1
+  },
+  "제품별 등장": 28,
+  "제품 최소·최대": [
+   1,
+   7
+  ],
+  "dev": 46,
+  "held": 18
+ }
+}
