@@ -534,6 +534,21 @@ def recommend(
 AI_COMPARE_MIN = 10   # 비교: AI가 만든 기준은 두 제품 모두 언급 10건 이상일 때만 판정 (11-30 결정 1번)
 Z_STRONG, Z_MILD = 2.0, 1.0            # |z| ≥ 2 우세 · 1 ≤ |z| < 2 약간 우세 · |z| < 1 비슷
 OFFICIAL_STRONG, OFFICIAL_MILD = 0.10, 0.05   # 공식 발림성(표본 수 없음): 10%p 이상 우세 · 5~10%p 약간 우세
+def few_mention_notice(cat: str, mention: int, ai: bool = False, word_reviews: int = 0) -> str:
+    """언급이 MIN_MENTION 미만인 즉석 · AI 기준의 안내 한 줄
+    11-30 olive_docs 결정 3: 0건이면 "0건뿐이라 …"가 어색함
+      - 단어가 든 리뷰도 없음 → 찾지 못했다고 (보여 줄 리뷰 없음)
+      - 단어가 든 리뷰는 있는데 판별에서 모두 '해당 없음' → 그 리뷰는 보이므로 "찾지 못했어요"만 쓰면 틀림 (단위 시험에서 발견)"""
+    tail = " AI가 정한 기준이에요." if ai else ""
+    if mention == 0 and not word_reviews:
+        return f"이 제품 리뷰에서는 {josa(cat, '을/를', True)} 말한 리뷰를 찾지 못했어요." + tail
+    if mention == 0:
+        return (f"이 제품 리뷰에서 {josa(cat, '을/를', True)} 좋다거나 아쉽다고 말한 리뷰는 찾지 못했어요. "
+                "그 단어가 든 리뷰만 보여 드려요." + tail)
+    return (f"{josa(cat, '은/는', True)} 이 제품 리뷰에서 언급이 {mention}건뿐이라 숫자를 내지 않았어요. "
+            "그 단어가 든 리뷰만 보여 드려요." + tail)
+
+
 from rag.retriever import MIN_MENTION  # noqa: E402  표 칸 · 판정: 언급 5건 미만이면 "언급 부족" · 판정하지 않음 (문턱 하나)
 MIN_CELL_MENTION = MIN_MENTION
 COMPARE_AUTO_MAX = 5                   # 물은 기준이 없을 때 표에 넣는 최대 기준 수
@@ -1070,8 +1085,8 @@ def summarize(
     for raw, v in instant.items():
         mention = v["res"]["per_goods"][goods_no]["mention"]
         if mention < MIN_MENTION:
-            notices.append(f"{josa(v['cat'], '은/는', True)} 이 제품 리뷰에서 언급이 {mention}건뿐이라 숫자를 내지 않았어요. "
-                           "그 단어가 든 리뷰만 보여 드려요." + (" AI가 정한 기준이에요." if v.get("ai") else ""))
+            notices.append(few_mention_notice(v["cat"], mention, v.get("ai", False),
+                                              v["res"]["per_goods"][goods_no].get("word_reviews", 0)))
         else:
             notices.append(instant_notice(raw, v["cat"], v["res"], v.get("ai", False)))
         for m in focus_metrics:

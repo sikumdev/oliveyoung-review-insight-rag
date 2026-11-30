@@ -203,7 +203,9 @@ def main():
     out = tools.summarize(g, other_needs=["다크닝시험"], question="유이크 다크닝시험 있어?")
     ev = out["data"]["evidence"]["rows"]
     check("AI 기준 · 언급 0건 → 숫자 없음 + 필터에 걸린 리뷰 전부 + 'AI가 정한 기준' · 요약 LLM 안 부름",
-          any("숫자를 내지 않았어요" in n and "AI가 정한 기준" in n for n in out["notices"]) and ev and ev[0]["rare"]
+          # 11-30 결정 3: 0건 문구가 바뀜 — 단어 든 리뷰가 있으니 "찾지 못했어요 + 그 리뷰만 보여 드려요"
+          any("찾지 못했어요" in n and "그 단어가 든 리뷰만 보여 드려요" in n and "AI가 정한 기준" in n for n in out["notices"])
+          and ev and ev[0]["rare"]
           and len(ev[0]["visible"]) == res["reviews"] and "좋은 점" not in out["markdown"],
           {"notices": out["notices"][:1], "보인 리뷰": len(ev[0]["visible"]) if ev else 0, "LLM 시도(판별, 막힘)": CALLS["llm"] - n_llm})
     # AI 기준에 판별 라벨이 5건 이상 있으면 숫자 + 'AI가 정한 기준'
@@ -331,6 +333,16 @@ def main():
           "붙어 있어도 겹치지 않으면 따로": merge_same_items(["가나다 빠르고", "라마바 없는"], "A 가나다 빠르고 라마바 없는 거?") == ["가나다 빠르고", "라마바 없는"],
           "refine_needs도 같은 규칙": refine_needs([], [], ["가나다 잘 되는", "가나다 잘 돼"], "A 가나다 잘 돼?", [])[2] == ["가나다 잘 돼?"]}
     check("같은 항목 묶기: 같은 낱말 · 줄기 · 품음이면 하나, 대표는 사용자 말 그대로 (5경우)", all(mg.values()), mg)
+
+    # 6-k. (11-30 olive_docs 결정 3) 언급 0건 안내
+    from graph.tools import few_mention_notice
+    z, z_ai, three = few_mention_notice("가나다", 0), few_mention_notice("가나다", 0, True), few_mention_notice("가나다", 3, True, 5)
+    zw = few_mention_notice("가나다", 0, True, 4)
+    check("언급 0건: 단어 든 리뷰도 없으면 '찾지 못했어요' · 있으면 그 리뷰만 보인다고 · 1~4건은 전과 같음",
+          z == "이 제품 리뷰에서는 '가나다'를 말한 리뷰를 찾지 못했어요." and z_ai == z + " AI가 정한 기준이에요."
+          and zw == "이 제품 리뷰에서 '가나다'를 좋다거나 아쉽다고 말한 리뷰는 찾지 못했어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요."
+          and three == "'가나다'는 이 제품 리뷰에서 언급이 3건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요.",
+          {"0건": z_ai, "0건·단어 리뷰 있음": zw, "3건": three})
 
     # 6-h. (11-30 olive_docs 결정 2) 겹침 검사를 정의 문장까지: NeedDef 설명 · 동의어 예시, rag/instant 판별 설명, data/relabel_v2 판별 설명
     #   기준: 시험 질문(공백 뺌)과 6글자 이상 같은 조각. 겹침이 나오면 고치지 않고 목록만 보고 (사용자가 정함)
