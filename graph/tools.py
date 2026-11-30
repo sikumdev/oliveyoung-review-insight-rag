@@ -1133,16 +1133,18 @@ def summarize(
     # 7개 밖 기준만 물었는데 모두 언급 5건 미만이면 요약하지 않음 — 숫자 없이 필터에 걸린 리뷰만 (11-30)
     skip_llm = bool(instant) and not focus_needs and all(
         v["res"]["per_goods"][goods_no]["mention"] < MIN_MENTION for v in instant.values())
+    summary_prompt_ref = ""
     try:
         if skip_llm:
             raise _SkipSummary
 
-        w: SummaryWriteResult = get_llm().with_structured_output(SummaryWriteResult).invoke([
-            {"role": "system", "content": SUMMARY_WRITE_SYSTEM},
-            {"role": "human", "content": SUMMARY_WRITE_HUMAN.format(
-                name=meta["name"], question=question, focus=focus_txt, condition=condition,
-                reviews=reviews_txt or "(리뷰 없음)")},
-        ])
+        # 11-30 (가): 버전 관리 프롬프트 (graph/summary_prompts, LangSmith) — v2는 기준별 칭찬 · 불만 숫자를 같이 줌
+        from graph import summary_prompts as SP
+        sp, summary_prompt_ref = SP.get_prompt()
+        sv = {"name": meta["name"], "question": question, "focus": focus_txt, "condition": condition,
+              "reviews": reviews_txt or "(리뷰 없음)", "numbers": SP.numbers_text(focus_metrics + rest[:4])}
+        w: SummaryWriteResult = get_llm().with_structured_output(SummaryWriteResult).invoke(
+            sp.format_messages(**{k: v for k, v in sv.items() if k in sp.input_variables}))
         focus_line, pros, cons, others, overall = w.focus, w.pros, w.cons, w.others, w.overall
         summary_status = "ok"
     except _SkipSummary:
@@ -1253,7 +1255,8 @@ def summarize(
                               "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
             "summary_status": summary_status,
-            "lead": lead,      # 총평 첫 문장 (코드, AI 글 아님)      # ok | skipped(LLM 안 부름) | failed — 화면 AI 상자는 ok일 때만
+            "lead": lead,      # 총평 첫 문장 (코드, AI 글 아님)
+            "summary_prompt_ref": summary_prompt_ref,      # ok | skipped(LLM 안 부름) | failed — 화면 AI 상자는 ok일 때만
             "suggest": suggest, "docs": docs, "evidence": evidence.public(ev),
             "memo": {"goods_no": goods_no, "name": meta["name"]},
             "say": f"{meta['name']} 리뷰를 정리해 봤어요.",

@@ -242,6 +242,23 @@ def main():
     ld["요약 data.lead · 마크다운에 첫 문장 (AI 실패여도)"] = out_ld["data"]["lead"] == want and (not want or f"> {want}" in out_ld["markdown"])
     check("총평 첫 문장: 경계 · 말 · 요약에 들어감 (10경우)", all(ld.values()), {**ld, "예": want})
 
+    # 5-e. (11-30 (가)) 요약 글 프롬프트 v2: 숫자를 같이 주고 반대 말 금지 · 불만 30% 이상은 아쉬운 점에
+    from graph import summary_prompts as SP
+    s2, h2 = SP.texts("v2")
+    _qs2 = [t for c in json.load(open("eval/intake_cases.json")) for t in c["turns"]]
+    for f in ("eval/criteria_cases.json", "eval/heldout_cases.json", "eval/heldout_cases_v2.json", "eval/heldout_cases_v3_moisture.json",
+              "eval/heldout_cases_v4.json", "eval/intake_cases_v2.json"):
+        _qs2 += [c["q"] if "q" in c else " ".join(c["turns"]) for c in json.load(open(f))["cases"]]
+    _qs2 = [q.replace(" ", "") for q in _qs2]
+    _r = (SP.NUMBER_RULES + SP.NUMBERS_HUMAN).replace(" ", "")
+    _ovs = sorted({_r[k:k + 6] for k in range(len(_r) - 5) if any(_r[k:k + 6] in q for q in _qs2)})
+    nt = SP.numbers_text([tools.metric(g, "백탁없음"), {"label": "가나", "pct": None}])
+    sp_ok = {"v2 = v1 + 규칙 · 숫자 칸": s2.startswith(SP.texts("v1")[0]) and SP.NUMBER_RULES in s2 and "{numbers}" in h2,
+             "운영 기본 v2": SP.DEFAULT_TAG == "v2", "불만 30% 이상 규칙": "30%" in SP.NUMBER_RULES,
+             "숫자 칸 글 (숫자 없는 기준은 뺌)": nt.startswith("- 백탁 없음: 칭찬 ") and "불만" in nt and "가나" not in nt,
+             "6글자 겹침 없음": not _ovs}
+    check("요약 글 프롬프트 v2 (5경우)", all(sp_ok.values()), {**sp_ok, "숫자 칸 예": nt, "겹침": _ovs})
+
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
     check("7개: '미리 센 숫자'", "미리 센 숫자" in out["notices"][0], out["notices"][0])
