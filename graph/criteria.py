@@ -322,6 +322,42 @@ def _sentences(text: str, w: str) -> list[str]:
     return []
 
 
+def review_snippets(raw: str, name: str = "", n: int = 6) -> dict:
+    """고치기 단계에 같이 줄 실제 리뷰 문장 (11-30 문서 세션 요청 · 모든 기준에 같은 규칙)
+    held-out H1에서 AI가 0건 단어를 고칠 때 실제 리뷰 말을 보지 못해 또 0건 단어를 냄 → 리뷰에 실제로 쓰인 줄기를 보게 함
+      핵심어 = 사용자 표현의 첫 낱말(조사 뗌) → 없으면 기준 이름. 그 말이 0건이면 끝 글자 하나만 떼고 다시 찾음 (2글자 이상)
+      (예: '○○한' → '○○'). 걸린 리뷰 중 고르게 n개의 문장
+    → {"word": 찾은 말, "hits": 걸린 리뷰 수, "sentences": [문장]}  (못 찾으면 word ""), LLM 없음"""
+    corpus = _corpus()
+    cands = []
+    for base in (core_word(raw), compact(name or "")):
+        # 끝 글자 하나까지만 뗌 (활용 어미 '○○한' → '○○'). 더 떼면 '없는'처럼 아무 리뷰에나 걸리는 조각이 됨 (단위 시험에서 발견)
+        for k in (len(base), len(base) - 1):
+            if k >= 2 and base[:k] not in cands:
+                cands.append(base[:k])
+    for w in cands:
+        hit = [t for t, c in corpus if w in c]
+        if hit:
+            step = max(1, len(hit) // n)
+            sents = []
+            for t in hit[::step]:
+                for x in _sentences(t, w):
+                    if x not in sents:
+                        sents.append(x)
+                if len(sents) >= n:
+                    break
+            return {"word": w, "hits": len(hit), "sentences": sents}
+    return {"word": "", "hits": 0, "sentences": []}
+
+
+def snippets_text(sn: dict) -> str:
+    if not sn.get("word"):
+        return ""
+    lines = "\n".join(f"- “{x}”" for x in sn["sentences"])
+    return (f"\n\n참고 — 사용자 표현의 핵심어 '{sn['word']}'가 든 실제 리뷰 문장 (30개 제품 리뷰 중 {sn['hits']}건에서 고름):\n"
+            f"{lines}\n이 문장들에 실제로 쓰인 말에서 줄기를 고르면 0건 단어를 피할 수 있습니다 (문장 그대로 베끼지 말고 짧은 줄기로).")
+
+
 def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] | None = None,
                 skip_seven: str = "", name: str = "", raw: str = "") -> dict:
     """

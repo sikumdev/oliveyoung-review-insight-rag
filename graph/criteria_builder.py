@@ -5,7 +5,7 @@ graph/criteria_builder.py
   ① draft  (LLM): 기준 이름 · 같은 뜻의 기존 기준(same_as) · 단어 묶음(칭찬 쪽 · 불만 쪽, 줄기) · 판별 설명 3칸 · 제외 낱말
   ② check  (코드): 한 글자 / 30개 제품 전체 리뷰의 10% 넘게 걸림 / 제품 · 브랜드 이름 조각 / 기존 7개 기준 단어와 겹침
                    단어마다 걸린 건수 · 문장 2~3개 (graph/criteria.check_words)
-  ③ fix    (LLM): 걸린 단어와 문장을 보고 고침 → ② (최대 MAX_FIX번)
+  ③ fix    (LLM): 걸린 단어와 문장 + 핵심어가 든 실제 리뷰 문장(criteria.review_snippets)을 보고 고침 → ② (최대 MAX_FIX번)
   ④ finish (코드):
        same_as가 기존 기준이면 그걸 씀 (새로 만들지 않음)
        usable=false면 "리뷰로 알 수 없는 조건"
@@ -75,8 +75,10 @@ def fix_llm(draft: dict, check: dict, skip: str = "") -> tuple[WordsFix, str]:
     from graph.llm import get_criteria_llm
     from graph.criteria_prompts import get_prompt, FIX_NAME, seven_names
     p, ref = get_prompt(FIX_NAME)
+    # 11-30: 걸린 단어 목록 뒤에 핵심어가 든 실제 리뷰 문장을 붙임 (check["snippets"], n_fix가 넣음) — 모든 버전의 {problems} 칸
     msgs = p.format_messages(**_vars(p, name=draft["name"], pos_words=draft["pos_words"], neg_words=draft["neg_words"],
-                                     exclude=draft.get("exclude", []), total=check["total"], problems=problems_text(check),
+                                     exclude=draft.get("exclude", []), total=check["total"],
+                                     problems=problems_text(check) + check.get("snippets_text", ""),
                                      seven=seven_names(skip)))
     return get_criteria_llm().with_structured_output(WordsFix).invoke(msgs), ref
 
@@ -113,10 +115,14 @@ def n_check(st: BuildState) -> dict:
 
 
 def n_fix(st: BuildState) -> dict:
-    fx, ref = fix_llm(st["draft"], st["check"], st.get("target", ""))
+    from graph import criteria as C
+    sn = C.review_snippets(st["raw"], st["draft"].get("name", ""))   # 실제 리뷰 문장 (코드 · DB, LLM 없음)
+    check = {**st["check"], "snippets_text": C.snippets_text(sn)}
+    fx, ref = fix_llm(st["draft"], check, st.get("target", ""))
     d = {**st["draft"], "pos_words": fx.pos_words, "neg_words": fx.neg_words, "exclude": fx.exclude}
     return {"draft": d, "fixes": st.get("fixes", 0) + 1, "prompt_ref": st.get("prompt_ref", "") + f" + {ref}",
-            "history": st.get("history", []) + [{"step": "fix", "pos_words": fx.pos_words, "neg_words": fx.neg_words}]}
+            "history": st.get("history", []) + [{"step": "fix", "pos_words": fx.pos_words, "neg_words": fx.neg_words,
+                                                  "snippet_word": sn["word"], "snippet_hits": sn["hits"]}]}
 
 
 def n_finish(st: BuildState) -> dict:
