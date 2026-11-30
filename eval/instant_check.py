@@ -60,7 +60,7 @@ def check_questions():
     from langgraph.checkpoint.memory import MemorySaver
     from graph.main_graph import build_graph
     g = build_graph(MemorySaver())
-    qs = ["지성인데 피지 조절 잘 되는 선크림 추천해줘", "지성인데 향 없는 선크림 추천해줘",
+    qs = ["달바 핑크 톤업 향 어때?", "지성인데 향 없는 선크림 추천해줘",
           "달바 핑크 톤업이랑 라운드랩 자작나무 수분 선크림 흡수력 비교해줘", "달바 핑크 톤업이랑 라운드랩 자작나무 수분 선크림 향 비교해줘"]
     out = []
     for q in qs:
