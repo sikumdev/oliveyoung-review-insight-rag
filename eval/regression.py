@@ -90,7 +90,7 @@ def chk_recommend(turns, *, twice=None, skin=None, notice=None):
         if d["goods_nos"] != [g for g in code_rank if g not in excl][:5]:
             ok = False; why.append("도구 순서≠코드 순위")
     blocks = t["answer"].split("### ")[1:]
-    if not all(("%" in b or "언급 부족" in b) for b in blocks[:5]) or len(blocks) < 5:
+    if not all(("%" in b or "언급 부족" in b or "건뿐" in b) for b in blocks[:5]) or len(blocks) < 5:   # 11-30: 숫자 없는 칸 = "언급 N건뿐"
         ok = False; why.append("숫자 없는 제품 있음")
     if "순위는 전체 사용자 리뷰 긍정률 기준" not in t["answer"]:
         ok = False; why.append("안내 줄 없음")

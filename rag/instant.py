@@ -409,7 +409,9 @@ def judge_pair(per_goods: dict, goods_nos: list[str], aspect: str = "", min_ment
     cells = {}
     for g in goods_nos:
         v = per_goods[g]
-        cells[g] = f"{pct(v['pos'] / v['mention'])}% ({v['mention']}건)" if v["mention"] >= MIN_MENTION else "언급 거의 없음"
+        # 11-30 화면 결정: '칭찬 N% (M건 중)', 숫자 없는 칸은 '언급 M건뿐'
+        cells[g] = f"칭찬 {pct(v['pos'] / v['mention'])}% ({v['mention']}건 중)" if v["mention"] >= MIN_MENTION else f"언급 {v['mention']}건뿐"
+    counts = {g: {"pos_n": per_goods[g]["pos"], "mention": per_goods[g]["mention"]} for g in goods_nos}   # 화면용 칭찬 · 언급 수
     pr = aspect_prior(aspect) if aspect else {"prior": None, "products": 0, "mention": 0}
     if pr["prior"] is None:
         men = sum(per_goods[g]["mention"] for g in goods_nos)
@@ -420,7 +422,7 @@ def judge_pair(per_goods: dict, goods_nos: list[str], aspect: str = "", min_ment
         why = (f"언급이 {min_mention}건 미만인 제품이 있어 판정하지 않았어요" if min_mention != MIN_MENTION
                else "리뷰에서 거의 언급되지 않는 기준이라 판정하지 않았어요")
         return {"basis": "즉석 판별", "verdict": "판정하지 않음", "winner": None, "z": 0.0, "cells": cells, "values": {},
-                "reason": why, "rare": True, "prior": pr}
+                "reason": why, "rare": True, "prior": pr, "counts": counts}
     rates = {g: {"p": (per_goods[g]["pos"] + pr["prior"] * SMOOTHING_K) / (per_goods[g]["mention"] + SMOOTHING_K),
                  "mention": per_goods[g]["mention"]} for g in goods_nos}
     order = sorted(goods_nos, key=lambda g: -rates[g]["p"])
@@ -430,4 +432,4 @@ def judge_pair(per_goods: dict, goods_nos: list[str], aspect: str = "", min_ment
     from graph.tools import verdict_from_z
     v = verdict_from_z(z)
     return {"basis": "즉석 판별", "verdict": v, "winner": None if v == "비슷" else order[0], "z": round(z, 2), "prior": pr,
-            "cells": cells, "values": {g: {"pos": per_goods[g]["pos"], "mention": per_goods[g]["mention"]} for g in goods_nos}}
+            "cells": cells, "counts": counts, "values": {g: {"pos": per_goods[g]["pos"], "mention": per_goods[g]["mention"]} for g in goods_nos}}

@@ -588,16 +588,54 @@ def judge_stat(aspect: str, goods_nos: list[str]) -> dict:
     v = verdict_from_z(z)
     if any(r["mention"] < MIN_MENTION or r["raw"] is None for _, r in vals):   # 문턱 하나: 한쪽이라도 언급 5건 미만이면 판정 안 함
         v = "판정하지 않음"
+    # 11-30 화면 결정: '칭찬 N% (M건 중)', 숫자 없는 칸은 '언급 M건뿐'
     cells = {
-        g: (f"{pct(r['raw'])}% ({r['mention']}건)" if r["raw"] is not None and r["mention"] >= MIN_CELL_MENTION
-            else "언급 부족")
+        g: (f"칭찬 {pct(r['raw'])}% ({r['mention']}건 중)" if r["raw"] is not None and r["mention"] >= MIN_CELL_MENTION
+            else f"언급 {r['mention']}건뿐")
         for g, r in vals
     }
+    counts = {g: {"pos_n": int(round(r["raw"] * r["mention"])) if r["raw"] is not None else None, "mention": r["mention"]}
+              for g, r in vals}
     return {
         "basis": "리뷰 집계", "verdict": v, "winner": None if v in ("비슷", "판정하지 않음") else ga, "z": round(z, 2),
         **({"reason": f"언급 {MIN_MENTION}건 미만인 제품이 있어 판정하지 않았어요"} if v == "판정하지 않음" else {}),
         "cells": cells, "values": {g: {"pos": r["raw"], "mention": r["mention"], "p": round(r["p"], 4)} for g, r in vals},
+        "counts": counts,
     }
+
+
+def cell_items(j: dict, goods_nos: list[str]) -> list[dict]:
+    """비교 칸마다 화면 숫자 (11-30): 판정과 같은 숫자 — 리뷰 집계 · 즉석 = 칭찬 % · 칭찬 수 · 언급 수, 공식 = 공식 %"""
+    out = []
+    for g in goods_nos:
+        if j.get("basis") == "올리브영 공식":
+            sc = (j.get("values") or {}).get(g, {}).get("score")
+            out.append({"goods_no": g, "official": pct(sc) if sc is not None else None})
+            continue
+        c = (j.get("counts") or {}).get(g)
+        if not c:
+            out.append({"goods_no": g, "pct": None, "mention": None, "pos_n": None})
+            continue
+        ok = c["pos_n"] is not None and c["mention"] >= MIN_MENTION
+        out.append({"goods_no": g, "pct": pct(c["pos_n"] / c["mention"]) if ok else None, "pos_n": c["pos_n"], "mention": c["mention"]})
+    return out
+
+
+def row_label_pos(kind: str, ax: str, label: str) -> str:
+    """비교 줄 기준 이름 옆 자연스러운 말 (칭찬 쪽): 7개 = 사전, 확인 기준 = ASPECT_LABELS, AI 기준 = 저장된 이름표"""
+    from graph.needs_lexicon import NEEDS
+    from rag.instant import ASPECT_LABELS
+    for n in NEEDS:
+        if label in (n.label, n.key):
+            return n.label_pos
+    if label in ASPECT_LABELS:
+        return ASPECT_LABELS[label][0]
+    try:
+        from graph import criteria as C
+        d = C.find_saved(label)
+        return (d or {}).get("label_pos", "") or ""
+    except Exception:
+        return ""
 
 
 def judge_official(goods_nos: list[str], column: str = "spreadability_score") -> dict:
@@ -691,8 +729,9 @@ def compare(
                     tu = [g for g in goods_nos if g not in not_tu]
                     res = run_instant(cat, tu) if tu else {"per_goods": {}, "reviews": 0}
                     cells = {g: ("톤업 제품 아님" if g in not_tu else
-                                 (f"{pct(res['per_goods'][g]['pos'] / res['per_goods'][g]['mention'])}% ({res['per_goods'][g]['mention']}건)"
-                                  if res["per_goods"].get(g, {}).get("mention", 0) >= MIN_MENTION else "언급 거의 없음")) for g in goods_nos}
+                                 (f"칭찬 {pct(res['per_goods'][g]['pos'] / res['per_goods'][g]['mention'])}% ({res['per_goods'][g]['mention']}건 중)"
+                                  if res["per_goods"].get(g, {}).get("mention", 0) >= MIN_MENTION
+                                  else f"언급 {res['per_goods'].get(g, {}).get('mention', 0)}건뿐")) for g in goods_nos}
                     names = ", ".join(josa(metas[g]["name"], "은/는") for g in not_tu)
                     extra_judgments[raw] = {"basis": "즉석 판별", "verdict": "판정하지 않음", "winner": None, "z": 0.0,
                                             "cells": cells, "values": {}, "reason": f"{names} 톤업 제품이 아니에요"}
@@ -715,7 +754,7 @@ def compare(
                 notes = []
                 for g in goods_nos:
                     t, nt = tone_text(res["per_goods"], g, skin_tone)
-                    if t and j["cells"][g] != "언급 거의 없음":
+                    if t and not j["cells"][g].startswith("언급 "):
                         j["cells"][g] += t.replace(" (내 피부톤 ", " · ").replace(")", "")
                     if nt:
                         notes.append(nt)
@@ -806,6 +845,7 @@ def compare(
     )
     others = [ax for k, ax, j in rows if k == "other" and j is None]
     best_for, conclusion = {}, ""
+    compare_status = "failed"      # 11-30: AI 결론 · 이런 분께가 만들어졌는지 (화면 · 글은 ok일 때만)
     try:
         w: CompareWriteResult = get_llm().with_structured_output(CompareWriteResult).invoke([
             {"role": "system", "content": COMPARE_WRITE_SYSTEM},
@@ -815,6 +855,7 @@ def compare(
         ])
         best_for = {p.goods_no: p.best_for for p in w.products}
         conclusion = w.conclusion
+        compare_status = "ok"
         oj = {j.axis: j for j in w.other_judgments}
         for i, (k, ax, j) in enumerate(rows):
             if k == "other" and j is None:
@@ -855,11 +896,13 @@ def compare(
             vtext += " (지금 판별한 숫자" + (" · AI가 정한 기준" if j["basis"] == "AI가 정한 기준" else "") + ")"
         lines.append(f"| {label} | " + " | ".join(j["cells"][g] for g in goods_nos) + f" | {vtext} |")
         data_rows.append({"axis": label, "kind": k, "basis": j["basis"], "verdict": j["verdict"],
+                          # 11-30 화면 결정: 칸마다 칭찬 % · 칭찬 수 · 언급 수(공식 줄은 공식 %), 기준 이름 옆 자연스러운 말
+                          "items": cell_items(j, goods_nos), "label_pos": row_label_pos(k, ax, label),
                           "winner": j.get("winner"), "winner_name": metas[j["winner"]]["name"] if j.get("winner") else "",
                           "cells": [j["cells"][g] for g in goods_nos], "values": j.get("values", {}),
                           "z": j.get("z"), "reason": j.get("reason", ""), "tone": j.get("tone")})
-    note = ["> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 (언급 수). 판정은 리뷰 수를 감안한 차이로: "
-            "뚜렷하면 우세, 작으면 약간 우세, 구분되지 않으면 비슷 (언급 5건 미만은 '언급 부족')"]
+    note = ["> 숫자 = 그 기준을 말한 리뷰 중 칭찬 비율 (말한 리뷰 수). 판정은 리뷰 수를 감안한 차이로: "
+            "뚜렷하면 우세, 작으면 약간 우세, 구분되지 않으면 비슷 (언급 5건 미만은 판정하지 않음)"]
     if any(k == "official" for k, _, _ in rows):
         note.append("> 발림성: '공식 N%' = 올리브영 공식 발림성 점수(리뷰 설문 '아주 만족해요' 비율). 10%p 이상 우세 · 5~10%p 약간 우세")
     for k, ax, j in rows:
@@ -870,8 +913,10 @@ def compare(
         note.append("> ⚠️ " + " · ".join(recent))
     if auto:
         note.append("> 물은 기준이 없어서 기준 7개 중 차이가 나는 기준만 골랐어요.")
-    lines += [""] + ["  \n".join(note)] + ["", "### 👤 이런 분께"]
-    lines += [f"- **{metas[g]['name']}**: {best_for.get(g, '리뷰에서 뚜렷한 차이를 찾기 어려워요')}" for g in goods_nos]
+    lines += [""] + ["  \n".join(note)]
+    if compare_status == "ok":     # AI 글(이런 분께 · 결론)은 만들어졌을 때만 (실패면 기본 문장도 넣지 않음)
+        lines += ["", "### 👤 이런 분께"]
+        lines += [f"- **{metas[g]['name']}**: {best_for.get(g, '리뷰에서 뚜렷한 차이를 찾기 어려워요')}" for g in goods_nos]
     if conclusion:
         lines += ["", f"> 💡 {conclusion}"]
     ev_md = evidence.compare_markdown(ev, {g: metas[g]["name"] for g in goods_nos})
@@ -893,9 +938,11 @@ def compare(
     return {
         "status": "ok",
         "data": {
-            "tool": "compare", "products": [{"goods_no": g, "name": metas[g]["name"]} for g in goods_nos],
+            "tool": "compare", "products": [{"goods_no": g, "name": metas[g]["name"], "rating": metas[g].get("rating"),
+                                             "review_count": metas[g].get("review_count")} for g in goods_nos],
             "pending_criteria": pending_criteria, "criteria_built": oc["built"],
             "rows": data_rows, "auto_axes": auto, "note": note, "best_for": best_for, "conclusion": conclusion,
+            "compare_status": compare_status,      # ok | failed — 화면 AI 결론 · 이런 분께는 ok일 때만
             "suggest": suggest, "docs": all_docs, "evidence": evidence.compare_public(ev),
             "memo": {"goods_nos": goods_nos, "names": names},
             "say": f"{' vs '.join(names)}, 전체 사용자 리뷰 숫자로 비교해 봤어요.",
