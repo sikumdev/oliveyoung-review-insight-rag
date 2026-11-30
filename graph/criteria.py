@@ -401,6 +401,74 @@ def snippets_text(sn: dict) -> str:
 
 # 꾸미는 말 · 서술어 꼴 끝 글자 (한국어 활용 어미의 일반 꼴 — 주제어 후보에서 뒤로 미룸, 빼지는 않음)
 PREDICATE_TAIL = ("한", "운", "된", "던", "해", "돼", "져", "게", "고", "워", "진", "린", "른", "쁜", "픈", "는", "은")
+# 재사용(same_as) 기록 (11-30 olive_docs 결정 5 (나), 차단 없음): 핵심어 든 리뷰에서 기존 기준 X가 얼마나 같이 나오나
+#   10개 라벨 열 = reviews 열 (산뜻함 · 보습 · 자극없음 · 백탁없음 · 밀림없음 · 발림성 · 번들거림없음 = 지금 7개,
+#   non_sticky · longevity · no_eye_irritation = v1 라벨 그대로 남은 열)
+REUSE_COLS = ["fresh", "non_sticky", "moisture", "mild", "no_whitecast", "no_pilling", "longevity", "no_eye_irritation",
+              "spreadability", "non_oily"]
+
+
+def reuse_stats(raw: str, resolved: dict) -> dict:
+    """same_as로 고른 기존 기준 X → {핵심어, n, X 라벨 수, lift, 상대 lift, X 순위, lift 1위 열} (DB만, LLM 없음)
+    매칭은 공백 제거(compact) 부분 문자열 하나로 통일. 핵심어는 review_snippets와 같은 고르기"""
+    from graph.needs_lexicon import NEEDS_BY_KEY
+    corpus_ids = _corpus_ids()
+    w = review_snippets(raw, "", n=1)["word"]
+    hit = {i for i, c in corpus_ids if w and w in c}
+    total = len(corpus_ids) or 1
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id::text, " + ", ".join(REUSE_COLS) + " FROM reviews")
+            rows = cur.fetchall()
+            col_lab = {col: {r[0] for r in rows if r[k + 1] in ("positive", "negative")} for k, col in enumerate(REUSE_COLS)}
+            x_col, x_ids = None, None
+            if resolved.get("layer") == "7개":
+                x_col = NEEDS_BY_KEY[resolved["need"]].stat
+                x_ids = col_lab.get(x_col, set())
+            elif resolved.get("aspect"):
+                cur.execute("SELECT review_id FROM review_aspects_extra WHERE aspect = %s AND sentiment IN ('positive','negative')",
+                            (resolved["aspect"],))
+                x_ids = {r[0] for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+    def lift(ids):
+        base = len(ids) / total
+        return (len(hit & ids) / len(hit)) / base if hit and base else 0.0
+    lifts = {col: round(lift(ids), 2) for col, ids in col_lab.items()}
+    x_name = x_col or resolved.get("aspect") or resolved.get("label", "")
+    x_lift = round(lift(x_ids or set()), 2)
+    allv = dict(lifts)
+    allv[x_name] = x_lift
+    mean10 = sum(lifts.values()) / len(lifts) if lifts else 0
+    order = sorted(allv, key=lambda k: -allv[k])
+    return {"word": w, "n": len(hit), "x": resolved.get("label"), "x_key": x_name, "x_labels": len(hit & (x_ids or set())),
+            "lift": x_lift, "rel_lift": round(x_lift / mean10, 2) if mean10 else None, "x_rank": order.index(x_name) + 1,
+            "of": len(order), "top": order[0] if order else "", "top_lift": allv[order[0]] if order else None,
+            "lifts10": lifts}
+
+
+@lru_cache(maxsize=1)
+def _corpus_ids() -> tuple:
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id::text, content FROM reviews")
+            return tuple((r[0], compact(r[1] or "")) for r in cur.fetchall())
+    finally:
+        conn.close()
+
+
+def log_reuse(rec: dict) -> None:
+    """운영 로그: logs/criteria_reuse.jsonl (logs/는 .gitignore)"""
+    import os
+    import time
+    os.makedirs("logs", exist_ok=True)
+    with open("logs/criteria_reuse.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps({"at": time.strftime("%Y-%m-%d %H:%M:%S"), **rec}, ensure_ascii=False) + "\n")
+
+
 ANCHOR_MIN_HITS = 3              # 주제어는 30개 제품 리뷰에서 3건 이상 (11-30 olive_docs 결정 6-2)
 
 

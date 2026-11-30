@@ -365,7 +365,12 @@
    "detail": []
   },
   {
-   "name": "v10(운영 기본): 만들기에 주제어 규칙 · 고치기에 주제어 규칙 · v9 재사용 규칙 유지 · 시험 질문과 6글자 겹침 없음",
+   "name": "v10: 만들기에 주제어 규칙 · 고치기에 주제어 규칙 · v9 재사용 규칙 유지 · 시험 질문과 6글자 겹침 없음",
+   "ok": true,
+   "detail": []
+  },
+  {
+   "name": "v11(운영 기본): same_as 앞에 target · timing · direction 규칙 · v10 유지 · 고치기는 v10과 같음 · 6글자 겹침 없음",
    "ok": true,
    "detail": []
   },
@@ -519,6 +524,31 @@
    }
   },
   {
+   "name": "재사용 기록: 차단 없이 재사용 · n · X 라벨 수 · lift · 상대 lift · 순위 · 1위 열 · 운영 로그 한 줄 · dry_run에도 판단 칸",
+   "ok": true,
+   "detail": {
+    "reuse": {
+     "word": "",
+     "n": 0,
+     "x": "보습",
+     "x_labels": 0,
+     "lift": 0.0,
+     "rel_lift": null,
+     "x_rank": 3,
+     "of": 10,
+     "top": "fresh",
+     "top_lift": 0.0
+    },
+    "dry_run judge": {
+     "target": "피부 속 수분",
+     "timing": "바른 뒤 겉모습",
+     "direction": "없기를 바람",
+     "same_as": "보습"
+    },
+    "dry_run status": "dry_run"
+   }
+  },
+  {
    "name": "보습 설명(바꾼 문장)이 시험 질문과 6글자 이상 겹치지 않음",
    "ok": true,
    "detail": ""
@@ -589,7 +619,7 @@
    "detail": {
     "llm": 13,
     "embedding": 0,
-    "draft": 19,
+    "draft": 21,
     "fix": 21
    }
   }
@@ -597,7 +627,7 @@
  "calls": {
   "llm": 13,
   "embedding": 0,
-  "draft": 19,
+  "draft": 21,
   "fix": 21
  }
 }

@@ -25,6 +25,10 @@ MAX_FIX = 2
 
 class CriterionDraft(BaseModel):
     usable: bool = Field(description="써 보고 느끼는 것이라 리뷰로 셀 수 있으면 true")
+    # 11-30 olive_docs 결정 5 (나): same_as보다 먼저 채움 (구조화 출력은 칸 순서대로 생성 → 재사용 판단 전에 따져 보게)
+    target: str = Field(default="", description="무엇을 보나 (평가 대상 한 구절)")
+    timing: str = Field(default="", description="느끼는 때: '바를 때' / '바른 뒤 겉모습' / '시간이 지난 뒤' 중 하나")
+    direction: str = Field(default="", description="사용자가 바라는 쪽 (예: '있기를 바람' / '없기를 바람')")
     same_as: str = Field(default="", description="뜻이 같은 기존 기준 이름 (없으면 빈 문자열)")
     name: str = Field(description="짧은 명사 기준 이름")
     # 11-30 olive_docs 결정 6: 리뷰는 검증된 주제어로 찾음 (평가어만으로는 찾지 않음)
@@ -156,11 +160,22 @@ def n_finish(st: BuildState) -> dict:
     d, ch = st["draft"], st.get("check") or {"flagged": [], "words": {}}
     if not (d.get("name") or "").strip():   # 실험 (b)에서 이름을 비워 낸 경우가 있었음 → 사용자 표현으로 (빈 열쇠로 저장되지 않게)
         d = {**d, "name": st["raw"]}
-    base = {"raw": st["raw"], "fixes": st.get("fixes", 0), "history": st.get("history", []), "prompt_ref": st.get("prompt_ref", "")}
-    if d.get("same_as") and not st.get("dry_run"):
+    base = {"raw": st["raw"], "fixes": st.get("fixes", 0), "history": st.get("history", []), "prompt_ref": st.get("prompt_ref", ""),
+            # 11-30 결정 5 (나) 3: dry_run에서도 재사용 판단 칸이 기록에 남게
+            "judge": {k: d.get(k, "") for k in ("target", "timing", "direction", "same_as")}}
+    if d.get("same_as"):
         r = C.resolve_name(d["same_as"])
         if r:
-            return {"result": {**base, "status": "reused", "resolved": r, "name": r["label"]}}
+            # 재사용 기록 (차단 없음): 결과 · 운영 로그 둘 다
+            try:
+                stats = C.reuse_stats(st["raw"], r)
+            except Exception as e:          # 기록 실패가 답을 막지 않게
+                stats = {"error": str(e)[:200]}
+            rec = {"raw": st["raw"], **base["judge"], "reuse": stats, "prompt_ref": base["prompt_ref"], "dry_run": bool(st.get("dry_run"))}
+            if not st.get("dry_run"):
+                C.log_reuse(rec)
+                return {"result": {**base, "status": "reused", "resolved": r, "name": r["label"], "reuse": stats}}
+            base["reuse"] = stats           # dry_run은 재사용하지 않고 계속 만들어 보되, 재사용 판단 · 숫자는 기록
     if not d.get("usable", True):
         return {"result": {**base, "status": "unknowable", "name": d.get("name") or st["raw"]}}
     dropped = list(ch["flagged"])
@@ -243,7 +258,7 @@ BUILD_LOG: list[dict] = []
 def _log_build(res: dict) -> None:
     import time
     BUILD_LOG.append({"at": time.strftime("%Y-%m-%d %H:%M:%S"), **{k: res.get(k) for k in
-                      ("raw", "status", "name", "fixes", "dropped", "prompt_ref", "history")}})
+                      ("raw", "status", "name", "fixes", "dropped", "prompt_ref", "judge", "reuse", "history")}})
     del BUILD_LOG[:-50]
 
 

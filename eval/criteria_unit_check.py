@@ -306,7 +306,7 @@ def main():
     v8 = CP.texts("v8")[CP.DRAFT_NAME][0]
     v9 = CP.texts("v9")[CP.DRAFT_NAME][0]
     check("v8 · v9 만들기 프롬프트: 반대 방향(v8) · 대상과 느끼는 때가 다르면(v9) 재사용하지 않는 규칙",
-          CP.SAME_AS_V8 in v8 and CP.SAME_AS_OLD not in v8 and CP.SAME_AS_V9 in v9 and CP.DEFAULT_TAG == "v10"
+          CP.SAME_AS_V8 in v8 and CP.SAME_AS_OLD not in v8 and CP.SAME_AS_V9 in v9
           and CP.texts("v8")[CP.FIX_NAME] == CP.texts("v6")[CP.FIX_NAME] == CP.texts("v9")[CP.FIX_NAME])
     # v9 규칙 예시가 시험 질문과 6글자 이상 겹치지 않음 (아래 ov6과 같은 기준을 여기서 따로)
     _qs = [t for c in json.load(open("eval/intake_cases.json")) for t in c["turns"]]
@@ -319,9 +319,16 @@ def main():
     v10d, v10f = CP.texts("v10")[CP.DRAFT_NAME][0], CP.texts("v10")[CP.FIX_NAME][0]
     _r10 = (CP.ANCHOR_RULE + CP.FIX_ANCHOR_RULE).replace(" ", "")
     _ov10 = sorted({_r10[k:k + 6] for k in range(len(_r10) - 5) if any(_r10[k:k + 6] in q for q in _qs)})
-    check("v10(운영 기본): 만들기에 주제어 규칙 · 고치기에 주제어 규칙 · v9 재사용 규칙 유지 · 시험 질문과 6글자 겹침 없음",
-          CP.DEFAULT_TAG == "v10" and CP.ANCHOR_RULE in v10d and CP.SAME_AS_V9 in v10d and CP.FIX_ANCHOR_RULE in v10f and not _ov10,
+    check("v10: 만들기에 주제어 규칙 · 고치기에 주제어 규칙 · v9 재사용 규칙 유지 · 시험 질문과 6글자 겹침 없음",
+          CP.ANCHOR_RULE in v10d and CP.SAME_AS_V9 in v10d and CP.FIX_ANCHOR_RULE in v10f and not _ov10,
           _ov10)
+    v11d = CP.texts("v11")[CP.DRAFT_NAME][0]
+    _r11 = CP.JUDGE_RULE.replace(" ", "")
+    _ov11 = sorted({_r11[k:k + 6] for k in range(len(_r11) - 5) if any(_r11[k:k + 6] in q for q in _qs)})
+    check("v11(운영 기본): same_as 앞에 target · timing · direction 규칙 · v10 유지 · 고치기는 v10과 같음 · 6글자 겹침 없음",
+          CP.DEFAULT_TAG == "v11" and v11d.index(CP.JUDGE_RULE) < v11d.index(CP.SAME_AS_V9) and CP.ANCHOR_RULE in v11d
+          and CP.texts("v11")[CP.FIX_NAME] == CP.texts("v10")[CP.FIX_NAME] and not _ov11
+          and list(B.CriterionDraft.model_fields).index("direction") < list(B.CriterionDraft.model_fields).index("same_as"), _ov11)
 
     # 6-g. (11-30) 질문 해석 프롬프트의 예시 표현이 시험 문항과 같지 않음 (따옴표 안 예시 · 공백 무시)
     import re as _re
@@ -420,6 +427,23 @@ def main():
           "core_words: 표현 전체에서 후보": C.core_words("쓰기 편한 용기") == ["쓰기", "편한", "용기"],
           "실제 리뷰 문장 고를 말: 꾸미는 말 꼴 뒤로 · 드문 말 먼저": C.review_snippets("쓰기 편한 용기", "")["word"] == "용기"}
     check("경계를 넘어 걸리는 말 제외 · 핵심어 후보 (6경우)", all(wb.values()), wb)
+
+    # 6-m. (11-30 olive_docs 결정 5 (나)) 재사용 기록: 차단 없음 · 결과와 운영 로그에 숫자 · dry_run에서도 판단 칸
+    import os as _os
+    n_log = sum(1 for _ in open("logs/criteria_reuse.jsonl")) if _os.path.exists("logs/criteria_reuse.jsonl") else 0
+    B.draft_llm = fake_draft(draft(name="속당김시험", same_as="보습", target="피부 속 수분", timing="바른 뒤 겉모습",
+                                   direction="없기를 바람"))
+    rr1 = B.build("속당김시험", "", [])
+    st = B.subgraph().invoke({"raw": "속당김시험", "question": "", "products": [], "dry_run": True})
+    rr2 = st["result"]
+    n_log2 = sum(1 for _ in open("logs/criteria_reuse.jsonl"))
+    us = rr1.get("reuse") or {}
+    check("재사용 기록: 차단 없이 재사용 · n · X 라벨 수 · lift · 상대 lift · 순위 · 1위 열 · 운영 로그 한 줄 · dry_run에도 판단 칸",
+          rr1["status"] == "reused" and all(k in us for k in ("n", "x_labels", "lift", "rel_lift", "x_rank", "top"))
+          and n_log2 == n_log + 1 and rr2["judge"]["same_as"] == "보습" and rr2["judge"]["timing"] == "바른 뒤 겉모습"
+          and "reuse" in rr2 and B.BUILD_LOG[-1]["judge"]["same_as"] == "보습",
+          {"reuse": {k: us.get(k) for k in ("word", "n", "x", "x_labels", "lift", "rel_lift", "x_rank", "of", "top", "top_lift")},
+           "dry_run judge": rr2.get("judge"), "dry_run status": rr2.get("status")})
 
     # 6-h. (11-30 olive_docs 결정 2) 겹침 검사를 정의 문장까지: NeedDef 설명 · 동의어 예시, rag/instant 판별 설명, data/relabel_v2 판별 설명
     #   기준: 시험 질문(공백 뺌)과 6글자 이상 같은 조각. 겹침이 나오면 고치지 않고 목록만 보고 (사용자가 정함)
