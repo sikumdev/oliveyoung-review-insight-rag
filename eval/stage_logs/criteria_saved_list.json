@@ -1,0 +1,112 @@
+[
+ {
+  "name": "커버력",
+  "aliases": [
+   "커버력"
+  ],
+  "pos_words": [
+   "커버력",
+   "커버되",
+   "가려짐"
+  ],
+  "neg_words": [
+   "커버안되",
+   "안가려짐",
+   "커버력없"
+  ],
+  "exclude": [],
+  "desc_pos": "커버력이 좋다고 볼 리뷰입니다.",
+  "desc_neg": "커버력이 부족하다고 볼 리뷰입니다.",
+  "desc_none": "커버력에 대한 언급이 없는 리뷰입니다.",
+  "version": 1,
+  "fix_count": 0,
+  "dropped": [],
+  "prompt_ref": "langsmith:olyoung-criteria-draft:4dc6eb68",
+  "created_at": "2026-11-30 12:19:20.884157",
+  "판별 제품 수": 2,
+  "판별 리뷰": 105,
+  "언급(칭찬+불만)": 96
+ },
+ {
+  "name": "다크닝",
+  "aliases": [
+   "다크닝"
+  ],
+  "pos_words": [
+   "다크닝없",
+   "안어두워"
+  ],
+  "neg_words": [
+   "다크닝",
+   "칙칙해",
+   "어두워져"
+  ],
+  "exclude": [],
+  "desc_pos": "다크닝이 없다고 칭찬하는 리뷰입니다.",
+  "desc_neg": "다크닝이 있다고 불만을 나타내는 리뷰입니다.",
+  "desc_none": "다크닝에 대해 언급하지 않은 리뷰입니다.",
+  "version": 1,
+  "fix_count": 0,
+  "dropped": [],
+  "prompt_ref": "langsmith:olyoung-criteria-draft:4dc6eb68",
+  "created_at": "2026-11-30 12:19:38.337817",
+  "판별 제품 수": 1,
+  "판별 리뷰": 11,
+  "언급(칭찬+불만)": 7
+ },
+ {
+  "name": "각질 부각",
+  "aliases": [
+   "각질 부각"
+  ],
+  "pos_words": [
+   "각질안",
+   "부각없"
+  ],
+  "neg_words": [
+   "각질부",
+   "부각",
+   "일어나"
+  ],
+  "exclude": [],
+  "desc_pos": "각질이 부각되지 않는다고 칭찬하는 리뷰입니다.",
+  "desc_neg": "각질이 부각된다고 불만을 나타내는 리뷰입니다.",
+  "desc_none": "각질 부각과 관련 없는 리뷰입니다.",
+  "version": 1,
+  "fix_count": 0,
+  "dropped": [],
+  "prompt_ref": "langsmith:olyoung-criteria-draft:4dc6eb68",
+  "created_at": "2026-11-30 12:20:33.833528",
+  "판별 제품 수": 1,
+  "판별 리뷰": 1,
+  "언급(칭찬+불만)": 1
+ },
+ {
+  "name": "용기 사용감",
+  "aliases": [
+   "용기 쓰기"
+  ],
+  "pos_words": [
+   "편하",
+   "쓰기도좋",
+   "사용하기편"
+  ],
+  "neg_words": [
+   "불편",
+   "짜기힘들",
+   "사용하기어려"
+  ],
+  "exclude": [],
+  "desc_pos": "용기 사용감이 편리하다고 볼 리뷰입니다.",
+  "desc_neg": "용기 사용감이 불편하다고 볼 리뷰입니다.",
+  "desc_none": "용기 사용감에 대해 말하지 않은 리뷰입니다.",
+  "version": 1,
+  "fix_count": 0,
+  "dropped": [],
+  "prompt_ref": "langsmith:olyoung-criteria-draft:4dc6eb68",
+  "created_at": "2026-11-30 12:20:43.342568",
+  "판별 제품 수": 1,
+  "판별 리뷰": 7,
+  "언급(칭찬+불만)": 2
+ }
+]

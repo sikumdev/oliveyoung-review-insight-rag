@@ -1,0 +1,19 @@
+{
+ "name": "criteria_cases",
+ "script": "eval/criteria_cases.py",
+ "args": [],
+ "usd": 0.04783,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 201569,
+   "output": 2932,
+   "usd": 0.03199
+  },
+  "gpt-4o-2024-08-06": {
+   "input": 5076,
+   "output": 315,
+   "usd": 0.01584
+  }
+ },
+ "error": null
+}
