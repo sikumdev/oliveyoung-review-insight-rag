@@ -1,0 +1,343 @@
+{
+ "model": "gpt-4o",
+ "versions": {
+  "v5": {
+   "experiment": "criteria-builder-v5-2bf89e20",
+   "items": [
+    {
+     "raw": "향",
+     "usage": {
+      "input": 1298,
+      "output": 132
+     },
+     "usd": 0.00456,
+     "score": {
+      "recall": 0.012,
+      "extra": 0.0,
+      "ref_reviews": 321,
+      "ai_reviews": 4,
+      "trap_words_first": 0,
+      "trap_words_final": 0,
+      "fixes": 0,
+      "status": "dry_run"
+     },
+     "result": {
+      "raw": "향",
+      "fixes": 0,
+      "history": [
+       {
+        "step": "draft",
+        "draft": {
+         "usable": true,
+         "same_as": "",
+         "name": "냄새",
+         "pos_words": [
+          "향좋",
+          "향기롭",
+          "향긋"
+         ],
+         "neg_words": [
+          "향안좋",
+          "냄새별로",
+          "냄새안좋"
+         ],
+         "exclude": [],
+         "desc_pos": "제품의 향이 좋다고 함 (향이 좋다 · 향긋하다)",
+         "desc_neg": "제품의 향이 좋지 않다고 함 (향이 안 좋다 · 냄새가 별로다)",
+         "desc_none": "향에 대한 언급이 없거나, 향과 관련 없는 다른 특성에 대한 언급은 이 기준이 아님"
+        }
+       },
+       {
+        "step": "check",
+        "flagged": [],
+        "hits": {
+         "향좋": 2,
+         "향기롭": 0,
+         "향긋": 1,
+         "향안좋": 0,
+         "냄새별로": 1,
+         "냄새안좋": 0
+        }
+       }
+      ],
+      "prompt_ref": "langsmith:olyoung-criteria-draft:d1ae118e",
+      "status": "dry_run",
+      "name": "냄새",
+      "dropped": [],
+      "draft": {
+       "usable": true,
+       "same_as": "",
+       "name": "냄새",
+       "pos_words": [
+        "향좋",
+        "향기롭",
+        "향긋"
+       ],
+       "neg_words": [
+        "향안좋",
+        "냄새별로",
+        "냄새안좋"
+       ],
+       "exclude": [],
+       "desc_pos": "제품의 향이 좋다고 함 (향이 좋다 · 향긋하다)",
+       "desc_neg": "제품의 향이 좋지 않다고 함 (향이 안 좋다 · 냄새가 별로다)",
+       "desc_none": "향에 대한 언급이 없거나, 향과 관련 없는 다른 특성에 대한 언급은 이 기준이 아님"
+      }
+     }
+    },
+    {
+     "raw": "흡수",
+     "usage": {
+      "input": 1300,
+      "output": 144
+     },
+     "usd": 0.00469,
+     "score": {
+      "recall": 0.028,
+      "extra": 0.0,
+      "ref_reviews": 719,
+      "ai_reviews": 20,
+      "trap_words_first": 0,
+      "trap_words_final": 0,
+      "fixes": 0,
+      "status": "dry_run"
+     },
+     "result": {
+      "raw": "흡수",
+      "fixes": 0,
+      "history": [
+       {
+        "step": "draft",
+        "draft": {
+         "usable": true,
+         "same_as": "발림성",
+         "name": "",
+         "pos_words": [
+          "흡수잘",
+          "흡수빠르",
+          "흡수빨리",
+          "흡수좋"
+         ],
+         "neg_words": [
+          "흡수안되",
+          "흡수느리",
+          "흡수안좋"
+         ],
+         "exclude": [],
+         "desc_pos": "제품이 피부에 잘 흡수된다고 함 (흡수 잘 된다 · 흡수 빠르다)",
+         "desc_neg": "제품이 피부에 잘 흡수되지 않는다고 함 (흡수 안 된다 · 흡수 느리다)",
+         "desc_none": "흡수라는 단어가 없거나, 흡수와 관련 없는 맥락에서는 이 기준이 아님"
+        }
+       },
+       {
+        "step": "check",
+        "flagged": [],
+        "hits": {
+         "흡수잘": 19,
+         "흡수빠르": 1,
+         "흡수빨리": 0,
+         "흡수좋": 0,
+         "흡수안되": 0,
+         "흡수느리": 0,
+         "흡수안좋": 0
+        }
+       }
+      ],
+      "prompt_ref": "langsmith:olyoung-criteria-draft:d1ae118e",
+      "status": "dry_run",
+      "name": "흡수",
+      "dropped": [],
+      "draft": {
+       "usable": true,
+       "same_as": "발림성",
+       "name": "흡수",
+       "pos_words": [
+        "흡수잘",
+        "흡수빠르",
+        "흡수빨리",
+        "흡수좋"
+       ],
+       "neg_words": [
+        "흡수안되",
+        "흡수느리",
+        "흡수안좋"
+       ],
+       "exclude": [],
+       "desc_pos": "제품이 피부에 잘 흡수된다고 함 (흡수 잘 된다 · 흡수 빠르다)",
+       "desc_neg": "제품이 피부에 잘 흡수되지 않는다고 함 (흡수 안 된다 · 흡수 느리다)",
+       "desc_none": "흡수라는 단어가 없거나, 흡수와 관련 없는 맥락에서는 이 기준이 아님"
+      }
+     }
+    },
+    {
+     "raw": "지속력",
+     "usage": {
+      "input": 1299,
+      "output": 102
+     },
+     "usd": 0.00427,
+     "score": {
+      "recall": 0.124,
+      "extra": 0.072,
+      "ref_reviews": 516,
+      "ai_reviews": 69,
+      "trap_words_first": 0,
+      "trap_words_final": 0,
+      "fixes": 0,
+      "status": "dry_run"
+     },
+     "result": {
+      "raw": "지속력",
+      "fixes": 0,
+      "history": [
+       {
+        "step": "draft",
+        "draft": {
+         "usable": true,
+         "same_as": "",
+         "name": "지속력",
+         "pos_words": [
+          "지속력좋",
+          "오래가",
+          "지속되"
+         ],
+         "neg_words": [
+          "지속력없",
+          "금방사라",
+          "빨리지워"
+         ],
+         "exclude": [],
+         "desc_pos": "지속력이 좋고 오래 간다고 함",
+         "desc_neg": "지속력이 없고 금방 사라진다고 함",
+         "desc_none": "지속 시간과 관련 없는 다른 특성은 이 기준이 아님"
+        }
+       },
+       {
+        "step": "check",
+        "flagged": [],
+        "hits": {
+         "지속력좋": 8,
+         "오래가": 45,
+         "지속되": 12,
+         "지속력없": 0,
+         "금방사라": 5,
+         "빨리지워": 0
+        }
+       }
+      ],
+      "prompt_ref": "langsmith:olyoung-criteria-draft:d1ae118e",
+      "status": "dry_run",
+      "name": "지속력",
+      "dropped": [],
+      "draft": {
+       "usable": true,
+       "same_as": "",
+       "name": "지속력",
+       "pos_words": [
+        "지속력좋",
+        "오래가",
+        "지속되"
+       ],
+       "neg_words": [
+        "지속력없",
+        "금방사라",
+        "빨리지워"
+       ],
+       "exclude": [],
+       "desc_pos": "지속력이 좋고 오래 간다고 함",
+       "desc_neg": "지속력이 없고 금방 사라진다고 함",
+       "desc_none": "지속 시간과 관련 없는 다른 특성은 이 기준이 아님"
+      }
+     }
+    },
+    {
+     "raw": "눈시림",
+     "usage": {
+      "input": 1300,
+      "output": 100
+     },
+     "usd": 0.00425,
+     "score": {
+      "recall": 0.903,
+      "extra": 0.0,
+      "ref_reviews": 565,
+      "ai_reviews": 510,
+      "trap_words_first": 0,
+      "trap_words_final": 0,
+      "fixes": 0,
+      "status": "dry_run"
+     },
+     "result": {
+      "raw": "눈시림",
+      "fixes": 0,
+      "history": [
+       {
+        "step": "draft",
+        "draft": {
+         "usable": true,
+         "same_as": "",
+         "name": "눈시림",
+         "pos_words": [
+          "눈안시려",
+          "눈시림없",
+          "눈편안"
+         ],
+         "neg_words": [
+          "눈시림",
+          "눈시려",
+          "눈따가워"
+         ],
+         "exclude": [],
+         "desc_pos": "눈이 시리지 않고 편안하다고 함",
+         "desc_neg": "눈이 시리거나 따갑다고 함",
+         "desc_none": "눈 화장 번짐이나 눈물 흘림은 이 기준이 아님"
+        }
+       },
+       {
+        "step": "check",
+        "flagged": [],
+        "hits": {
+         "눈안시려": 1,
+         "눈시림없": 136,
+         "눈편안": 0,
+         "눈시림": 508,
+         "눈시려": 3,
+         "눈따가워": 1
+        }
+       }
+      ],
+      "prompt_ref": "langsmith:olyoung-criteria-draft:d1ae118e",
+      "status": "dry_run",
+      "name": "눈시림",
+      "dropped": [],
+      "draft": {
+       "usable": true,
+       "same_as": "",
+       "name": "눈시림",
+       "pos_words": [
+        "눈안시려",
+        "눈시림없",
+        "눈편안"
+       ],
+       "neg_words": [
+        "눈시림",
+        "눈시려",
+        "눈따가워"
+       ],
+       "exclude": [],
+       "desc_pos": "눈이 시리지 않고 편안하다고 함",
+       "desc_neg": "눈이 시리거나 따갑다고 함",
+       "desc_none": "눈 화장 번짐이나 눈물 흘림은 이 기준이 아님"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "total": {
+  "input": 5197,
+  "output": 478,
+  "usd": 0.01777
+ },
+ "stopped": null
+}
