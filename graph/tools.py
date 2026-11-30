@@ -763,10 +763,52 @@ def compare(
 
 
 SUMMARY_MIN_REVIEWS = 10   # 조건 사다리: 이보다 적으면 한 칸 넓힘
-SUMMARY_SIMILAR_K   = 20
-SUMMARY_LOW_K       = 5    # 평점 3점 이하 리뷰 최대 (긍정만 모이지 않게)
-SUMMARY_LABELED_K   = 12   # 물은 기준: 그 기준을 언급한 리뷰를 실제 긍정:부정 비율대로
-SUMMARY_LABELED_SIM = 8
+# 근거 리뷰 개수는 graph/evidence.py (11-30: 유사도 검색 SUMMARY_SIMILAR_K · SUMMARY_LABELED_SIM 없앰)
+
+
+def summary_level(goods_no: str, skin_type: str, skin_tone: str):
+    """요약 조건 사다리 → (사다리, [(설명, 리뷰 수)], 고른 칸 (피부타입 코드, 피부톤 코드, 설명))"""
+    from rag.retriever import count_reviews
+    ladder = review_ladder(skin_type, skin_tone)
+    level = ladder[-1]
+    counts = []
+    for st, tn, label in ladder:
+        n = count_reviews(goods_no, st, tn)["total"]
+        counts.append((label, n))
+        if n >= SUMMARY_MIN_REVIEWS or (st, tn) == ("", ""):
+            level = (st, tn, label)
+            break
+    return ladder, counts, level
+
+
+def summary_evidence(goods_no: str, ladder: list, cond_label: str, focus_needs: list[str],
+                     instant_pg: dict, stats: list[dict]) -> tuple[dict, list[dict]]:
+    """
+    요약 근거 리뷰 고르기 (11-30) — DB 조회만 (임베딩 · LLM 없음). 확인 스크립트가 이 함수만 따로 부름
+    instant_pg: {즉석 판별 범주: 이 제품의 per_goods 값 {pos, mention, word_reviews}}
+    stats: 성적표 (기준 안 물음이면 앞 4칸에 근거를 붙임)
+    """
+    from rag.retriever import count_reviews
+    from graph.needs_lexicon import NEEDS_BY_KEY
+    from graph import evidence
+    rungs = ladder[[x[2] for x in ladder].index(cond_label):]
+    asked_mode = bool(focus_needs or instant_pg)
+    crit = []
+    if asked_mode:
+        for n in focus_needs:
+            c = count_reviews(goods_no, aspect=NEEDS_BY_KEY[n].stat)     # 비율은 전체 사용자 기준 (숫자와 같게)
+            crit.append({"key": n, "label": NEEDS_BY_KEY[n].label, "kind": "stat", "col": NEEDS_BY_KEY[n].stat,
+                         "pos": c["positive"], "neg": c["negative"]})
+        for cat, pg in instant_pg.items():
+            crit.append({"key": cat, "label": cat, "kind": "instant", "cat": cat,
+                         "pos": pg["pos"], "neg": pg["mention"] - pg["pos"], "rare": pg["word_reviews"] < 5})
+    else:
+        for m in [m for m in stats[:4] if not m.get("instant") and m["mention"]]:
+            n = NEEDS_BY_KEY[m["need"]]
+            pos_n = round((m["pos"] or 0) * m["mention"])
+            crit.append({"key": m["need"], "label": n.label, "kind": "stat", "col": n.stat,
+                         "pos": pos_n, "neg": m["mention"] - pos_n})
+    return evidence.pick(goods_no, rungs, crit, asked=asked_mode, low=not asked_mode), crit
 
 
 def summarize(
@@ -784,12 +826,12 @@ def summarize(
     제품 평가 요약 — 그 제품 리뷰만
     - 조건 사다리: 피부타입+피부톤 → 피부타입 → 전체 (리뷰 10건 미만이면 한 칸 넓힘), 어느 조건인지 밝힘
     - 숫자: 기준별 언급 수 · 긍정률 (전체 사용자 기준). 원하는 기준 먼저
-    - asked_now=True (이번 질문에서 기준을 물음): 그 기준 숫자를 맨 위에 크게, 리뷰는 라벨로
-        (그 기준을 언급한 리뷰에서 긍정·부정을 실제 비율대로 최대 12개 + 질문과 비슷한 리뷰 8개)
-    - asked_now=False (앞에서 이어 쓴 기준 / 기준 없음): 숫자 순서만. 리뷰는 질문과 비슷한 20개 + 평점 3점 이하 5개
-    - 7개 밖 기준만 물음("향 어때?"): 유사도로 고르고 "집계 데이터 없음 · 리뷰 요약 기준"을 밝힘
+    - asked_now=True (이번 질문에서 기준을 물음): 그 기준 숫자를 맨 위에 크게
+    - asked_now=False (앞에서 이어 쓴 기준 / 기준 없음): 숫자 순서만 (언급 많은 4칸)
+    - 근거 리뷰 (11-30): 성적표 칸마다 그 칸을 만든 라벨의 리뷰 (graph/evidence.py). 임베딩 · 유사도 검색 없음
+      LLM이 읽는 리뷰 = 화면에 있는 근거 리뷰(보이는 것 + 더 보기)와 같음
     """
-    from rag.retriever import fetch_reviews, count_reviews, vec_str
+    from rag.retriever import count_reviews
     from graph.needs_lexicon import NEEDS_BY_KEY, NEEDS, other_category
     from graph.prompts import SummaryWriteResult, SUMMARY_WRITE_SYSTEM, SUMMARY_WRITE_HUMAN
     from graph.llm import get_llm
@@ -797,20 +839,11 @@ def summarize(
     needs = [n for n in (needs or []) if n in NEEDS_BY_KEY]
     other_needs = list(other_needs or [])
     meta = product_meta(goods_no)
-    qv = vec_str(question or meta["name"])
 
     from graph.events import start, done
     sid = start("🔎", f"{meta['name']} 리뷰를 모으는 중…")
     # 조건 사다리
-    ladder = review_ladder(skin_type, skin_tone)
-    level = ladder[-1]
-    counts = []
-    for st, tn, label in ladder:
-        n = count_reviews(goods_no, st, tn)["total"]
-        counts.append((label, n))
-        if n >= SUMMARY_MIN_REVIEWS or (st, tn) == ("", ""):
-            level = (st, tn, label)
-            break
+    ladder, counts, level = summary_level(goods_no, skin_type, skin_tone)
     st, tn, cond_label = level
     n_level = dict(counts)[cond_label]
     condition = f"{cond_label} 리뷰 {n_level}건으로 요약했어요"
@@ -829,45 +862,7 @@ def summarize(
                 not_toneup_note = f"{josa(meta['name'], '은/는')} 톤업 제품이 아니에요. 톤업은 판정하지 않았어요."
                 continue
             instant[raw] = {"cat": cat, "res": run_instant(cat, [goods_no])}
-    # 리뷰 고르기
     focus_needs = needs if asked_now else []
-    docs, seen = [], set()
-
-    def add(ds):
-        for d in ds:
-            if d.metadata["id"] not in seen:
-                seen.add(d.metadata["id"]); docs.append(d)
-
-    if focus_needs:
-        per_need = max(SUMMARY_LABELED_K // len(focus_needs), 4)
-        for need in focus_needs:
-            col = NEEDS_BY_KEY[need].stat
-            c = count_reviews(goods_no, st, tn, aspect=col)
-            tot = c["positive"] + c["negative"]
-            if tot:
-                n_pos = round(per_need * c["positive"] / tot)
-                n_pos = min(n_pos, c["positive"]); n_neg = min(per_need - n_pos, c["negative"])
-                add(fetch_reviews(goods_no, st, tn, aspect=col, sentiment="positive", query_vec=qv, k=n_pos))
-                add(fetch_reviews(goods_no, st, tn, aspect=col, sentiment="negative", query_vec=qv, k=n_neg))
-        add(fetch_reviews(goods_no, st, tn, query_vec=qv, k=SUMMARY_LABELED_SIM, exclude_ids=tuple(seen)))
-    elif instant:
-        from rag.instant import fetch_judged, TONE_GROUPS, TONE_TO_GROUP
-        per_need = max(SUMMARY_LABELED_K // len(instant), 4)
-        for v in instant.values():
-            pg = v["res"]["per_goods"][goods_no]
-            tot = pg["mention"]
-            tones = TONE_GROUPS.get(TONE_TO_GROUP.get(skin_tone, ""), ()) if v["cat"] == "톤업" else ()
-            if tot:
-                n_pos = min(round(per_need * pg["pos"] / tot), pg["pos"]); n_neg = min(per_need - n_pos, tot - pg["pos"])
-                for sent, k in (("positive", n_pos), ("negative", n_neg)):
-                    got = fetch_judged(goods_no, v["cat"], sent, st, tones, k=k, exclude_ids=tuple(seen)) if k else []
-                    if not got and (st or tones) and k:
-                        got = fetch_judged(goods_no, v["cat"], sent, "", (), k=k, exclude_ids=tuple(seen))
-                    add(got)
-        add(fetch_reviews(goods_no, st, tn, query_vec=qv, k=SUMMARY_LABELED_SIM, exclude_ids=tuple(seen)))
-    else:
-        add(fetch_reviews(goods_no, st, tn, query_vec=qv, k=SUMMARY_SIMILAR_K))
-        add(fetch_reviews(goods_no, st, tn, query_vec=qv, k=SUMMARY_LOW_K, max_score=3, exclude_ids=tuple(seen)))
 
     # 숫자 (전체 사용자 기준): 원하는 기준 먼저, 나머지는 언급 많은 순
     rest = [m for m in (metric(goods_no, x.key) for x in NEEDS) if x_not_in(m, needs) and m["pos"] is not None]
@@ -881,12 +876,20 @@ def summarize(
         focus_metrics.append(m)
     stats = focus_metrics + rest
 
+    # 근거 리뷰 (11-30): 성적표 칸마다 그 칸을 만든 리뷰 — 조건 사다리는 요약 조건부터
+    from graph import evidence
+    ev, crit = summary_evidence(goods_no, ladder, cond_label, focus_needs,
+                                {v["cat"]: v["res"]["per_goods"][goods_no] for v in instant.values()}, stats)
+    ev_labels = {c["key"]: c["label"] for c in crit}
+    docs = evidence.to_docs(ev, ev_labels)
+    ev_rows = {r["key"]: r for r in ev["rows"]}
+
     done(sid, "🔎", f"{meta['name']} · {cond_label} 리뷰 {len(docs)}건 확인")
     sid = start("✍️", f"{meta['name'].split()[0]} 리뷰를 요약하는 중…")
     # LLM 요약 1번
     # 리뷰 전체 (길면 물은 기준을 말한 부분 앞뒤)
     from graph.review_text import words_for, excerpt
-    sum_words = words_for(list(focus_needs) + [v["cat"] for v in instant.values()])
+    sum_words = words_for(list(focus_needs) + [v["cat"] for v in instant.values()] or [c["key"] for c in crit])
     reviews_txt = "\n".join(
         f"- [{d.metadata.get('aspect_label') or ('평점 ' + str(d.metadata.get('score')))}] {excerpt(d.page_content, sum_words)}"
         for d in docs
@@ -941,10 +944,15 @@ def summarize(
     if focus_metrics and (asked_now or instant):
         for m in focus_metrics:
             lines.append(f"### {metric_text(m)}")
+            if m["need"] in ev_rows:
+                lines += evidence.markdown_rows(ev_rows[m["need"]])
         if rest:
             lines.append("> 다른 기준: " + " · ".join(metric_text(m) for m in rest[:4]))
     else:
-        lines.append("> " + " · ".join(metric_text(m) for m in stats[:4]))
+        for m in stats[:4]:
+            lines.append(f"- {metric_text(m)}")
+            if m["need"] in ev_rows:
+                lines += evidence.markdown_rows(ev_rows[m["need"]])
     lines.append("> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 · 언급 수 (전체 사용자 기준)")
     lines.append("")
     if focus_line and focus_txt != "없음":
@@ -957,6 +965,9 @@ def summarize(
     if others and focus_txt != "없음":
         lines.append(f"\n그 밖에: {others}")
     lines.append(f"\n> 💬 {overall}")
+    tail = evidence.markdown_tail(ev, ev_labels)
+    if tail:
+        lines += ["", "### 🧾 근거 리뷰"] + tail
 
     suggest = [f"{josa(meta['name'], '이랑/랑')} 다른 제품 비교해줘"]   # 추천 버튼은 뺌 (11-28 추천 기능 제거)
     if "톤업" in meta["name"] and not needs and not other_needs:
@@ -970,7 +981,7 @@ def summarize(
             "instant": {raw: {"cat": v["cat"], "reviews": v["res"]["reviews"], "judged_now": v["res"]["judged_now"],
                               "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
-            "suggest": suggest, "docs": docs,
+            "suggest": suggest, "docs": docs, "evidence": evidence.public(ev),
             "memo": {"goods_no": goods_no, "name": meta["name"]},
             "say": f"{meta['name']} 리뷰를 정리해 봤어요.",
         },

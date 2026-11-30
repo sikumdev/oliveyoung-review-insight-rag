@@ -202,6 +202,19 @@ def _judge_batch(aspect: str, batch: list[dict]) -> list[tuple[str, str]]:
     return [(batch[i]["id"], got.get(i, "none")) for i in range(len(batch))]
 
 
+def matching_reviews(aspect: str, goods_nos: list[str], words: list[str] | None = None) -> list[dict]:
+    """대상 제품에서 그 기준 단어가 든 리뷰 전부 (judge와 요약 근거 리뷰가 같이 씀 — 11-30에 judge에서 떼어 냄)"""
+    words = words if words is not None else search_words(aspect)
+    if aspect in COMPACT_MATCH:
+        import re as _re
+        from graph.needs import compact
+        ign = COMPACT_MATCH[aspect]
+        return [r for r in _all_reviews(goods_nos)
+                if any(w in (_re.sub(ign, " ", compact(r["content"])) if ign else compact(r["content"])) for w in words)]
+    return [r for r in _reviews_with_words(goods_nos, words)
+            if _has_word(r["content"], words, EXCLUDE_WORDS.get(aspect, []))]
+
+
 def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
     """
     즉석 판별 → {"aspect", "per_goods": {goods_no: {pos, mention, word_reviews, tones: {묶음: {pos, mention}}}},
@@ -211,15 +224,7 @@ def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
     t0 = time.time()
     ensure_tables()
     words = search_words(aspect)
-    if aspect in COMPACT_MATCH:
-        import re as _re
-        from graph.needs import compact
-        ign = COMPACT_MATCH[aspect]
-        reviews = [r for r in _all_reviews(goods_nos)
-                   if any(w in (_re.sub(ign, " ", compact(r["content"])) if ign else compact(r["content"])) for w in words)]
-    else:
-        reviews = [r for r in _reviews_with_words(goods_nos, words)
-                   if _has_word(r["content"], words, EXCLUDE_WORDS.get(aspect, []))]
+    reviews = matching_reviews(aspect, goods_nos, words)
     done = _judged(aspect, [r["id"] for r in reviews])
     todo = [r for r in reviews if r["id"] not in done]
     if on_progress:
