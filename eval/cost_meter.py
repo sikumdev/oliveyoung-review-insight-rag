@@ -73,6 +73,10 @@ def main():
         except SystemExit as e:
             if e.code not in (0, None):
                 err = f"exit {e.code}"
+        except Exception as e:   # 11-30: 스크립트가 오류로 멈추면 금액이 저장되지 않았음 → 오류도 금액과 같이 남김
+            import traceback
+            err = f"{type(e).__name__}: {str(e)[:200]}"
+            traceback.print_exc()
     total, per = usd_of(cb.usage_metadata)
     out = {"name": name, "script": script, "args": args, "usd": total, "per_model": per, "error": err}
     json.dump(out, open(f"eval/stage_logs/cost_{name}.json", "w"), ensure_ascii=False, indent=1)

@@ -22,13 +22,16 @@ def one(graph, q):
     tr = t["values"].get("tool_result") or {}
     d = tr.get("data", {})
     ev = d.get("evidence") or {"rows": [], "low": {"visible": [], "more": []}}
-    screen = sorted(str(it["id"]) for r in ev["rows"] for it in r["visible"] + r["more"]) + \
-        sorted(str(it["id"]) for it in ev["low"]["visible"] + ev["low"]["more"])
+    # 요약 근거 줄은 visible · more, 비교 근거 줄은 by_goods{제품: visible · more} (11-30: H7 비교에서 KeyError로 멈췄음)
+    cells = [c for r in ev["rows"] for c in (r["by_goods"].values() if "by_goods" in r else [r])]
+    low = ev.get("low") or {"visible": [], "more": []}
+    screen = sorted(str(it["id"]) for c in cells for it in c.get("visible", []) + c.get("more", [])) + \
+        sorted(str(it["id"]) for it in low["visible"] + low["more"])
     docs = sorted(str(x.metadata["id"]) for x in (d.get("docs") or []))
     return {"query_type": t["values"].get("query_type"), "ask": t.get("ask") or "", "tool": d.get("tool"), "built": d.get("criteria_built"),
             "other_needs": t["values"].get("other_needs"), "user_needs": t["values"].get("user_needs"),
             "stats": [{k: m.get(k) for k in ("label", "pct", "mention", "instant", "ai", "basis")} for m in d.get("stats", [])[:3]],
-            "rare_rows": [r["label"] for r in ev["rows"] if r.get("rare")], "notices": tr.get("notices", []),
+            "rare_rows": [r.get("label") or r.get("axis") for r in ev["rows"] if r.get("rare")], "notices": tr.get("notices", []),
             "ai_input_eq_screen": sorted(screen) == docs if d.get("evidence") else None, "answer": t["answer"][:500]}
 
 
@@ -46,7 +49,7 @@ def main():
         out.append({"id": c["id"], "q": c["q"], "expect": c["expect"], "first": first, "second_built": second["built"]})
         print(c["id"], c["q"], "→", "ask:" + first["ask"][:40] if first["ask"] else "",
               [b.get("status") for b in first["built"] or []], first["notices"][:1], flush=True)
-    json.dump(out, open(dst, "w"), ensure_ascii=False, indent=1, default=str)
+        json.dump(out, open(dst, "w"), ensure_ascii=False, indent=1, default=str)   # 문항마다 저장 (중간에 멈춰도 앞 결과가 남게)
 
 
 if __name__ == "__main__":
