@@ -153,6 +153,14 @@ def main():
     check("한 글자: 기준 이름이 '향'이면 '향' 허용 + 제외 낱말 자동(영향 · 방향 …)",
           "한 글자" not in oc1["words"]["향"]["problems"] and "영향" in oc1["exclude"], oc1["exclude"])
     check("한 글자: 기준 이름이 다르면 '향'은 막힘", "한 글자" in oc2["words"]["향"]["problems"])
+    oc3 = C.check_words(["향", "향긋"], ["냄새"], [], name="냄새", raw="향이 강한")
+    check("한 글자: AI가 이름을 '냄새'로 바꿔도 사용자가 '향'이라고 했으면 '향' 허용 + 자동 제외",
+          "한 글자" not in oc3["words"]["향"]["problems"] and "영향" in oc3["exclude"], C.core_word("향이 강한"))
+    B.draft_llm, B.fix_llm = fake_draft(draft(name="냄새시험", pos_words=["향", "향긋"], neg_words=["냄새별로"])), fake_fix([])
+    st = B.subgraph().invoke({"raw": "향", "question": "", "products": [], "dry_run": True})
+    rr = st["result"]
+    check("한 글자: 도구 흐름에서도 사용자 표현 '향'이면 '향'이 남고 제외 낱말이 붙음",
+          "향" in rr["draft"]["pos_words"] and "영향" in rr["draft"]["exclude"], rr["draft"]["exclude"][:3])
 
     # 3. 실패한 판별 묶음은 저장하지 않음
     dk = C.find_saved("다크닝시험")

@@ -210,7 +210,8 @@ def matching_reviews(aspect: str, goods_nos: list[str], words: list[str] | None 
     spec(AI가 만든 기준)이면: 공백을 지운 글에서 제외 낱말을 지우고 단어를 찾음"""
     if spec:
         from graph.needs import compact
-        ws = [compact(w) for w in spec["words"] if len(compact(w)) >= 2 or compact(w) == compact(spec.get("name", ""))]
+        ws = [compact(w) for w in spec["words"] if len(compact(w)) >= 2 or compact(w) == compact(spec.get("name", ""))
+              or compact(w) in spec.get("allow_one", [])]
         ex = sorted((compact(x) for x in spec.get("exclude", []) if compact(x)), key=len, reverse=True)
         out = []
         for r in _all_reviews(goods_nos):

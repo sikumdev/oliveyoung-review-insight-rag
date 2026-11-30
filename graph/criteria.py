@@ -37,14 +37,30 @@ def one_char_exclude() -> dict:
     return {k: list(v) for k, v in EXCLUDE_WORDS.items() if len(k) == 1}
 
 
-def allowed_one_char(w: str, name: str) -> bool:
-    """한 글자 단어 예외: 기준 이름 자체가 한 글자이고 그 글자가 단어일 때만 (예: 기준 '향'의 '향')"""
-    return len(w) == 1 and w == key_of(name)
+JOSA_TAIL = ("이랑", "에서", "으로", "이", "가", "은", "는", "을", "를", "도", "만", "랑", "로", "의", "에")
 
 
-def auto_exclude(words: list[str], name: str, exclude: list[str]) -> list[str]:
+def core_word(raw: str) -> str:
+    """사용자 표현의 핵심어 = 첫 낱말에서 조사를 뗀 것 (예: '향이 강한' → '향', '향 없는' → '향')"""
+    toks = (raw or "").split()
+    if not toks:
+        return ""
+    w = compact(toks[0])
+    for j in JOSA_TAIL:
+        if len(w) > len(j) and w.endswith(j):
+            return w[: -len(j)]
+    return w
+
+
+def allowed_one_char(w: str, name: str, raw: str = "") -> bool:
+    """한 글자 단어 예외: 기준 이름 또는 사용자 표현의 핵심어가 한 글자이고 그 글자가 단어일 때만
+    (11-30 문서 세션 결정: v5 실험에서 AI가 이름을 '냄새'로 바꿔 '향'이 막히던 것 → 사용자가 '향'이라고 했으면 허용)"""
+    return len(w) == 1 and (w == key_of(name) or (bool(raw) and w == core_word(raw)))
+
+
+def auto_exclude(words: list[str], name: str, exclude: list[str], raw: str = "") -> list[str]:
     """한 글자 예외 단어가 있으면 그 글자의 흔한 다른 낱말을 제외 낱말에 더함"""
-    extra = [x for w in words if allowed_one_char(compact(w), name) for x in one_char_exclude().get(compact(w), [])]
+    extra = [x for w in words if allowed_one_char(compact(w), name, raw) for x in one_char_exclude().get(compact(w), [])]
     return list(dict.fromkeys(list(exclude or []) + extra))
 
 
@@ -167,7 +183,11 @@ def aspect_key(d: dict) -> str:
 def spec_of(d: dict) -> dict:
     """rag/instant.judge에 넘길 판별 정의 (공통 규칙은 instant가 뒤에 붙임)"""
     return {"name": d["name"], "words": list(dict.fromkeys(d["pos_words"] + d["neg_words"])),
-            "exclude": auto_exclude(d["pos_words"] + d["neg_words"], d["name"], d["exclude"]),
+            # 저장된 한 글자 단어는 만들 때 예외 검사를 통과한 것 (이름 · 사용자 표현) → 그 글자를 허용 · 자동 제외
+            "allow_one": [compact(w) for w in d["pos_words"] + d["neg_words"] if len(compact(w)) == 1],
+            "exclude": list(dict.fromkeys(list(d["exclude"]) + [x for w in d["pos_words"] + d["neg_words"]
+                                                                if len(compact(w)) == 1
+                                                                for x in one_char_exclude().get(compact(w), [])])),
             "desc": f"positive = {d['desc_pos']} / negative = {d['desc_neg']} / none = {d['desc_none']}"}
 
 
@@ -283,7 +303,7 @@ def _sentences(text: str, w: str) -> list[str]:
 
 
 def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] | None = None,
-                skip_seven: str = "", name: str = "") -> dict:
+                skip_seven: str = "", name: str = "", raw: str = "") -> dict:
     """
     단어마다: 걸린 리뷰 수 · 비율 · 문장 2~3개 · 문제 목록
       한 글자 / 전체 리뷰의 10% 넘게 걸림 / 제품 · 브랜드 이름 조각 / 기존 7개 기준 단어와 겹침
@@ -291,7 +311,7 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
     """
     corpus = _corpus()
     total = len(corpus) or 1
-    exclude = auto_exclude(list(pos_words) + list(neg_words), name, exclude or [])   # 한 글자 예외의 자동 제외 낱말
+    exclude = auto_exclude(list(pos_words) + list(neg_words), name, exclude or [], raw)   # 한 글자 예외의 자동 제외 낱말
     # 제외 낱말 검사 (11-30 실험 (a) v2에서 발견): 제외 낱말은 '찾을 단어를 품은 더 긴 다른 낱말'이어야 함 (예: '향' → '영향').
     #   찾을 단어와 같거나 찾을 단어 속에 들어 있는 제외 낱말은 그 단어를 지워 버림 → 검사를 피해 가는 길이 됨
     #   (보습: 걸린 '촉촉' · '건조'를 제외 낱말에 넣어 통과 → '촉촉함' · '건조함'까지 0건) → 문제로 보고 뺌
@@ -304,10 +324,10 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
     excl = [compact(x) for x in (exclude or []) if compact(x)]
     out, flagged = {}, []
     for side, ws in (("pos", pos_words), ("neg", neg_words)):
-        for raw in ws:
-            w = compact(raw)
+        for word in ws:          # (사용자 표현 인자 raw와 이름이 겹치지 않게 — 11-30)
+            w = compact(word)
             info = {"side": side, "hits": 0, "share": 0.0, "examples": [], "problems": []}
-            if len(w) < 2 and not allowed_one_char(w, name):
+            if len(w) < 2 and not allowed_one_char(w, name, raw):
                 info["problems"].append("한 글자")
             else:
                 hits, in_name = 0, 0
@@ -335,9 +355,9 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
                 same = sorted(s for s in seven if s == w or w in s)
                 if same:
                     info["problems"].append(f"기존 7개 기준 단어와 겹침 ({', '.join(same[:3])})")
-            out[raw] = info
+            out[word] = info
             if info["problems"]:
-                flagged.append(raw)
+                flagged.append(word)
     for x in bad_exclude:
         out[f"(제외) {x}"] = {"side": "exclude", "hits": 0, "share": 0.0, "examples": [],
                              "problems": ["제외 낱말이 찾을 단어를 품은 더 긴 낱말이 아님 (찾을 단어를 지워 버림)"]}
