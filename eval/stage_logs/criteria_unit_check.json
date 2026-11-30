@@ -235,15 +235,28 @@
    }
   },
   {
-   "name": "요약 글 프롬프트 v3 — focus도 숫자 방향 (6경우, 가짜 LLM)",
+   "name": "요약 글 프롬프트 v3 보관 (6경우)",
    "ok": true,
    "detail": {
-    "운영 기본 v3": true,
+    "v3 보관": true,
     "v3 = v2 + focus 규칙": true,
-    "실제 보내는 글에 focus 규칙 · 숫자 칸": true,
-    "구조화 칸 focus 설명 = v3 설명": true,
+    "v3 글에 focus 규칙": true,
+    "v3 구조화 칸 focus 설명": true,
     "v1 · v2 구조화 칸은 그대로": true,
     "형식 예가 시험 문항 · 확인 5문항과 6글자 겹침 없음": true,
+    "겹침": []
+   }
+  },
+  {
+   "name": "요약 글 프롬프트 v4 — 판정은 코드, AI는 이유만 (6경우, 가짜 LLM)",
+   "ok": true,
+   "detail": {
+    "운영 기본 v4": true,
+    "보내는 글에 v4 규칙 · 숫자 칸 · 코드 판정": true,
+    "v3 형식 예 없음": true,
+    "구조화 칸 focus · pros · cons 설명 = v4": true,
+    "v1 · v2 · v3 구조화 칸은 그대로": true,
+    "v4 글이 시험 문항 · 확인 문항과 6글자 겹침 없음": true,
     "겹침": []
    }
   },

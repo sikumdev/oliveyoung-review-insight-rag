@@ -12,7 +12,7 @@ import os
 from langchain_core.prompts import ChatPromptTemplate
 
 NAME = "olyoung-summary-write"
-DEFAULT_TAG = "v3"
+DEFAULT_TAG = "v4"
 NEG_MUST = 30          # 불만이 이 % 이상인 기준은 아쉬운 점에 반드시 (설계 값)
 
 NUMBER_RULES = f"""- 아래 '기준별 칭찬 · 불만'은 코드가 센 숫자입니다. 이 숫자와 반대되는 말은 쓰지 않습니다
@@ -35,6 +35,20 @@ FOCUS_DESC_V3 = ("물은 기준이 있으면: 그 기준에 대한 리뷰 반응
                  f"(불만 {NEG_MUST}% 이상이면 불만 먼저, '없다 · 거의 없다 · 약간'처럼 반대되거나 줄여 말하지 않음, 비슷하면 둘 다). 없으면 빈 문자열")
 
 
+# v4 (12-01 사용자 결정 · 시니어 검토안): 판정(양 · 비교 표현)은 코드(lead)만, AI는 리뷰에 나온 이유 · 상황만
+#   v3에서 형식 예를 그대로 베껴 칭찬이 더 많은 기준에도 '아쉽다는 리뷰가 더 많고'로 씀 → 형식 예를 지우고 양 표현을 막음
+V4_RULES = f"""- 판정(어느 쪽이 더 많은지 · 대부분 · 적다 같은 양이나 비교)은 코드가 이미 화면에 썼습니다. 당신은 리뷰에 나온 이유와 상황만 씁니다
+- focus · pros · cons에 양 · 비교 표현(더 많다 · 대부분 · 거의 · 약간 · 조금 · 살짝 · 다소 · 일부 · 몇몇 등)을 쓰지 않습니다
+  불만을 줄여 말하거나(약간 있다) 칭찬을 부풀려 말하지 않습니다
+- focus: 그 기준을 칭찬한 이유와 불만인 이유를 리뷰 내용으로. 한쪽 리뷰가 없으면 그쪽은 생략합니다
+- 불만이 {NEG_MUST}% 이상인 기준은 pros(좋은 점)에 내세우지 않습니다"""
+LEAD_HUMAN = """
+판정 (코드, 이미 화면에 나감 — 이와 어긋나는 말을 쓰지 않음): {lead}"""
+FOCUS_DESC_V4 = "물은 기준이 있으면: 그 기준에 대해 칭찬한 이유와 불만인 이유를 리뷰 내용으로. 양 · 비교 표현은 쓰지 않음(판정은 코드가 씀). 한쪽 리뷰가 없으면 그쪽은 생략. 없으면 빈 문자열"
+PROS_DESC_V4 = f"좋은 점 2~3개 (각 1문장, 리뷰에 나온 이유 · 상황). 양 · 비교 표현 없이. 불만이 {NEG_MUST}% 이상인 기준은 넣지 않음"
+CONS_DESC_V4 = "아쉬운 점 1~2개 (각 1문장, 리뷰에 나온 이유 · 상황). 양 · 비교 표현이나 줄여 말하기(약간 · 조금) 없이. 리뷰에 없으면 '눈에 띄는 단점은 적어요'"
+
+
 def result_model(version: str):
     """버전마다 구조화 출력 모델 (v3부터 focus 칸 설명이 다름 — v1 · v2는 graph/prompts.SummaryWriteResult 그대로)"""
     from pydantic import Field
@@ -42,9 +56,16 @@ def result_model(version: str):
     if version in ("v1", "v2"):
         return SummaryWriteResult
 
-    class SummaryWriteResultV3(SummaryWriteResult):
-        focus: str = Field(default="", description=FOCUS_DESC_V3)
-    return SummaryWriteResultV3
+    if version == "v3":
+        class SummaryWriteResultV3(SummaryWriteResult):
+            focus: str = Field(default="", description=FOCUS_DESC_V3)
+        return SummaryWriteResultV3
+
+    class SummaryWriteResultV4(SummaryWriteResult):
+        focus: str = Field(default="", description=FOCUS_DESC_V4)
+        pros: list[str] = Field(description=PROS_DESC_V4)
+        cons: list[str] = Field(description=CONS_DESC_V4)
+    return SummaryWriteResultV4
 
 
 def texts(version: str) -> tuple[str, str]:
@@ -55,12 +76,15 @@ def texts(version: str) -> tuple[str, str]:
         return SUMMARY_WRITE_SYSTEM + "\n" + NUMBER_RULES, SUMMARY_WRITE_HUMAN + NUMBERS_HUMAN
     if version == "v3":
         return SUMMARY_WRITE_SYSTEM + "\n" + NUMBER_RULES + "\n" + FOCUS_RULE, SUMMARY_WRITE_HUMAN + NUMBERS_HUMAN
+    if version == "v4":
+        return SUMMARY_WRITE_SYSTEM + "\n" + NUMBER_RULES + "\n" + V4_RULES, SUMMARY_WRITE_HUMAN + NUMBERS_HUMAN + LEAD_HUMAN
     raise KeyError(version)
 
 
 VERSION_NOTES = {"v1": "11-30까지 운영 글 (숫자 없음)",
                  "v2": "v1 + 기준별 칭찬 · 불만 숫자, 숫자와 반대되는 말 금지, 불만 30% 이상 기준은 아쉬운 점에 반드시 (11-30)",
-                 "v3": "v2 + focus(물은 기준 문장)도 숫자와 같은 방향 · 불만 30% 이상이면 불만 먼저 · 반대 · 줄여 말하기 금지, focus 칸 설명도 (운영 기본, 11-30)"}
+                 "v3": "v2 + focus(물은 기준 문장)도 숫자와 같은 방향 · 불만 30% 이상이면 불만 먼저 · 반대 · 줄여 말하기 금지, focus 칸 설명도 (11-30)",
+                 "v4": "v2 + 판정(양 · 비교)은 코드 lead만, AI는 이유 · 상황만 (focus · pros · cons 양 표현 · 줄여 말하기 금지, 불만 30% 이상 기준은 좋은 점에 X), 코드 판정을 입력에, v3 형식 예 없음 (운영 기본, 12-01)"}
 
 
 def local(version: str) -> ChatPromptTemplate:

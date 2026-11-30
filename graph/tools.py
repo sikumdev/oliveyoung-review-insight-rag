@@ -544,6 +544,12 @@ def recommend(
 AI_COMPARE_MIN = 10   # 비교: AI가 만든 기준은 두 제품 모두 언급 10건 이상일 때만 판정 (11-30 결정 1번)
 Z_STRONG, Z_MILD = 2.0, 1.0            # |z| ≥ 2 우세 · 1 ≤ |z| < 2 약간 우세 · |z| < 1 비슷
 OFFICIAL_STRONG, OFFICIAL_MILD = 0.10, 0.05   # 공식 발림성(표본 수 없음): 10%p 이상 우세 · 5~10%p 약간 우세
+def _summary_local_ref() -> str:
+    from graph import summary_prompts as SP
+    t = SP.current_tag()
+    return f"{t}:{SP._sha(t)}"
+
+
 def praise_phrase(pct_: int) -> str:
     """칭찬 비율 → 총평 첫 문장 말 (11-30 사용자 결정, 설계 값 — 시험 결과를 보고 바꾸지 않음)"""
     if pct_ >= 90:
@@ -1142,7 +1148,10 @@ def summarize(
         from graph import summary_prompts as SP
         sp, summary_prompt_ref = SP.get_prompt()
         sv = {"name": meta["name"], "question": question, "focus": focus_txt, "condition": condition,
-              "reviews": reviews_txt or "(리뷰 없음)", "numbers": SP.numbers_text(focus_metrics + rest[:4])}
+              "reviews": reviews_txt or "(리뷰 없음)", "numbers": SP.numbers_text(focus_metrics + rest[:4]),
+              # v4 (12-01): 코드 판정 첫 문장을 입력에 — AI 글이 판정과 어긋나지 않게 (아래 lead와 같은 함수 · 같은 입력)
+              "lead": lead_sentence(focus_metrics if asked_now and focus_metrics else [m for m in rest if m["pos"] is not None][:1])
+              or "(판정 없음 — 언급이 적음)"}
         w: SummaryWriteResult = get_llm().with_structured_output(SP.result_model(SP.current_tag())).invoke(
             sp.format_messages(**{k: v for k, v in sv.items() if k in sp.input_variables}))
         focus_line, pros, cons, others, overall = w.focus, w.pros, w.cons, w.others, w.overall
@@ -1256,7 +1265,8 @@ def summarize(
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
             "summary_status": summary_status,
             "lead": lead,      # 총평 첫 문장 (코드, AI 글 아님)
-            "summary_prompt_ref": summary_prompt_ref,      # ok | skipped(LLM 안 부름) | failed — 화면 AI 상자는 ok일 때만
+            "summary_prompt_ref": summary_prompt_ref,
+            "summary_prompt_local": _summary_local_ref(),      # 12-01: 저장소 글의 태그 · 해시 (실행 결과를 저장소 글자와 잇기)      # ok | skipped(LLM 안 부름) | failed — 화면 AI 상자는 ok일 때만
             "suggest": suggest, "docs": docs, "evidence": evidence.public(ev),
             "memo": {"goods_no": goods_no, "name": meta["name"]},
             "say": f"{meta['name']} 리뷰를 정리해 봤어요.",

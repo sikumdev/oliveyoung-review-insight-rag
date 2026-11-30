@@ -74,7 +74,7 @@ def main():
             fails, unsure = score(c, d, neg)
             out.append({"id": c["id"], "band": c["band"], "run": k + 1, "칭찬%": m.get("pct"), "불만%": neg, "lead": d.get("lead"),
                         "focus": d.get("focus_line"), "pros": d.get("pros"), "cons": d.get("cons"), "overall": d.get("overall"),
-                        "status": d.get("summary_status"), "prompt_ref": d.get("summary_prompt_ref"), "fails": fails, "unsure": unsure})
+                        "status": d.get("summary_status"), "prompt_ref": d.get("summary_prompt_ref"), "prompt_local": d.get("summary_prompt_local"), "fails": fails, "unsure": unsure})
             print(c["id"], k + 1, c["band"], "실패" if fails else "통과", [f["규칙"] + ":" + f["말"] for f in fails], flush=True)
     summ = {"runs": len(out), "fail_runs": sum(1 for o in out if o["fails"]),
             "qty": sum(1 for o in out for f in o["fails"] if f["규칙"] == "양 · 비교 표현"),

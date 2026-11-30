@@ -282,12 +282,28 @@ def main():
     _src5 = open("eval/check_summary_vs_numbers.py").read().replace(" ", "")
     _r3 = SP.FOCUS_RULE.replace(" ", "")
     _ov3 = sorted({_r3[k:k + 6] for k in range(len(_r3) - 5) if any(_r3[k:k + 6] in q for q in _qs2) or _r3[k:k + 6] in _src5})
-    v3 = {"운영 기본 v3": SP.DEFAULT_TAG == "v3", "v3 = v2 + focus 규칙": SP.texts("v3")[0] == SP.texts("v2")[0] + "\n" + SP.FOCUS_RULE,
-          "실제 보내는 글에 focus 규칙 · 숫자 칸": SP.FOCUS_RULE in _sys3 and "기준별 칭찬 · 불만" in _hum3,
-          "구조화 칸 focus 설명 = v3 설명": seen3.get("schema") is not None and seen3["schema"].model_fields["focus"].description == SP.FOCUS_DESC_V3,
+    v3 = {"v3 보관": "v3" in SP.VERSION_NOTES, "v3 = v2 + focus 규칙": SP.texts("v3")[0] == SP.texts("v2")[0] + "\n" + SP.FOCUS_RULE,
+          "v3 글에 focus 규칙": SP.FOCUS_RULE in SP.texts("v3")[0],
+          "v3 구조화 칸 focus 설명": SP.result_model("v3").model_fields["focus"].description == SP.FOCUS_DESC_V3,
           "v1 · v2 구조화 칸은 그대로": SP.result_model("v2").model_fields["focus"].description != SP.FOCUS_DESC_V3,
           "형식 예가 시험 문항 · 확인 5문항과 6글자 겹침 없음": not _ov3}
-    check("요약 글 프롬프트 v3 — focus도 숫자 방향 (6경우, 가짜 LLM)", all(v3.values()), {**v3, "겹침": _ov3})
+    check("요약 글 프롬프트 v3 보관 (6경우)", all(v3.values()), {**v3, "겹침": _ov3})
+    # 5-g. (12-01) v4 운영: 판정은 코드(lead)만, AI는 이유 · 상황 — 가짜 LLM이 받은 글 · 구조화 칸 확인
+    _src20 = open("eval/summary_numbers_cases.json").read().replace(" ", "")
+    _r4 = (SP.V4_RULES + SP.LEAD_HUMAN + SP.FOCUS_DESC_V4 + SP.PROS_DESC_V4 + SP.CONS_DESC_V4).replace(" ", "")
+    _ov4 = sorted({_r4[k:k + 6] for k in range(len(_r4) - 5) if any(_r4[k:k + 6] in q for q in _qs2) or _r4[k:k + 6] in _src5
+                   or _r4[k:k + 6] in _src20})
+    _lead_now = lead_sentence([tools.metric(g, "백탁없음")]) or "(판정 없음 — 언급이 적음)"
+    sch = seen3.get("schema")
+    v4 = {"운영 기본 v4": SP.DEFAULT_TAG == "v4",
+          "보내는 글에 v4 규칙 · 숫자 칸 · 코드 판정": SP.V4_RULES in _sys3 and "기준별 칭찬 · 불만" in _hum3 and f"판정 (코드, 이미 화면에 나감" in _hum3
+          and _lead_now in _hum3,
+          "v3 형식 예 없음": "아쉽다는 리뷰가 더 많고" not in _sys3,
+          "구조화 칸 focus · pros · cons 설명 = v4": sch is not None and sch.model_fields["focus"].description == SP.FOCUS_DESC_V4
+          and sch.model_fields["pros"].description == SP.PROS_DESC_V4 and sch.model_fields["cons"].description == SP.CONS_DESC_V4,
+          "v1 · v2 · v3 구조화 칸은 그대로": SP.result_model("v3").model_fields["focus"].description == SP.FOCUS_DESC_V3,
+          "v4 글이 시험 문항 · 확인 문항과 6글자 겹침 없음": not _ov4}
+    check("요약 글 프롬프트 v4 — 판정은 코드, AI는 이유만 (6경우, 가짜 LLM)", all(v4.values()), {**v4, "겹침": _ov4})
 
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
