@@ -105,18 +105,18 @@ def main():
 
     # 2-b. 문제 → 고침 1번 → 통과
     B.draft_llm = fake_draft(draft(name="광채시험", pos_words=["광채", "촉촉"], neg_words=["번들"]))
-    B.fix_llm = fake_fix([(["광채", "윤광"], ["모공"])])
+    B.fix_llm = fake_fix([(["광채", "윤광"], ["잡티"])])
     r = B.build("광채시험", "", [])
     check("7개 단어 겹침('촉촉' · '번들') → 고침 1번 → 저장", r["status"] == "saved" and r["fixes"] == 1, r.get("history", [])[-1:])
 
     # 2-c. 2번 고쳐도 문제 → 멈춤 → 코드가 걸린 단어를 뺌
-    B.draft_llm = fake_draft(draft(name="모공시험", pos_words=["모공", "촉촉"], neg_words=["건조"]))
-    B.fix_llm = fake_fix([(["모공", "촉촉"], ["건조"]), (["모공", "촉촉"], ["건조"])])
+    B.draft_llm = fake_draft(draft(name="잡티시험", pos_words=["잡티", "촉촉"], neg_words=["건조"]))
+    B.fix_llm = fake_fix([(["잡티", "촉촉"], ["건조"]), (["잡티", "촉촉"], ["건조"])])
     nf = CALLS["fix"]
-    r = B.build("모공시험", "", [])
-    dd = C.find_saved("모공시험")
+    r = B.build("잡티시험", "", [])
+    dd = C.find_saved("잡티시험")
     check("2번 고쳐도 걸림 → 멈춤(고침 2번) → 걸린 단어 빼고 저장",
-          r["status"] == "saved" and r["fixes"] == 2 and CALLS["fix"] - nf == 2 and dd and dd["pos_words"] == ["모공"]
+          r["status"] == "saved" and r["fixes"] == 2 and CALLS["fix"] - nf == 2 and dd and dd["pos_words"] == ["잡티"]
           and set(dd["dropped"]) == {"촉촉", "건조"}, {"dropped": dd and dd["dropped"]})
 
     # 2-d. 단어가 하나도 안 남음 → 저장 안 함 + 안내
@@ -265,6 +265,43 @@ def main():
     k2 = C.aspect_key(C.find_saved("지움시험"))
     check("기준 지우기 → 찾기에서 빠짐 → 다시 만들면 버전 올림", r1["status"] == "saved" and gone and r2["status"] == "saved"
           and k1.endswith("@v1") and k2.endswith("@v2"), f"{k1} → {k2}")
+
+    # 6-e. (11-30) 고치기 단계에 핵심어가 든 실제 리뷰 문장을 같이 줌 — 모든 기준에 같은 규칙
+    seen = {}
+
+    def spy_fix(dr, ch, skip=""):
+        CALLS["fix"] += 1
+        seen["text"] = ch.get("snippets_text", "")
+        return B.WordsFix(pos_words=["잡티커버"], neg_words=[], exclude=[]), "test:fix"
+    B.draft_llm = fake_draft(draft(name="가림시험", pos_words=["가림시험없"], neg_words=["가림시험있"]))
+    B.fix_llm = spy_fix
+    r = B.build("잡티 가려지는", "", [])
+    sn = C.review_snippets("잡티 가려지는", "가림시험")
+    real = sql("SELECT count(*) FROM reviews WHERE replace(content, ' ', '') LIKE %s", ("%잡티%",))[0][0]
+    check("고치기: 0건 단어 → 핵심어('잡티')가 든 실제 리뷰 문장을 받아 고침 → 저장",
+          r["status"] == "saved" and "'잡티'" in seen.get("text", "") and sn["hits"] == real and sn["sentences"]
+          and all("잡티" in C.compact(x) for x in sn["sentences"])
+          and [h.get("snippet_word") for h in r["history"] if h["step"] == "fix"] == ["잡티"],
+          {"status": r["status"], "hits": sn["hits"], "db": real, "문장": sn["sentences"][:2], "받은 글": seen.get("text", "")[:80]})
+    check("고치기: 핵심어가 리뷰에 없으면 문장 없이 (빈 칸)", C.snippets_text(C.review_snippets("없는말시험", "")) == "")
+
+    # 6-f. (11-30) 재사용 규칙: v8 만들기 프롬프트 = 뜻 · 방향이 모두 같을 때만 same_as
+    from graph import criteria_prompts as CP
+    v8 = CP.texts("v8")[CP.DRAFT_NAME][0]
+    check("v8 만들기 프롬프트: 반대 방향이면 재사용하지 않는 규칙 · 운영 기본 v8",
+          CP.SAME_AS_V8 in v8 and CP.SAME_AS_OLD not in v8 and CP.DEFAULT_TAG == "v8"
+          and CP.texts("v8")[CP.FIX_NAME] == CP.texts("v6")[CP.FIX_NAME])
+
+    # 6-g. (11-30) 질문 해석 프롬프트의 예시 표현이 시험 문항과 같지 않음 (따옴표 안 예시 · 공백 무시)
+    import re as _re
+    from graph.prompts import INTAKE_SYSTEM
+    tests = "".join(open(f).read() for f in ("eval/intake_cases.json", "eval/criteria_cases.json", "eval/heldout_cases.json",
+                                              "eval/heldout_cases_v2.json", "eval/regression.py")).replace(" ", "")
+    block = INTAKE_SYSTEM[INTAKE_SYSTEM.find("주의: 7개 중 하나에"):INTAKE_SYSTEM.find("- asked_terms")]
+    ex = [x for x in _re.findall(r'"([^"]+)"', block)]
+    ex = [p.strip() for x in ex for p in x.split("·")]
+    same = [x for x in ex if x.replace(" ", "") in tests]
+    check("질문 해석 경계 예시가 시험 문항 표현과 같지 않음", ex and not same, {"예시": ex, "같은 것": same})
 
     # 7. 에이전트: 처음 보는 기준이면 계산 전에 알림 (한 턴에 한 번)
     from graph import agent_tools as A
