@@ -96,7 +96,30 @@ def part3():
     check("줄 세우기 말 + 제품 이름 없음 → 추천 요청 · 제품 이름 둘(비교) · 하나(요약)는 아님", got == want, got)
 
 
+def part4():
+    """11-30 시험 문제 2: 에이전트 비교 · 요약 도구 고르기 — 도구 설명 · 시스템 프롬프트 v2 (코드 규칙 없음)"""
+    from graph.agent_graph import AGENT_PROMPT_VERSIONS, AGENT_SYSTEM, _V2_EXAMPLES, _V2_COMPARE_LINE
+    from graph.agent_tools import compare_products, summarize_product
+    sc = compare_products.tool_call_schema.model_json_schema()["properties"]["products"]
+    files = ("eval/intake_cases.json", "eval/intake_cases_v2.json", "eval/criteria_cases.json", "eval/heldout_cases.json",
+             "eval/heldout_cases_v2.json", "eval/heldout_cases_v3_moisture.json", "eval/heldout_cases_v4.json", "eval/regression.py")
+    tests = "".join(open(f).read() for f in files).replace(" ", "")
+    old_sent = "기준별 우세 / 약간 우세 / 비슷 판정은 코드가 전체 사용자 리뷰 숫자로 정한다."     # v1부터 있던 문장 (새로 쓴 글만 검사)
+    new = (_V2_EXAMPLES + _V2_COMPARE_LINE + compare_products.description.replace(old_sent, "")
+           + summarize_product.description).replace(" ", "")
+    # 도구 이름(compare_products 등 영어 식별자)은 빼고 한글이 든 조각만
+    ov = sorted({new[k:k + 6] for k in range(len(new) - 5) if new[k:k + 6] in tests and any("가" <= ch <= "힣" for ch in new[k:k + 6])})
+    ok = {"v3 운영 · v1 보관": AGENT_SYSTEM == AGENT_PROMPT_VERSIONS["v3"] and AGENT_PROMPT_VERSIONS["v1"] != AGENT_SYSTEM,
+          "v2에 '각각 → 요약 각각' · '둘 중 → 비교 1번'": "각각 어때" in _V2_EXAMPLES and "compare_products 1번" in _V2_EXAMPLES,
+          "v2에서 '닥터지랑 구달 각각' 예 빠짐": "닥터지랑 구달 각각" not in AGENT_SYSTEM,
+          "비교 스키마 2~4개": sc.get("minItems") == 2 and sc.get("maxItems") == 4,
+          "도구 설명: 요약은 하나만 · 비교는 '비교' 말 없어도": "하나" in summarize_product.description and "'비교'라는 말이 없어도" in compare_products.description,
+          "시험 문항과 6글자 겹침 없음": not ov}
+    check("에이전트 도구 고르기 v2 (6경우)", all(ok.values()), {**ok, "겹침": ov})
+
+
 if __name__ == "__main__":
+    part4()
     part3()
     part1()
     try:

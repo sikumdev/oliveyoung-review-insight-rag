@@ -658,13 +658,16 @@ def recommend_sunscreen(
 @tool
 def compare_products(
     runtime: ToolRuntime,
-    products: Annotated[list[str], "비교할 제품: 사용자가 말한 이름 그대로 또는 앞선 도구 결과의 제품 코드"],
+    products: Annotated[list[str], Field(description="비교할 제품 2~4개: 사용자가 말한 이름 그대로 또는 앞선 도구 결과의 제품 코드",
+                                         min_length=2, max_length=4)],
     needs: Annotated[list[NeedArg] | None, NEEDS_DESC] = None,
     other_needs: Annotated[list[str] | None, OTHER_DESC] = None,
     skin_type: Annotated[ValueArg | None, "피부타입과 근거 문구 (예시 리뷰에만 씀)"] = None,
     skin_tone: Annotated[ValueArg | None, "피부톤과 근거 문구"] = None,
 ) -> Command:
-    """두 제품 이상 비교. 기준별 우세 / 약간 우세 / 비슷 판정은 코드가 전체 사용자 리뷰 숫자로 정한다."""
+    """제품 2~4개를 비교한다. 사용자가 제품 이름을 둘 이상 말하고 그중 어느 쪽이 더 · 덜한지 고르거나 차이를 물으면
+    '비교'라는 말이 없어도 이 도구를 한 번 부른다 (제품마다 요약 도구를 따로 부르지 않는다).
+    기준별 우세 / 약간 우세 / 비슷 판정은 코드가 전체 사용자 리뷰 숫자로 정한다."""
     from graph.nodes import _product_name, ASK_COMPARE_PROMPT
     from rag.products import ask_ambiguous_question
     st = runtime.state
@@ -755,7 +758,9 @@ def summarize_product(
     skin_type: Annotated[ValueArg | None, "피부타입과 근거 문구 (말했으면 그 사용자 리뷰로 요약)"] = None,
     skin_tone: Annotated[ValueArg | None, "피부톤과 근거 문구"] = None,
 ) -> Command:
-    """한 제품의 리뷰만 요약 (평가 요약). 기준별 숫자는 코드가 붙인다. 피부타입이 없어도 묻지 않는다."""
+    """제품 하나의 리뷰만 요약한다 (평가 요약). 여러 제품 중 어느 쪽이 더 · 덜한지 고르거나 차이를 묻는 질문에는 쓰지 않는다
+    (그때는 compare_products). 제품마다 따로 어떤지 물을 때만 제품마다 부른다.
+    기준별 숫자는 코드가 붙인다. 피부타입이 없어도 묻지 않는다."""
     from rag.products import ask_ambiguous_question
     st = runtime.state
     if _recommend_only(st) and not st.get("pending_candidates"):

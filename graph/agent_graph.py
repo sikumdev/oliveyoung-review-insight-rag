@@ -15,6 +15,7 @@ graph/agent_graph.py
   - after_agent: 답변 조립 + 안전망 (도구 없이 제품 이름 · 숫자를 말하면 버리고 안내 문구)
 """
 
+import os
 import json
 import re
 from typing import Annotated, Any, NotRequired
@@ -90,7 +91,7 @@ class AgentGraphState(AgentState):
 
 # ── 시스템 프롬프트 ─────────────────────────────────────────────────────────
 
-AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 리뷰 데이터로 답하는 어드바이저입니다.
+AGENT_SYSTEM_V1 = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 리뷰 데이터로 답하는 어드바이저입니다.
 할 수 있는 일은 두 가지뿐입니다: 제품 평가 요약(summarize_product) · 비교(compare_products).
 추천은 하지 않습니다. 추천을 묻는 말("추천해줘", "다른 거 추천")에는 도구를 부르지 마세요. 안내 문구는 코드가 붙입니다.
 
@@ -135,6 +136,29 @@ AGENT_SYSTEM = f"""당신은 올리브영 선크림 30개(리뷰 5,999건)의 �
   도구를 부르지 말고 정확히 {OUT_MARK} 한 단어만 출력하세요. 안내 문구는 코드가 붙입니다.
 - 선크림이 아닌 제품(세럼, 로션, 토너, 쿠션 등) 추천 · 선크림 사용법 · 바르는 시기도 범위 밖입니다.
 - 단, 제품 이름이나 사용감 기준(백탁 · 끈적임 · 보습 등) · 피부타입이 들어 있으면 범위 안입니다."""
+
+
+# v2 (11-30 사용자 결정 · 시험 문제 2): 비교 질문을 요약 두 번으로 처리하던 것 — '제품 2개 = 요약 2번'으로 읽히던 예를
+#   '각각 어때 → 요약 각각'과 '둘 중 어느 쪽 · 차이 → 비교 1번'을 나란히 (형식 예, 시험 문장 아님). 코드 규칙(정규식 · 강제)은 넣지 않음
+_V1_COMPARE_LINE = '''- "A랑 B 비교해줘", "A랑 B 중 뭐가 나아?"는 compare_products 한 번 (요약을 먼저 부르지 마세요).'''
+_V2_COMPARE_LINE = ('- 제품 이름이 둘 이상 나오고 그중 어느 쪽이 더 · 덜한지 고르거나 차이를 물으면 \'비교\'라는 말이 없어도 compare_products 한 번'
+                    ' (제품마다 요약을 먼저 부르지 마세요). 제품마다 따로 어떤지 물을 때만 summarize_product를 제품마다.')
+_V1_EXAMPLES = '''  예: "닥터지랑 구달 각각 어때" → summarize_product 2개를 한 번에
+      "닥터지랑 구달 비교하고 라운드랩도 어떤지" → compare_products → summarize_product
+      "달바 퍼플 어때? 그것 말고 순한 것도 추천" → summarize_product만 (추천 부분은 코드가 안내)'''
+_V2_EXAMPLES = '''  형식 예 (A · B · C는 제품 이름, ○○는 기준):
+      "A랑 B 각각 어때?" → summarize_product 2개를 한 번에 (제품마다 따로 묻는 말)
+      "A랑 B 중에 ○○ 덜한 건?" · "A와 B는 ○○ 쪽으로 얼마나 달라?" → compare_products 1번 (둘 중 고르거나 차이를 묻는 말)
+      "A랑 B 비교하고 C도 어떤지" → compare_products → summarize_product
+      "A 어때? 그것 말고 다른 것도 추천" → summarize_product만 (추천 부분은 코드가 안내)'''
+AGENT_SYSTEM_V2 = AGENT_SYSTEM_V1.replace(_V1_COMPARE_LINE, _V2_COMPARE_LINE).replace(_V1_EXAMPLES, _V2_EXAMPLES)
+assert _V2_EXAMPLES in AGENT_SYSTEM_V2 and _V2_COMPARE_LINE in AGENT_SYSTEM_V2
+# v2는 LangSmith에만 있음: 형식 예 하나("… 차이 알려줘")가 시험 문항과 6글자 겹쳐 말을 바꾼 것이 v3 (v2는 쓰지 않음)
+AGENT_PROMPT_VERSIONS = {"v1": AGENT_SYSTEM_V1, "v3": AGENT_SYSTEM_V2}
+AGENT_PROMPT_NOTES = {"v1": "11-30까지 운영 글",
+                      "v3": "v1 + 비교 · 요약 도구 고르기를 의도로 (둘 중 어느 쪽 · 차이 → 비교 1번 / 각각 어때 → 요약 각각), 도구 설명도 같은 뜻 (운영 기본, 11-30)"}
+AGENT_PROMPT_TAG = os.environ.get("AGENT_PROMPT_TAG", "v3")
+AGENT_SYSTEM = AGENT_PROMPT_VERSIONS[AGENT_PROMPT_TAG]
 
 
 # ── 미들웨어 ─────────────────────────────────────────────────────────────────
