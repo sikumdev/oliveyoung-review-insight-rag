@@ -48,9 +48,9 @@
   },
   {
    "name": "질문 해석 v3 — 물은 표현마다 기준 고르기 (9경우, 가짜 LLM)",
-   "ok": false,
+   "ok": true,
    "detail": {
-    "운영 v3 · 구조화 칸 = IntakeResultV3": false,
+    "운영 v3 계열 · 구조화 칸 = IntakeResultV3": true,
     "asked_items가 other_needs · needs보다 먼저": true,
     "보내는 글에 v3 규칙 · asked_items 안내 (asked_terms 안내는 없음)": true,
     "AI가 7개를 고른 표현 → 그 기준 (사전에 없는 말이어도)": true,
@@ -273,7 +273,7 @@
   },
   {
    "name": "질문 해석 형식 예: 조건 + 현상 한 덩어리 · 코드 되돌리기와 같은 결과 · 시험 문항과 6글자 겹침 없음",
-   "ok": false,
+   "ok": true,
    "detail": {
     "되돌리기": [
      "등산하면 OO 돼"

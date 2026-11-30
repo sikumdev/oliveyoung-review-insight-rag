@@ -1,4 +1,6 @@
 {
- "error": "Failed to POST /repos/-/olyoung-intake-system/tags in LangSmith API. HTTPError('400 Client Error: Bad Request for url: https://api.smith.langchain.com/repos/-/olyoung-intake-system/tags', '{\"detail\":\"Commit tag name must only contain letters, numbers, hyphens and underscores\"}')",
- "local_sha": "d4a5a31b"
+ "commit": "c1c20f4b",
+ "local_sha": "d4a5a31b",
+ "tag": "v3-1",
+ "same_as_local": true
 }

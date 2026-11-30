@@ -72,13 +72,15 @@ def part2():
     # 질문 해석 프롬프트의 형식 예(조건 + 현상 한 덩어리)가 코드 되돌리기 결과와 같음 · 시험 문항과 6글자 겹침 없음
     from graph.prompts import INTAKE_SYSTEM
     ex_line = '"A 바르고 등산하면 OO 돼?" → ["등산하면 OO 돼"]'
+    # 12-01: v3.1은 같은 예를 객체 꼴로 (term이 같은 덩어리)
+    ex_obj = '"A 바르고 등산하면 OO 돼?" → [{"term": "등산하면 OO 돼"'
     files = ("eval/intake_cases.json", "eval/criteria_cases.json", "eval/heldout_cases.json", "eval/heldout_cases_v2.json",
              "eval/heldout_cases_v3_moisture.json", "eval/regression.py")
     tests = "".join(open(f).read() for f in files).replace(" ", "")
     c = ex_line.replace(" ", "")
     ov = [c[k:k + 6] for k in range(len(c) - 5) if c[k:k + 6] in tests]
     check("질문 해석 형식 예: 조건 + 현상 한 덩어리 · 코드 되돌리기와 같은 결과 · 시험 문항과 6글자 겹침 없음",
-          ex_line in INTAKE_SYSTEM and restore_items(["OO 돼"], "A 바르고 등산하면 OO 돼?", ["A"]) == ["등산하면 OO 돼"] and not ov,
+          (ex_line in INTAKE_SYSTEM or ex_obj in INTAKE_SYSTEM) and restore_items(["OO 돼"], "A 바르고 등산하면 OO 돼?", ["A"]) == ["등산하면 OO 돼"] and not ov,
           {"되돌리기": restore_items(["OO 돼"], "A 바르고 등산하면 OO 돼?", ["A"]), "겹침": ov})
     # 넓힌 구간으로 사전을 다시 찾음: 7개 기준이면 기준 만들기로 가지 않음
     from graph.needs import refine_needs
@@ -207,7 +209,7 @@ def part6():
     ban = ["땅겨", "개기름", "빨개", "얹히", "뭉개", "뒤집어", "때처럼"]
     held = "".join(c["q"] for c in json.load(open("eval/heldout_phrasing_v2.json"))["cases"]).replace(" ", "")
     ov = sorted({x[k:k + 6] for k in range(len(x) - 5) if x[k:k + 6] in held})
-    ok = {"운영 v3 · 구조화 칸 = IntakeResultV3": P.INTAKE_PROMPT_TAG == "v3" and seen.get("schema") is P.IntakeResultV3,
+    ok = {"운영 v3 계열 · 구조화 칸 = IntakeResultV3": P.INTAKE_PROMPT_TAG in ("v3", "v3.1") and seen.get("schema") is P.IntakeResultV3,
           "asked_items가 other_needs · needs보다 먼저": fields.index("asked_items") < fields.index("other_needs") < fields.index("needs"),
           "보내는 글에 v3 규칙 · asked_items 안내 (asked_terms 안내는 없음)": P.INTAKE_V3_RULES in seen.get("system", "")
           and P._V3_ASKED_HEAD in seen.get("system", "") and P._V2_ASKED_HEAD not in seen.get("system", ""),
