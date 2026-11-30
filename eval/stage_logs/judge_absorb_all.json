@@ -1,0 +1,14 @@
+{
+ "aspect": "흡수",
+ "model": "gpt-4o",
+ "word_reviews": 718,
+ "already": 33,
+ "todo": 685,
+ "batches": 35,
+ "input": 106071,
+ "output": 5655,
+ "usd": 0.3217,
+ "saved": 685,
+ "failed": 0,
+ "stopped": null
+}
