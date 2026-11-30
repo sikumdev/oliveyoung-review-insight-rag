@@ -51,6 +51,8 @@ class BuildState(TypedDict, total=False):
     history: list
     prompt_ref: str
     result: dict
+    dry_run: bool            # 실험(eval/criteria_builder_eval.py): 저장하지 않고 결과만
+    target: str              # 실험: "처음 보는 기준"으로 다룰 기존 기준 키 — 기존 이름 목록 · 7개 단어 겹침 검사에서 뺌
 
 
 # ── LLM 두 함수 (단위 시험에서 바꿔 끼움) ─────────────────────────────────────────
@@ -87,14 +89,17 @@ def problems_text(check: dict) -> str:
 
 def n_draft(st: BuildState) -> dict:
     from graph import criteria as C
-    d, ref = draft_llm(st["raw"], st.get("question", ""), st.get("products", []), C.existing_names())
+    existing = C.existing_names()
+    if st.get("target"):      # 실험: 그 기준을 처음 보는 것으로 (기존 이름에서 뺌)
+        existing = [n for n in existing if C.key_of(n) not in (C.key_of(st["target"]), C.key_of(st["raw"]))]
+    d, ref = draft_llm(st["raw"], st.get("question", ""), st.get("products", []), existing)
     return {"draft": d.model_dump(), "fixes": 0, "prompt_ref": ref, "history": [{"step": "draft", "draft": d.model_dump()}]}
 
 
 def n_check(st: BuildState) -> dict:
     from graph import criteria as C
     d = st["draft"]
-    ch = C.check_words(d["pos_words"], d["neg_words"], d.get("exclude"))
+    ch = C.check_words(d["pos_words"], d["neg_words"], d.get("exclude"), skip_seven=st.get("target", ""))
     return {"check": ch, "history": st.get("history", []) + [
         {"step": "check", "flagged": ch["flagged"], "hits": {w: i["hits"] for w, i in ch["words"].items()}}]}
 
@@ -111,7 +116,7 @@ def n_finish(st: BuildState) -> dict:
     from graph.llm import CRITERIA_MODEL
     d, ch = st["draft"], st.get("check") or {"flagged": [], "words": {}}
     base = {"raw": st["raw"], "fixes": st.get("fixes", 0), "history": st.get("history", []), "prompt_ref": st.get("prompt_ref", "")}
-    if d.get("same_as"):
+    if d.get("same_as") and not st.get("dry_run"):
         r = C.resolve_name(d["same_as"])
         if r:
             return {"result": {**base, "status": "reused", "resolved": r, "name": r["label"]}}
@@ -122,6 +127,9 @@ def n_finish(st: BuildState) -> dict:
     neg = [w for w in d["neg_words"] if w not in dropped]
     if not pos and not neg:
         return {"result": {**base, "status": "failed", "name": d.get("name") or st["raw"], "dropped": dropped}}
+    if st.get("dry_run"):
+        return {"result": {**base, "status": "dry_run", "name": d.get("name"), "dropped": dropped,
+                           "draft": {**d, "pos_words": pos, "neg_words": neg}}}
     saved = C.save({**d, "pos_words": pos, "neg_words": neg}, st["raw"], st.get("fixes", 0), dropped,
                    st.get("prompt_ref", ""), CRITERIA_MODEL)
     return {"result": {**base, "status": "saved", "name": saved["name"], "dropped": dropped,
@@ -130,6 +138,8 @@ def n_finish(st: BuildState) -> dict:
 
 def _after_draft(st: BuildState) -> str:
     d = st["draft"]
+    if st.get("dry_run"):
+        return "check"
     return "finish" if (d.get("same_as") or not d.get("usable", True)) else "check"
 
 

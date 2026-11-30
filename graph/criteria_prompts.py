@@ -16,7 +16,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 DRAFT_NAME = "olyoung-criteria-draft"
 FIX_NAME = "olyoung-criteria-fix"
-TAG = os.environ.get("CRITERIA_PROMPT_TAG", "latest")
+TAG = os.environ.get("CRITERIA_PROMPT_TAG", "v1")      # 실험에서 버전을 바꿀 때: CRITERIA_PROMPT_TAG=v2
 
 TRAP_RULES = """단어 규칙 (꼭 지키세요)
 - 단어는 리뷰에서 찾을 줄기(어간) 형태로, 2~5글자. 한 글자 단어 금지 (예: '안', '좀')

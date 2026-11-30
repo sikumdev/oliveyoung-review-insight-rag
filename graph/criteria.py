@@ -233,9 +233,10 @@ def _name_tokens() -> tuple:
     return tuple(sorted(toks))
 
 
-def _seven_words() -> set:
+def _seven_words(skip: str = "") -> set:
+    """기존 7개 기준 단어 (skip: 실험에서 '처음 보는 기준'으로 다루는 기준은 뺌)"""
     from graph.review_text import REVIEW_WORDS
-    return {compact(w) for ws in REVIEW_WORDS.values() for w in ws}
+    return {compact(w) for k, ws in REVIEW_WORDS.items() if k != skip for w in ws}
 
 
 def _sentences(text: str, w: str) -> list[str]:
@@ -246,7 +247,8 @@ def _sentences(text: str, w: str) -> list[str]:
     return []
 
 
-def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] | None = None) -> dict:
+def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] | None = None,
+                skip_seven: str = "") -> dict:
     """
     단어마다: 걸린 리뷰 수 · 비율 · 문장 2~3개 · 문제 목록
       한 글자 / 전체 리뷰의 10% 넘게 걸림 / 제품 · 브랜드 이름 조각 / 기존 7개 기준 단어와 겹침
@@ -255,7 +257,7 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
     corpus = _corpus()
     total = len(corpus) or 1
     names = _name_tokens()
-    seven = _seven_words()
+    seven = _seven_words(skip_seven)
     excl = [compact(x) for x in (exclude or []) if compact(x)]
     out, flagged = {}, []
     for side, ws in (("pos", pos_words), ("neg", neg_words)):

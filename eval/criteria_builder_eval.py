@@ -1,0 +1,148 @@
+"""
+eval/criteria_builder_eval.py
+기준 만들기 도구 평가 (11-30) — 단어 묶음이 이미 있는 기준 8개를 "처음 보는 기준"으로 넣고 AI가 만든 묶음을 기존 묶음과 비교
+
+  데이터셋 (DATASET): 보습 · 발림성 · 백탁 없음 · 산뜻함 (기준 7개, aspect_search_words 'v2:…') + 향 · 흡수 · 지속력 · 눈시림 (확인해 둔 기준)
+  점수 (코드만, LLM 없음 — score()):
+    recall      기존 묶음이 잡는 리뷰 중 AI 묶음도 잡은 비율 (재현율)
+    extra       AI 묶음이 잡은 리뷰 중 기존 묶음이 안 잡는 비율 (더 잡은 비율 — 새 표현일 수도, 우연 일치일 수도)
+    trap_words  코드 검사(graph/criteria.check_words)에 걸린 단어 수 (고치기 전 첫 묶음 기준 · 최종 기준 둘 다)
+    fixes       고친 횟수
+  주의: "코드 검사 통과 = 좋은 묶음"이 아님. 검사는 함정(한 글자 · 10% · 이름 조각 · 7개 단어 겹침)만 보고,
+        빠뜨린 표현은 못 봄 → 재현율(recall)을 따로 점수로 봄
+  실험은 저장하지 않음 (subgraph dry_run). 7개 단어 겹침 검사에서 그 기준 자신의 단어는 뺌 (target)
+
+    python eval/criteria_builder_eval.py --estimate            # 돈 0: 프롬프트 토큰으로 예상 금액
+    python eval/criteria_builder_eval.py --push-dataset        # 돈 0: LangSmith 데이터셋 만들기
+    python eval/criteria_builder_eval.py --run 2 --yes         # 돈 듦: 앞 2개 기준으로 한 번 (허락받은 뒤에만)
+    python eval/criteria_builder_eval.py --run 8 --yes --versions local,v2
+"""
+import argparse
+import json
+import sys
+
+sys.path.insert(0, ".")
+
+DATASET = [
+    {"raw": "보습", "ref": "v2:보습", "seven": "보습"},
+    {"raw": "발림성", "ref": "v2:발림성", "seven": "발림성"},
+    {"raw": "백탁 없음", "ref": "v2:백탁없음", "seven": "백탁없음"},
+    {"raw": "산뜻함", "ref": "v2:산뜻함", "seven": "산뜻함"},
+    {"raw": "향", "ref": "향", "seven": ""},
+    {"raw": "흡수", "ref": "흡수", "seven": ""},
+    {"raw": "지속력", "ref": "지속력", "seven": ""},
+    {"raw": "눈시림", "ref": "눈시림", "seven": ""},
+]
+DATASET_NAME = "olyoung-criteria-builder"
+PRICE = {"gpt-4o": (2.50, 10.00), "gpt-4o-mini": (0.15, 0.60)}   # $/1M (11-28 가격표)
+
+
+def ref_words(ref: str) -> list[str]:
+    from rag.retriever import get_conn
+    c = get_conn().cursor()
+    c.execute("SELECT words FROM aspect_search_words WHERE aspect = %s", (ref,))
+    return json.loads(c.fetchone()[0])
+
+
+def matched(words: list[str], exclude: list[str] | None = None) -> set:
+    """30개 제품 전체 리뷰 중 단어가 든 리뷰 번호 (공백을 지운 글, 제외 낱말을 지운 뒤)"""
+    from graph.criteria import _corpus
+    from graph.needs import compact
+    ws = [compact(w) for w in words if len(compact(w)) >= 2]
+    ex = sorted((compact(x) for x in exclude or [] if compact(x)), key=len, reverse=True)
+    out = set()
+    for i, (_, c) in enumerate(_corpus()):
+        for e in ex:
+            c = c.replace(e, " ")
+        if any(w in c for w in ws):
+            out.add(i)
+    return out
+
+
+def score(item: dict, result: dict) -> dict:
+    """코드만 (LLM 없음)"""
+    from graph.criteria import check_words
+    ref = matched(ref_words(item["ref"]))
+    d = result.get("draft") or {}
+    words = (d.get("pos_words") or []) + (d.get("neg_words") or [])
+    ai = matched(words, d.get("exclude"))
+    first = next((h for h in result.get("history", []) if h["step"] == "check"), {"flagged": []})
+    final = check_words(d.get("pos_words") or [], d.get("neg_words") or [], d.get("exclude"), skip_seven=item["seven"])
+    return {"recall": round(len(ref & ai) / len(ref), 3) if ref else None,
+            "extra": round(len(ai - ref) / len(ai), 3) if ai else None,
+            "ref_reviews": len(ref), "ai_reviews": len(ai),
+            "trap_words_first": len(first["flagged"]), "trap_words_final": len(final["flagged"]),
+            "fixes": result.get("fixes", 0), "status": result.get("status")}
+
+
+def estimate(n_items: int = 8, versions: int = 3) -> dict:
+    """돈 0: 프롬프트를 실제로 채워 토큰을 셈 (출력 토큰 · 고치기 횟수는 가정)"""
+    import tiktoken
+    from graph.criteria_prompts import get_prompt, DRAFT_NAME, FIX_NAME
+    from graph.criteria import existing_names
+    from graph.llm import CRITERIA_MODEL
+    enc = tiktoken.encoding_for_model("gpt-4o")
+    dp, _ = get_prompt(DRAFT_NAME)
+    fp, _ = get_prompt(FIX_NAME)
+    d_in = len(enc.encode("".join(m.content for m in dp.format_messages(
+        raw="지속력", question="닥터지 지속력 어때?", products="닥터지 그린 마일드 업 선 플러스", existing=", ".join(existing_names())))))
+    probs = "\n".join(f"- '단어{i}' (칭찬 쪽): 전체 리뷰의 12%에 걸림 (10% 넘음) · 걸린 리뷰 700건 · 예: “" + "가" * 80 + "” / “" + "나" * 80 + "”"
+                      for i in range(4))
+    f_in = len(enc.encode("".join(m.content for m in fp.format_messages(
+        name="지속력", pos_words=["오래가"] * 6, neg_words=["지워져"] * 6, exclude=[], total=5999, problems=probs))))
+    d_out, f_out = 260, 120          # 가정: 구조화 출력 (이름 · 단어 12개 안팎 · 설명 3문장)
+    fixes = 1.0                      # 가정: 기준당 평균 고치기 1번 (최대 2번)
+    pin, pout = PRICE[CRITERIA_MODEL]
+    per_item_in, per_item_out = d_in + fixes * f_in, d_out + fixes * f_out
+    usd_item = per_item_in / 1e6 * pin + per_item_out / 1e6 * pout
+    calls = n_items * versions * (1 + fixes)
+    return {"model": CRITERIA_MODEL, "draft_in": d_in, "fix_in": f_in, "assume_out": {"draft": d_out, "fix": f_out},
+            "assume_fixes": fixes, "per_item_usd": round(usd_item, 4), "items": n_items, "versions": versions,
+            "calls": calls, "tokens_in": round(n_items * versions * per_item_in), "tokens_out": round(n_items * versions * per_item_out),
+            "usd": round(usd_item * n_items * versions, 3), "usd_worst_2fix": round(
+                ((d_in + 2 * f_in) / 1e6 * pin + (d_out + 2 * f_out) / 1e6 * pout) * n_items * versions, 3)}
+
+
+def push_dataset():
+    from langsmith import Client
+    c = Client()
+    if c.has_dataset(dataset_name=DATASET_NAME):
+        ds = c.read_dataset(dataset_name=DATASET_NAME)
+        return {"dataset": DATASET_NAME, "id": str(ds.id), "created": False}
+    ds = c.create_dataset(DATASET_NAME, description="기준 만들기 도구: 단어 묶음이 이미 있는 기준 8개를 처음 보는 기준으로 (11-30)")
+    for it in DATASET:
+        c.create_example(inputs={"raw": it["raw"], "question": f"닥터지 {it['raw']} 어때?"},
+                         outputs={"ref_aspect": it["ref"], "ref_words": ref_words(it["ref"]), "seven": it["seven"]},
+                         dataset_id=ds.id)
+    return {"dataset": DATASET_NAME, "id": str(ds.id), "created": True, "examples": len(DATASET)}
+
+
+def run(n: int):
+    """돈 듦 — 허락받은 뒤에만 (--yes)"""
+    from graph import criteria_builder as B
+    out = []
+    for it in DATASET[:n]:
+        st = B.subgraph().invoke({"raw": it["raw"], "question": f"닥터지 {it['raw']} 어때?", "products": [],
+                                  "dry_run": True, "target": it["seven"] or it["raw"]})
+        res = st["result"]
+        out.append({"raw": it["raw"], "result": {k: v for k, v in res.items()}, "score": score(it, res)})
+        print(it["raw"], out[-1]["score"], flush=True)
+    return out
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--estimate", action="store_true")
+    ap.add_argument("--push-dataset", action="store_true")
+    ap.add_argument("--run", type=int, default=0)
+    ap.add_argument("--yes", action="store_true")
+    a = ap.parse_args()
+    if a.estimate:
+        print(json.dumps({"2개 1버전": estimate(2, 1), "8개 3버전": estimate(8, 3)}, ensure_ascii=False, indent=1))
+    if a.push_dataset:
+        print(push_dataset())
+    if a.run:
+        if not a.yes:
+            raise SystemExit("LLM 비용이 드는 실험이에요. 허락받은 뒤 --yes를 붙여 실행하세요.")
+        res = run(a.run)
+        json.dump(res, open("eval/stage_logs/criteria_builder_eval.json", "w"), ensure_ascii=False, indent=1, default=str)
