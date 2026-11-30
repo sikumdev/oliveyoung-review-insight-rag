@@ -252,12 +252,14 @@ function askedCard(d, asked, byKey) {
     return top + `<div class="lr"><span class="lb">칭찬</span><span class="tx g">${esc(goodText(m.label, m))}</span><span class="dot"></span><span class="cn">${m.pos_n ?? ''}건</span><span class="pc g">${m.pct}%</span></div>
       <div class="lr"><span class="lb">불만</span><span class="tx b">${esc(badText(m.label, m))}</span><span class="dot"></span><span class="cn">${m.neg_n ?? ''}건</span><span class="pc b">${m.neg_pct ?? (100 - m.pct)}%</span></div>`;
   }).join('');
-  const ai = d.overall ? `<div class="aib"><div class="t"><span class="badge">AI</span>${esc(d.overall)}</div><div class="sub"><span class="src ai">AI 작성</span></div></div>` : '';
+  // 11-30: AI 요약이 만들어졌을 때(summary_status ok)만 AI 상자 (총평 · 리뷰 요약). 실패 · 건너뜀이면 통째로 숨김
+  const aiOk = (d.summary_status || (d.overall ? 'ok' : '')) === 'ok';
+  const ai = aiOk && d.overall ? `<div class="aib"><div class="t"><span class="badge">AI</span>${esc(d.overall)}</div><div class="sub"><span class="src ai">AI 작성</span></div></div>` : '';
   // 물은 기준의 근거 리뷰: 처음엔 칭찬 1 · 불만 1, 펼치면 전부
   const evs = asked.flatMap(m => { const r = byKey[m.need]; return r ? [...r.visible, ...r.more].map(it => [it, m.label]) : []; });
   const first = [evs.find(([it]) => it.sentiment === 'positive'), evs.find(([it]) => it.sentiment === 'negative')].filter(Boolean);
   const firstHtml = (first.length ? first : evs.slice(0, 2)).map(([it, l]) => rvItem(it, l)).join('');
-  const aiul = (d.pros && d.pros.length) || (d.cons && d.cons.length)
+  const aiul = aiOk && ((d.pros && d.pros.length) || (d.cons && d.cons.length))
     ? `<div class="sec">AI 리뷰 요약</div><div class="aiul">${d.pros && d.pros.length ? `<h5 class="gd">좋은 점</h5><ul>${d.pros.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${d.cons && d.cons.length ? `<h5 class="bd">아쉬운 점</h5><ul>${d.cons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>` : '';
   const askedKeys = new Set(asked.map(m => m.need));
   const others = (d.stats || []).filter(m => !askedKeys.has(m.need) && m.pct != null).slice(0, 4)
@@ -299,7 +301,8 @@ function sumCard(d) {
   const more = [...(ev.rows || []).flatMap(r => r.more.map(it => [r.label, it])), ...((ev.low && ev.low.more) || []).map(it => ['별점 3점 이하', it])];
   const moreHtml = more.length
     ? `<details class="evmore"><summary>리뷰 더 보기 (${more.length}개)</summary><ul class="evs">${more.map(([l, it]) => evLine(it, l)).join('')}</ul></details>` : '';
-  const lines = [...(d.pros || []).map(p => ['👍', p]), ...(d.cons || []).map(c => ['👎', c]), ['💬', d.overall]]
+  const aiOk0 = (d.summary_status || (d.overall ? 'ok' : '')) === 'ok';     // 11-30: 실패면 AI 줄 숨김
+  const lines = (aiOk0 ? [...(d.pros || []).map(p => ['👍', p]), ...(d.cons || []).map(c => ['👎', c]), ['💬', d.overall]] : [])
     .filter(x => x[1]).map(([i, t]) => `<li><span>${i}</span><span>${esc(t)}</span></li>`).join('');
   return `<div class="bhead"><h2>${esc(d.name)}</h2><span class="tooltag">도구 · 제품 평가 요약</span></div>
     <p class="sub">⭐ ${esc(d.rating ?? '–')} · 리뷰 ${(d.review_count || 0).toLocaleString()}개 · ${esc(d.condition || '')}</p>

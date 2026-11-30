@@ -39,7 +39,8 @@ q = f"{name} {crit} 어때?"
 res = tools.summarize(g, other_needs=[crit], question=q)
 d = res["data"]
 d.pop("docs", None)
-print(json.dumps({"calls": CALLS, "stats": [{k: m.get(k) for k in ("label", "pct", "mention", "label_pos", "label_neg", "ai")} for m in d["stats"][:2]],
+print(json.dumps({"summary_status": d.get("summary_status"), "md_ai": [x for x in ("좋은 점", "아쉬운 점", "💬", "만들지 못했어요") if x in res["markdown"]],
+                  "calls": CALLS, "stats": [{k: m.get(k) for k in ("label", "pct", "mention", "label_pos", "label_neg", "ai")} for m in d["stats"][:2]],
                   "notices": res["notices"]}, ensure_ascii=False))
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", headless=True)

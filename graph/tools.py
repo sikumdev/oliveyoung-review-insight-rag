@@ -1073,10 +1073,14 @@ def summarize(
                 reviews=reviews_txt or "(리뷰 없음)")},
         ])
         focus_line, pros, cons, others, overall = w.focus, w.pros, w.cons, w.others, w.overall
+        summary_status = "ok"
     except _SkipSummary:
         focus_line, pros, cons, others, overall = "", [], [], "", ""
+        summary_status = "skipped"
     except Exception:
-        focus_line, pros, cons, others, overall = "", [], [], "", "요약을 만들지 못했어요."
+        # 11-30 사용자 결정: 실패하면 AI 글을 만들지 않음 (실패 문장을 'AI 작성'처럼 보이지 않게) — 상태 값으로 화면 · 글이 가름
+        focus_line, pros, cons, others, overall = "", [], [], "", ""
+        summary_status = "failed"
 
     done(sid, "✍️", "리뷰 요약 완료")
     notices = []
@@ -1144,7 +1148,7 @@ def summarize(
     if focus_line and focus_txt != "없음":
         lines.append(f"**{focus_txt}**: {focus_line}")
         lines.append("")
-    if not skip_llm:
+    if summary_status == "ok":     # AI 글은 요약이 만들어졌을 때만 (실패 · 건너뜀이면 좋은 점 · 아쉬운 점 · 총평 줄 없음)
         lines.append("### 👍 좋은 점")
         lines += [f"- {p}" for p in pros] or ["- (정리하지 못했어요)"]
         lines.append("### 👎 아쉬운 점")
@@ -1171,6 +1175,7 @@ def summarize(
             "instant": {raw: {"cat": v["cat"], "reviews": v["res"]["reviews"], "judged_now": v["res"]["judged_now"],
                               "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
+            "summary_status": summary_status,      # ok | skipped(LLM 안 부름) | failed — 화면 AI 상자는 ok일 때만
             "suggest": suggest, "docs": docs, "evidence": evidence.public(ev),
             "memo": {"goods_no": goods_no, "name": meta["name"]},
             "say": f"{meta['name']} 리뷰를 정리해 봤어요.",
