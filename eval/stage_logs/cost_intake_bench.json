@@ -1,0 +1,17 @@
+{
+ "name": "intake_bench",
+ "script": "eval/intake_bench.py",
+ "args": [
+  "--path",
+  "workflow"
+ ],
+ "usd": 0.20184,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 1283704,
+   "output": 15468,
+   "usd": 0.20184
+  }
+ },
+ "error": null
+}

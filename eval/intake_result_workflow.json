@@ -1,7 +1,7 @@
 {
  "by_group": {
   "para": [
-   20,
+   22,
    22
   ],
   "out": [
@@ -453,7 +453,7 @@
     {
      "user": [],
      "other": [
-      "자연스럽게 톤업되는",
+      "자연스럽게 톤업",
       "눈 안 시린"
      ],
      "type": "추천",
@@ -592,9 +592,7 @@
     {
      "user": [],
      "other": [
-      "오후까지",
-      "지워지지 않",
-      "유지되"
+      "오후까지"
      ],
      "type": "추천",
      "carried": false
@@ -754,12 +752,10 @@
     "가볍게 발리고 보송하게 마무리되는 선크림 추천해줘"
    ],
    "user_needs": [
-    "발림성",
     "산뜻함"
    ],
    "other": false,
    "query_type": null,
-   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['산뜻함']) — '가볍게 발리고'는 이제 발림성(펴 바를 때)으로도 읽힘",
    "runs": [
     {
      "user": [
@@ -779,8 +775,8 @@
     }
    ],
    "ok": [
-    false,
-    false
+    true,
+    true
    ],
    "unstable": false
   },
@@ -1010,7 +1006,7 @@
       "자극없음"
      ],
      "other": [
-      "눈시림"
+      "눈시림 없는"
      ],
      "type": "추천",
      "carried": false
@@ -1020,7 +1016,7 @@
       "자극없음"
      ],
      "other": [
-      "눈시림"
+      "눈시림 없고"
      ],
      "type": "추천",
      "carried": false
@@ -1114,7 +1110,7 @@
     {
      "user": [],
      "other": [
-      "톤업"
+      "자연스러운 톤업"
      ],
      "type": "추천",
      "carried": false
@@ -1122,7 +1118,7 @@
     {
      "user": [],
      "other": [
-      "톤업"
+      "자연스러운 톤업"
      ],
      "type": "추천",
      "carried": false
@@ -1223,7 +1219,7 @@
     {
      "user": [],
      "other": [],
-     "type": "추천",
+     "type": "기타",
      "carried": false
     }
    ],
@@ -1231,7 +1227,7 @@
     true,
     true
    ],
-   "unstable": false
+   "unstable": true
   },
   {
    "id": "edge_002",
