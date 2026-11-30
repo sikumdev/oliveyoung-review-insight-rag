@@ -1,0 +1,23 @@
+{
+ "name": "v31_held_phr2_wf",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--cases",
+  "eval/heldout_phrasing_v2.json",
+  "--no-build",
+  "--no-early-stop",
+  "--out",
+  "eval/stage_logs/v31_heldout_phrasing_v2_workflow.json"
+ ],
+ "usd": 0.09205,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 585267,
+   "output": 7108,
+   "usd": 0.09205
+  }
+ },
+ "error": null
+}
