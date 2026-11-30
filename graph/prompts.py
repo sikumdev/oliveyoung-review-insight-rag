@@ -67,7 +67,7 @@ class IntakeResult(BaseModel):
     # "7개 밖인지"를 먼저 정하게 해서 7개 안으로 끼워 맞추는 것을 줄임
     other_needs: list[str] = Field(
         default_factory=list,
-        description="유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것 (질문 표현 그대로, 예: '향 없는', '톤업', '눈 안 시린', '오래 가는')"
+        description="유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것 (질문 표현 그대로, 형식 예: 'OO 없는', 'XX 잘 되는' — OO · XX는 사용자 말 그대로)"
     )
     needs: NeedsBreakdown = Field(
         default_factory=NeedsBreakdown,
@@ -222,7 +222,7 @@ INTAKE_SYSTEM = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드�
     형식 예: "지성인데 OO 없고 XX 좋은 거" → ["OO 없고", "XX 좋은"], "A 바르면 OO 어때?" → ["OO"] (OO · XX는 사용자 말 그대로)
     제품 이름 · 피부타입 · 피부톤 · 요청하는 말(추천 · 비교 · 어때)은 넣지 마세요. 없으면 []
 - other_needs: 유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것을 질문 표현 그대로
-    예: "향 없는 선크림" → ["향 없는"], "톤업 선크림" → ["톤업"], "눈 안 시린" → ["눈 안 시린"]
+    형식 예: "OO 없는 선크림" → ["OO 없는"], "XX 잘 되는 거 있어?" → ["XX 잘 되는"] (OO · XX는 7개 기준이 아닌 사용자 말 그대로)
     "선크림", 피부타입, 피부톤, 제품명은 기준이 아니므로 넣지 마세요
     없으면 빈 리스트 []
 """.replace("{synonyms}", prompt_synonyms())
