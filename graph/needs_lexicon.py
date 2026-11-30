@@ -28,6 +28,10 @@ class NeedDef:
     examples: str       # 프롬프트 동의어 예시 ("촉촉한/수분감/안 당기는")
     patterns: tuple     # 사전 ① 정규식 (compact 텍스트 기준)
     button: str = ""    # 기준 버튼 문구 ("백탁 없는 걸로") — 누르면 이 문장이 질문으로 감 (사전 ①에 걸리는 표현)
+    # 11-30 olive_docs 결정(문제 5): 나쁜 쪽 줄기 + 묻는 말투 (예/아니오 질문 "…떠?" "…밀려?" "…있어?")
+    #   (설명 · 예시에 있는 낱말, 그 낱말의 활용 꼴 정규식). 낱말은 그 기준의 description · examples에서만 가져옴 (단위 시험이 확인)
+    #   질문 끝에 올 때만 기준으로 봄 (find_hits의 _ends_question) — "피부가 번들거려서" 같은 설명 문장은 아님
+    bad: tuple = ()
 
 
 # 기준 7개 (11-28 사용자 결정, _planning/sunscreen/10_기준-정의.md 2절) — 정의는 리뷰 쪽 판별 설명(data/relabel_v2.py DESC)과 같은 뜻
@@ -41,6 +45,7 @@ NEEDS: list[NeedDef] = [
         "촉촉한/수분감/안 당기는",
         (r"촉촉", r"수분감", r"보습", r"안당기", r"당기지(도)?않", r"건조하지(도)?않", r"속당김(이)?없", r"(보습력?|촉촉함|수분감)" + _Q),
         button="보습 비교해줘",
+        bad=(("건조", r"건조"), ("당기", r"당기|당겨")),            # 설명 "건조하거나 당기지 않음"
     ),
     NeedDef(
         "발림성", "발림성", "spreadability",
@@ -49,6 +54,7 @@ NEEDS: list[NeedDef] = [
         (r"잘발리", r"잘발려", r"부드럽게(펴)?발", r"잘펴(발|지|져)", r"안뻑뻑", r"뻑뻑하지(도)?않", r"발림(성)?(이|은|도)?(좋|부드)",
          r"(발림성|발림)" + _Q),
         button="발림성 비교해줘",
+        bad=(("뻑뻑", r"뻑뻑"), ("펴", r"안펴(지|져)|잘안펴")),       # 예시 "뻑뻑하지 않은", 설명 "잘 펴지는지"
     ),
     NeedDef(
         "자극없음", "순함", "mild",
@@ -58,6 +64,7 @@ NEEDS: list[NeedDef] = [
          r"따갑지(도)?않", r"안따가", r"트러블(이|도)?(없|안)", r"뒤집어지지(도)?않",
          r"여드름(이|도)?(안|없)", r"여드름(이)?나지(도)?않", r"(자극|순함)" + _Q),
         button="순함 비교해줘",
+        bad=(("자극", r"자극"), ("따갑", r"따갑|따가"), ("트러블", r"트러블"), ("여드름", r"여드름")),   # 설명 "자극·따가움·트러블", 예시 "여드름 안 나는"
     ),
     NeedDef(
         "산뜻함", "산뜻함", "fresh",
@@ -67,6 +74,7 @@ NEEDS: list[NeedDef] = [
          r"안끈적", r"끈적(임|거림)?(이|은|도)?없", r"끈적(이|거리)지(도)?않", r"끈적임(이)?적",
          r"(쩍쩍|달라)붙지(도)?않", r"안달라붙", r"안쩍쩍", r"(산뜻함|끈적임|끈적거림)" + _Q),
         button="산뜻함 비교해줘",
+        bad=(("끈적", r"끈적"), ("답답", r"답답")),                 # 설명 "끈적이지 않는", 예시 "답답하지 않은"
     ),
     NeedDef(
         "백탁없음", "백탁 없음", "no_whitecast",
@@ -75,6 +83,7 @@ NEEDS: list[NeedDef] = [
         (r"백탁(이|은|도)?(없|안|적|덜)", r"노백탁", r"하얗게(안|뜨지)", r"안하얗", r"허옇게(안|뜨지)",
          r"하얗게(도)?안뜨", r"(백탁)" + _Q),
         button="백탁 비교해줘",
+        bad=(("백탁", r"백탁"), ("하얗게", r"하얗게(뜨|떠)")),       # 예시 "백탁 없는", 설명 "하얗게 뜨지 않음"
     ),
     NeedDef(
         "밀림없음", "화장 궁합", "no_pilling",
@@ -85,6 +94,7 @@ NEEDS: list[NeedDef] = [
          r"안들뜨", r"들뜨지(도)?않", r"들뜸(이|은|도)?(없|적|덜)", r"끼임(이|은|도)?(없|적|덜)", r"안끼", r"끼지(도)?않",
          r"(밀림|화장밀림|화장궁합|들뜸)" + _Q),
         button="화장 궁합 비교해줘",
+        bad=(("밀리", r"밀리|밀려"), ("뭉치", r"뭉치|뭉쳐"), ("들뜨", r"들뜨|들떠"), ("끼", r"끼어|끼여|껴")),   # 설명 "밀리거나 뭉치지 않고, 들뜨거나 끼지 않고"
     ),
     NeedDef(
         "번들거림없음", "번들거림 없음", "non_oily",
@@ -94,6 +104,7 @@ NEEDS: list[NeedDef] = [
          r"기름지지(도)?않", r"안기름", r"개기름(이|도)?(없|안)", r"피지(를)?(잡|조절)",
          r"(번들거림|유분)" + _Q),
         button="번들거림 비교해줘",
+        bad=(("번들", r"번들"), ("유분", r"유분"), ("기름지", r"기름지|기름져")),   # 설명 "유분·피지로 번들거리지 않음", 예시 "기름지지 않은"
     ),
 ]
 
@@ -106,6 +117,7 @@ class OtherDef:
     judgeable: bool     # True = 리뷰로 판별 가능 / False = 제품 정보라 판별 불가
     patterns: tuple
     search_words: tuple = field(default=())   # 10단계 즉석 판별에서 리뷰를 찾을 단어 (judgeable일 때)
+    bad: tuple = ()     # 나쁜 쪽 줄기 + 묻는 말투 (NeedDef.bad와 같음, 11-30) — 정규식만
 
 
 OTHER: list[OtherDef] = [
@@ -122,7 +134,8 @@ OTHER: list[OtherDef] = [
              ("지속", "오래가", "오래지속", "오래유지", "오래버티", "무너", "지워", "유지되", "오후까지")),
     OtherDef("눈시림", True, (r"눈시림", r"눈(이|에|가)?(도)?안(시리|시린|시려|따가|따갑|매)",
                              r"눈(이|에|가)?(시리|따갑|따가|맵|매)지(도)?않", r"눈(이|에)?(시림|따가움)(이)?없"),
-             ("눈시", "눈이시", "눈따", "눈이따", "눈물")),
+             ("눈시", "눈이시", "눈따", "눈이따", "눈물"),
+             bad=(r"눈(이|에|가)?(도)?(시리|시려|따가|따갑|매워|맵)",)),   # 11-30: '눈 따가워?'가 순함의 '따가'로 잡히지 않게 (긴 것이 이김)
     OtherDef("가격", False, (r"가격", r"가성비", r"저렴", r"싼(거|걸|것|제품)", r"싸고", r"\d+만?원", r"만원", r"비싸")),
     OtherDef("자외선 차단 성분", False, (r"(무기|유기|혼합)자차", r"물리적(차단)?", r"화학적(차단)?", r"논나노")),
     OtherDef("워터프루프", False, (r"워터프루프", r"방수")),   # 제품 표시를 물은 말만 (땀 · 물에 안 지워짐은 지속력)
@@ -168,6 +181,21 @@ class Hit:
     raw: str        # 원래 질문의 글자 그대로
 
 
+# 묻는 말투: 줄기 뒤가 활용 · 있다/생기다/심하다 · 묻는 끝말로만 이어지고 '?'나 글 끝에서 끝남 (예/아니오 질문)
+_Q_TAIL = re.compile(r"(?:하|해|거리|거려|이|여|어|아|워|져|지|게|되|돼|있|없|생기|생겨|심하|심해|많|나|올라와|올라오|요|니|냐|는지|가|ㅠ|ㅜ)*")
+
+
+def _ends_question(text: str, pos: int) -> bool:
+    """text[pos:]가 묻는 끝말뿐이고 '?' 또는 글 끝(다음 문장 전)에서 끝나면 True"""
+    rest = text[pos:]
+    m = re.search(r"[?？.!\n]", rest)
+    seg, stop = (rest[:m.start()], rest[m.start()]) if m else (rest, "")
+    c = "".join(ch for ch in seg if ch.isalnum())
+    if not _Q_TAIL.fullmatch(c):
+        return False
+    return stop in ("?", "？") or (not m)
+
+
 def find_hits(text: str, blank: list[str] | None = None) -> list[Hit]:
     """
     질문에서 사전 ① · ② 표현을 찾는다. 겹치면 긴 것만 남김.
@@ -185,10 +213,19 @@ def find_hits(text: str, blank: list[str] | None = None) -> list[Hit]:
         for p in n.patterns:
             for m in re.finditer(p, comp):
                 found.append(Hit("need", n.key, m.start(), m.end(), ""))
+    for n in NEEDS:      # 나쁜 쪽 줄기 + 묻는 말투 (11-30 문제 5)
+        for _, p in n.bad:
+            for m in re.finditer(p, comp):
+                if _ends_question(masked, idx[m.end() - 1] + 1):
+                    found.append(Hit("need", n.key, m.start(), m.end(), ""))
     for o in OTHER:
         for p in o.patterns:
             for m in re.finditer(p, comp):
                 found.append(Hit("other", o.key, m.start(), m.end(), ""))
+        for p in o.bad:
+            for m in re.finditer(p, comp):
+                if _ends_question(masked, idx[m.end() - 1] + 1):
+                    found.append(Hit("other", o.key, m.start(), m.end(), ""))
     # 지속력 표현이 촉촉 · 보습 · 수분 · 쿨링 · 시원 · 산뜻 · 보송을 꾸미면 지속력으로 읽지 않음 (11-28 결정 D2)
     #   "촉촉함이 오래 유지되는", "오후까지 촉촉한", "쿨링감 오래 가는"
     mod = re.compile(r"촉촉|보습|수분|쿨링|시원|산뜻|보송")

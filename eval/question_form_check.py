@@ -1,0 +1,85 @@
+"""
+eval/question_form_check.py
+문제 5 '끝말만 넘김' 고침 확인 (11-30, 돈 0 · DB 쓰기 없음) — 순수 함수만 부름
+  1) 사전 ① 나쁜 쪽 줄기 + 묻는 말투: 7개 기준마다 예/아니오 질문 · 설명 문장은 안 잡힘 · 발림성 헷갈림 · 줄기 근거(설명 · 예시)
+  2) 물은 표현을 사용자 원문 구간으로 되돌림 · 나뉘어야 할 질문 · 하나로 묶일 질문
+  시험 문장은 이 파일에만 있음 (코드에 넣지 않음)
+    python eval/question_form_check.py   → stage_logs/question_form_check.json
+"""
+import json
+import sys
+
+sys.path.insert(0, ".")
+from graph.needs_lexicon import find_hits, NEEDS  # noqa: E402
+from graph.needs import compact  # noqa: E402
+
+RESULTS = []
+
+
+def check(name, ok, detail=""):
+    RESULTS.append({"name": name, "ok": bool(ok), "detail": detail})
+    print(("✅" if ok else "❌"), name, ("— " + json.dumps(detail, ensure_ascii=False)) if detail else "")
+
+
+def needs_of(t, blank=None):
+    return sorted({h.key for h in find_hits(t, blank=blank) if h.kind == "need"})
+
+
+def keys_of(t, blank=None):
+    return [(h.kind, h.key, h.raw) for h in find_hits(t, blank=blank)]
+
+
+def part1():
+    # 줄기 근거: 나쁜 쪽 낱말은 그 기준의 설명 · 예시에 있는 말만
+    bad_src = [(n.key, b) for n in NEEDS for b, _ in n.bad if compact(b) not in compact(n.description + n.examples)]
+    check("나쁜 쪽 줄기는 모두 그 기준의 설명 · 예시에 있는 낱말", not bad_src and all(n.bad for n in NEEDS), bad_src)
+    q = {  # 7개 기준마다 나쁜 쪽 예/아니오 질문 (가짜 제품 이름 A)
+        "보습": "A 바르면 얼굴 당겨?", "발림성": "A 펴 바를 때 뻑뻑해요?", "자극없음": "A 쓰면 트러블 나?",
+        "산뜻함": "A 끈적여?", "백탁없음": "A 하얗게 떠?", "밀림없음": "A 위에 파운데이션 바르면 들떠?",
+        "번들거림없음": "A 바르면 기름져요?",
+    }
+    got = {k: needs_of(t) for k, t in q.items()}
+    check("7개 기준 나쁜 쪽 질문 → 그 기준", all(got[k] == [k] for k in q), got)
+    st = {"피부가 번들거려서 고민이에요": [], "건조한 피부인데 괜찮아?": [], "트러블 피부라 걱정돼요": [],
+          "끈적임 싫어해요": []}
+    got2 = {t: needs_of(t) for t in st}
+    check("설명 · 피부 상태 문장은 나쁜 쪽 질문으로 안 잡힘", all(got2[t] == v for t, v in st.items()), got2)
+    conf = {"뭉침 없이 잘 펴 발라지는 거 있어?": "밀림없음 아님", "눈 따가워?": "자극없음 아님(눈시림)"}
+    g3 = {t: keys_of(t) for t in conf}
+    check("헷갈림: '뭉침 없이 펴 발라지는'은 화장 궁합 아님 · '눈 따가워?'는 순함 아님(눈시림)",
+          "밀림없음" not in needs_of("뭉침 없이 잘 펴 발라지는 거 있어?")
+          and needs_of("눈 따가워?") == [] and any(k == "눈시림" for _, k, _ in keys_of("눈 따가워?")), g3)
+    check("제품 이름 속 낱말은 지운 뒤 찾음", needs_of("가짜백탁 크림 써도 돼?", blank=["가짜백탁 크림"]) == [])
+
+
+def part2():
+    from graph.needs import restore_items
+    cases = [
+        # (사용자 말, 제품 이름, AI가 넘긴 표현, 기대)
+        ("셀퓨전씨 레이저 UV 썬스크린 바르고 운동해도 버텨?", ["셀퓨전씨 레이저 UV 썬스크린"], ["운동해도 괜찮은", "버텨"], ["운동해도 버텨"]),
+        ("바이오힐 보 콜라겐 톤업 선크림 바른 게 한낮이면 녹아내려?", ["바이오힐 보 콜라겐 톤업 선크림"],
+         ["한낮에 녹아내리는", "녹아내려"], ["한낮이면 녹아내려"]),
+        ("산뜻하고 향 없고 오래 버텨?", [], ["향 없는", "오래 버티는"], ["향 없고", "오래 버텨"]),
+        ("A 위에 쿠션 올리면 들떠?", ["A"], ["들떠"], ["위에 쿠션 올리면 들떠"]),
+        ("A 지어낸말 어때?", ["A"], ["전혀 없는 말"], []),
+    ]
+    out = {}
+    for text, names, items, want in cases:
+        got = restore_items(items, text, names)
+        out[text] = {"넘긴 것": items, "되돌린 것": got, "기대": want, "ok": got == want}
+    check("물은 표현을 사용자 원문 구간으로 (조건 + 현상 한 덩어리 · 나뉠 것은 나뉨 · 지어낸 말 버림)",
+          all(v["ok"] for v in out.values()), out)
+    # 넓힌 구간으로 사전을 다시 찾음: 7개 기준이면 기준 만들기로 가지 않음
+    from graph.needs import refine_needs
+    r = refine_needs([], [], ["들떠"], "A 위에 쿠션 올리면 들떠?", [])
+    check("넓힌 구간에서 7개 기준이 잡히면 그 기준으로 (기준 만들기로 안 감)", r[0] == ["밀림없음"] and r[2] == [], r)
+
+
+if __name__ == "__main__":
+    part1()
+    try:
+        part2()
+    except ImportError as e:
+        check("2) restore_items 아직 없음", False, str(e))
+    json.dump({"results": RESULTS}, open("eval/stage_logs/question_form_check.json", "w"), ensure_ascii=False, indent=1)
+    print(f"\n{sum(r['ok'] for r in RESULTS)}/{len(RESULTS)} 통과")
