@@ -1,0 +1,216 @@
+"""
+eval/criteria_unit_check.py
+7개 밖 기준 한 길 · 기준 만들기 도구 단위 시험 (11-30, 돈 0)
+  - LLM · 임베딩은 부르면 바로 오류가 나게 막고 횟수를 셈. 기준 만들기의 LLM 두 함수(draft_llm · fix_llm)는 가짜로 바꿔 끼움
+  - 저장소는 시험용 테이블(criteria_defs_unittest)을 쓰고 끝나면 지움. 시험용 판별 라벨(aspect 'ai:시험…')도 끝나면 지움
+  확인: 층 나누기 / 도구 흐름(통과 → 저장 · 문제 → 고침 → 2번에서 멈춤 → 단어 빼기 · 단어가 안 남으면 못 셈 ·
+        저장분 재사용 · 비슷한 말이면 기존 기준 · 버전 올림) / 실패 묶음 미저장 / 판정 문턱(5 · AI 10) / 평균 표시 / 표시 2종
+    python eval/criteria_unit_check.py   → stage_logs/criteria_unit_check.json
+"""
+import json
+import sys
+
+sys.path.insert(0, ".")
+CALLS = {"llm": 0, "embedding": 0, "draft": 0, "fix": 0}
+
+
+def _block(kind):
+    def f(*a, **k):
+        CALLS[kind] += 1
+        raise RuntimeError(f"{kind} 호출 금지 (단위 시험)")
+    return f
+
+
+import rag.retriever as R  # noqa: E402
+import graph.llm as L  # noqa: E402
+R.get_query_embedding = _block("embedding")
+L.get_llm = _block("llm")
+L.get_judge_llm = _block("llm")
+L.get_criteria_llm = _block("llm")
+import langchain_openai  # noqa: E402
+langchain_openai.ChatOpenAI.invoke = _block("llm")
+langchain_openai.OpenAIEmbeddings.embed_query = _block("embedding")
+
+import rag.instant as I  # noqa: E402
+I.time.sleep = lambda s: None                     # 실패 재시도 대기 없앰
+from graph import criteria as C, criteria_builder as B, tools  # noqa: E402
+
+C.TABLE = "criteria_defs_unittest"
+RESULTS = []
+
+
+def check(name, ok, detail=""):
+    RESULTS.append({"name": name, "ok": bool(ok), "detail": detail})
+    print(("✅" if ok else "❌"), name, ("— " + str(detail)) if detail else "")
+
+
+def draft(**kw):
+    base = dict(usable=True, same_as="", name="다크닝시험", pos_words=["다크닝없", "안어두워"], neg_words=["다크닝", "어두워져"],
+                exclude=[], desc_pos="시간이 지나도 얼굴이 어두워지지 않는다", desc_neg="시간이 지나면 얼굴이 어두워진다(다크닝)",
+                desc_none="다크닝 얘기가 아님")
+    base.update(kw)
+    return B.CriterionDraft(**base)
+
+
+def fake_draft(d):
+    def f(raw, question, products, existing):
+        CALLS["draft"] += 1
+        return d, "test:draft"
+    return f
+
+
+def fake_fix(seq):
+    """seq: 고칠 때마다 돌려줄 (pos, neg) 목록"""
+    it = iter(seq)
+
+    def f(dr, ch):
+        CALLS["fix"] += 1
+        pos, neg = next(it)
+        return B.WordsFix(pos_words=pos, neg_words=neg, exclude=[]), "test:fix"
+    return f
+
+
+def sql(q, p=()):
+    conn = R.get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(q, p)
+            out = cur.fetchall() if cur.description else None
+        conn.commit()
+        return out
+    finally:
+        conn.close()
+
+
+def main():
+    sql(f"DROP TABLE IF EXISTS {C.TABLE}")
+    # 1. 층 나누기 (LLM 없음)
+    exp = {"촉촉한": "7개", "향": "저장", "지속력": "저장", "가격": "안내", "배송 빨라": "안내", "전성분 궁금": "안내", "다크닝시험": "처음"}
+    got = {k: C.resolve(k)["layer"] for k in exp}
+    check("층 나누기 7개", got == exp, got)
+
+    # 2-a. 통과 → 저장
+    B.draft_llm, B.fix_llm = fake_draft(draft()), fake_fix([])
+    r = B.build("다크닝시험", "유이크 다크닝시험 있어?", [])
+    check("깨끗한 묶음 → 바로 저장 (고침 0)", r["status"] == "saved" and r["fixes"] == 0 and CALLS["fix"] == 0, r["status"])
+    d = C.find_saved("다크닝시험")
+    check("저장 칸: 단어 · 설명 · 고친 횟수 · 시각 · 프롬프트 · 모델 · 버전",
+          d and d["version"] == 1 and d["prompt_ref"] == "test:draft" and d["model"] and d["created_at"] and d["desc_neg"],
+          {k: d[k] for k in ("key", "version", "fix_count", "prompt_ref", "model")} if d else None)
+    n0 = CALLS["draft"]
+    r2 = B.build("다크닝시험", "", [])
+    check("저장분 재사용: 다시 만들지 않음 (LLM 0번)", r2["status"] == "exists" and CALLS["draft"] == n0, r2["status"])
+    check("비슷한 말: '다크닝시험 있어' → 저장된 기준", C.resolve("다크닝시험 있어")["layer"] == "저장")
+
+    # 2-b. 문제 → 고침 1번 → 통과
+    B.draft_llm = fake_draft(draft(name="광채시험", pos_words=["광채", "촉촉"], neg_words=["번들"]))
+    B.fix_llm = fake_fix([(["광채", "윤광"], ["광이과해"])])
+    r = B.build("광채시험", "", [])
+    check("7개 단어 겹침('촉촉' · '번들') → 고침 1번 → 저장", r["status"] == "saved" and r["fixes"] == 1, r.get("history", [])[-1:])
+
+    # 2-c. 2번 고쳐도 문제 → 멈춤 → 코드가 걸린 단어를 뺌
+    B.draft_llm = fake_draft(draft(name="모공시험", pos_words=["모공", "촉촉"], neg_words=["건조"]))
+    B.fix_llm = fake_fix([(["모공", "촉촉"], ["건조"]), (["모공", "촉촉"], ["건조"])])
+    nf = CALLS["fix"]
+    r = B.build("모공시험", "", [])
+    dd = C.find_saved("모공시험")
+    check("2번 고쳐도 걸림 → 멈춤(고침 2번) → 걸린 단어 빼고 저장",
+          r["status"] == "saved" and r["fixes"] == 2 and CALLS["fix"] - nf == 2 and dd and dd["pos_words"] == ["모공"]
+          and set(dd["dropped"]) == {"촉촉", "건조"}, {"dropped": dd and dd["dropped"]})
+
+    # 2-d. 단어가 하나도 안 남음 → 저장 안 함 + 안내
+    B.draft_llm = fake_draft(draft(name="안됨시험", pos_words=["촉촉"], neg_words=["안"]))
+    B.fix_llm = fake_fix([(["촉촉"], ["안"]), (["촉촉"], ["안"])])
+    r = B.build("안됨시험", "", [])
+    check("남은 단어 없음 → 저장 안 함 · '아직 세지 못하는 기준'", r["status"] == "failed" and not C.find_saved("안됨시험")
+          and "아직 세지 못하는 기준" in B.notice(r), B.notice(r))
+
+    # 2-e. 같은 뜻의 기존 기준 → 새로 만들지 않음
+    B.draft_llm = fake_draft(draft(name="수분감", same_as="보습"))
+    r = B.build("같은뜻시험가", "", [])
+    check("same_as '보습' → 기존 7개 기준을 씀", r["status"] == "reused" and r["resolved"]["layer"] == "7개" and not C.find_saved("수분감"))
+    B.draft_llm = fake_draft(draft(name="냄새", same_as="향"))
+    r = B.build("같은뜻시험나", "", [])
+    check("same_as '향' → 확인해 둔 기준을 씀", r["status"] == "reused" and r["resolved"]["aspect"] == "향")
+    B.draft_llm = fake_draft(draft(usable=False, name="배송속도"))
+    r = B.build("모름시험다", "", [])
+    check("usable=false → 리뷰로 알 수 없음", r["status"] == "unknowable" and "알 수 없어요" in B.notice(r))
+
+    # 2-f. 묶음이 바뀌면 버전 올림 → 판별 열쇠가 바뀜
+    old = C.aspect_key(C.find_saved("다크닝시험"))
+    C.save({**draft().model_dump(), "pos_words": ["다크닝없"]}, "다크닝시험", 0, [], "test", "test")
+    new = C.aspect_key(C.find_saved("다크닝시험"))
+    check("묶음이 바뀌면 버전 올림 (이전 판별을 쓰지 않음)", old.endswith("@v1") and new.endswith("@v2"), f"{old} → {new}")
+
+    # 3. 실패한 판별 묶음은 저장하지 않음
+    dk = C.find_saved("다크닝시험")
+    g = sql("SELECT goods_no FROM products WHERE goods_name ILIKE '%%유이크%%'")[0][0]
+    before = sql("SELECT count(*) FROM review_aspects_extra WHERE aspect = %s", (C.aspect_key(dk),))[0][0]
+    res = I.judge(C.aspect_key(dk), [g], spec=C.spec_of(dk))
+    after = sql("SELECT count(*) FROM review_aspects_extra WHERE aspect = %s", (C.aspect_key(dk),))[0][0]
+    check("판별 실패(LLM 막힘) → 저장 0건, 다음에 다시 판별", before == after == 0 and res["failed"] == res["reviews"] > 0,
+          {"필터에 걸린 리뷰": res["reviews"], "실패": res["failed"], "저장": after})
+
+    # 4. 판정 문턱
+    from rag.instant import judge_pair
+    pg = lambda a, b: {"A": {"pos": a[0], "mention": a[1], "word_reviews": a[1]}, "B": {"pos": b[0], "mention": b[1], "word_reviews": b[1]}}
+    t = {"언급 4 → 판정 안 함": judge_pair(pg((4, 4), (9, 20)), ["A", "B"], aspect="향")["verdict"] == "판정하지 않음",
+         "언급 5 → 판정": judge_pair(pg((5, 5), (9, 20)), ["A", "B"], aspect="향")["verdict"] != "판정하지 않음",
+         "AI 기준 언급 9 → 판정 안 함": judge_pair(pg((9, 9), (5, 20)), ["A", "B"], min_mention=10)["verdict"] == "판정하지 않음",
+         "AI 기준 언급 10 → 판정": judge_pair(pg((10, 10), (5, 20)), ["A", "B"], min_mention=10)["verdict"] != "판정하지 않음"}
+    check("판정 문턱 (5 · AI 기준 10)", all(t.values()), t)
+    j = judge_pair(pg((10, 12), (5, 20)), ["A", "B"], aspect="향")
+    check("보정 평균 = 판별해 둔 제품 전부 (제품 수 기록)", j["prior"]["products"] >= 2 and "fallback" not in j["prior"], j["prior"])
+    low = [(gn, s) for gn, s in R.load_product_stats().items() if 3 <= (s.get("mild_mention") or 0) < 5]
+    if low:
+        m = tools.metric(low[0][0], "자극없음")
+        check("product_stats에 값이 있어도 언급 5건 미만이면 숫자 없음", m["pos"] is None, {"mention": m["mention"]})
+
+    # 5. 평균 표시
+    m = tools.metric(g, "백탁없음")
+    rows = [(s.get("no_whitecast_pos"), s.get("no_whitecast_mention") or 0) for s in R.load_product_stats().values()]
+    avg = sum(p * n for p, n in rows if p is not None) / sum(n for p, n in rows if p is not None)
+    check("30개 평균 = 언급 가중 평균 · 성적표 글에 '평균'", abs(m["avg"] - avg) < 1e-9 and "평균" in tools.metric_text(m),
+          tools.metric_text(m))
+
+    # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
+    out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
+    check("7개: '미리 센 숫자'", "미리 센 숫자" in out["notices"][0], out["notices"][0])
+    out = tools.summarize(g, other_needs=["향"], question="유이크 향 어때?")
+    check("확인해 둔 기준: '지금 판별한 숫자'", any("지금 판별한 숫자" in n and "AI" not in n for n in out["notices"]), out["notices"][:1])
+    n_llm = CALLS["llm"]
+    out = tools.summarize(g, other_needs=["다크닝시험"], question="유이크 다크닝시험 있어?")
+    ev = out["data"]["evidence"]["rows"]
+    check("AI 기준 · 언급 0건 → 숫자 없음 + 필터에 걸린 리뷰 전부 + 'AI가 정한 기준' · 요약 LLM 안 부름",
+          any("숫자를 내지 않았어요" in n and "AI가 정한 기준" in n for n in out["notices"]) and ev and ev[0]["rare"]
+          and len(ev[0]["visible"]) == res["reviews"] and "좋은 점" not in out["markdown"],
+          {"notices": out["notices"][:1], "보인 리뷰": len(ev[0]["visible"]) if ev else 0, "LLM 시도(판별, 막힘)": CALLS["llm"] - n_llm})
+    # AI 기준에 판별 라벨이 5건 이상 있으면 숫자 + 'AI가 정한 기준'
+    ids = [r["id"] for r in I.matching_reviews(C.aspect_key(dk), [g], spec=C.spec_of(dk))][:6]
+    for i, rid in enumerate(ids):
+        sql("INSERT INTO review_aspects_extra (review_id, goods_no, aspect, sentiment, source) VALUES (%s,%s,%s,%s,'시험')",
+            (rid, g, C.aspect_key(dk), "positive" if i < 4 else "negative"))
+    out = tools.summarize(g, other_needs=["다크닝시험"], question="유이크 다크닝시험 있어?")
+    st = [m for m in out["data"]["stats"] if m.get("instant")]
+    check("AI 기준 · 언급 6건 → 숫자 + '지금 판별한 숫자 · AI가 정한 기준'",
+          st and st[0]["pos"] is not None and st[0]["ai"] and any("지금 판별한 숫자" in n and "AI가 정한 기준" in n for n in out["notices"]),
+          {"stat": {k: st[0][k] for k in ("label", "pct", "mention")} if st else None, "notice": out["notices"][:1]})
+
+    # 7. 에이전트: 처음 보는 기준이면 계산 전에 알림 (한 턴에 한 번)
+    from graph import agent_tools as A
+    cond = {"needs_state": {"other_needs": ["완전처음시험", "향"], "needs_carried": False}}
+    check("에이전트: 처음 보는 기준만 골라 알림 대상", A._unknown_criteria(cond) == ["완전처음시험"], A._unknown_criteria(cond))
+
+    # 정리
+    sql("DELETE FROM review_aspects_extra WHERE aspect LIKE 'ai:%%시험%%'")
+    sql(f"DROP TABLE IF EXISTS {C.TABLE}")
+    left = sql("SELECT count(*) FROM review_aspects_extra WHERE aspect LIKE 'ai:%%'")[0][0]
+    check("정리: 시험 라벨 · 시험 테이블 지움", left == 0, {"ai: 라벨 남은 수": left})
+    check("임베딩 호출 0", CALLS["embedding"] == 0, CALLS)
+    json.dump({"results": RESULTS, "calls": CALLS}, open("eval/stage_logs/criteria_unit_check.json", "w"),
+              ensure_ascii=False, indent=1, default=str)
+    print(f"\n{sum(r['ok'] for r in RESULTS)}/{len(RESULTS)} 통과 · 호출 {CALLS}")
+
+
+if __name__ == "__main__":
+    main()
