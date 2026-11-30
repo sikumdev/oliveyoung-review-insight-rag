@@ -1,0 +1,22 @@
+{
+ "name": "v3_dev_phr_ag",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "agent",
+  "--cases",
+  "eval/heldout_phrasing.json",
+  "--no-build",
+  "--out",
+  "eval/stage_logs/v3_dev_phrasing_agent.json"
+ ],
+ "usd": 0.08717,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 537262,
+   "output": 10962,
+   "usd": 0.08717
+  }
+ },
+ "error": null
+}
