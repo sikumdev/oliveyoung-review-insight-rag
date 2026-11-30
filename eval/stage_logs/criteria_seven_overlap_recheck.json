@@ -4,7 +4,8 @@
   "raw": "향",
   "before": [],
   "after": [],
-  "problems": {}
+  "problems": {},
+  "after_rule2": []
  },
  {
   "version": "v2",
@@ -17,14 +18,18 @@
    "잘먹": [
     "기존 7개 기준 단어와 겹침 (잘먹, 화잘먹)"
    ]
-  }
+  },
+  "after_rule2": [
+   "잘먹"
+  ]
  },
  {
   "version": "v2",
   "raw": "지속력",
   "before": [],
   "after": [],
-  "problems": {}
+  "problems": {},
+  "after_rule2": []
  },
  {
   "version": "v2",
@@ -37,28 +42,32 @@
    "눈따갑": [
     "기존 7개 기준 단어와 겹침 (따갑)"
    ]
-  }
+  },
+  "after_rule2": []
  },
  {
   "version": "v3",
   "raw": "향",
   "before": [],
   "after": [],
-  "problems": {}
+  "problems": {},
+  "after_rule2": []
  },
  {
   "version": "v3",
   "raw": "흡수",
   "before": [],
   "after": [],
-  "problems": {}
+  "problems": {},
+  "after_rule2": []
  },
  {
   "version": "v3",
   "raw": "지속력",
   "before": [],
   "after": [],
-  "problems": {}
+  "problems": {},
+  "after_rule2": []
  },
  {
   "version": "v3",
@@ -71,28 +80,32 @@
    "눈따갑": [
     "기존 7개 기준 단어와 겹침 (따갑)"
    ]
-  }
+  },
+  "after_rule2": []
  },
  {
   "version": "v4",
   "raw": "향",
   "before": [],
   "after": [],
-  "problems": {}
+  "problems": {},
+  "after_rule2": []
  },
  {
   "version": "v4",
   "raw": "흡수",
   "before": [],
   "after": [],
-  "problems": {}
+  "problems": {},
+  "after_rule2": []
  },
  {
   "version": "v4",
   "raw": "지속력",
   "before": [],
   "after": [],
-  "problems": {}
+  "problems": {},
+  "after_rule2": []
  },
  {
   "version": "v4",
@@ -105,6 +118,7 @@
    "눈따갑": [
     "기존 7개 기준 단어와 겹침 (따갑)"
    ]
-  }
+  },
+  "after_rule2": []
  }
 ]

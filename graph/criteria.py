@@ -310,7 +310,9 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
                     info["problems"].append(f"전체 리뷰의 {round(100 * hits / total)}%에 걸림 (10% 넘음)")
                 if hits and in_name / hits > NAME_SHARE_MAX:
                     info["problems"].append(f"제품 · 브랜드 이름 조각 (걸린 리뷰 {in_name}/{hits}건이 이름 속)")
-                same = sorted(s for s in seven if s == w or (len(s) >= 2 and (s in w or w in s)))
+                # 겹침 규칙 (11-30 문서 세션 결정): AI 단어가 7개 단어와 같거나 7개 단어 속에 들어가면(더 넓은 말) 막음.
+                #   AI 단어가 7개 단어를 품은 더 긴 말(뜻을 좁힌 말, 예: '눈따갑' ⊃ '따갑')이면 허용. '잘먹'(= 잘먹 ⊂ 화잘먹)은 막힘
+                same = sorted(s for s in seven if s == w or w in s)
                 if same:
                     info["problems"].append(f"기존 7개 기준 단어와 겹침 ({', '.join(same[:3])})")
             out[raw] = info

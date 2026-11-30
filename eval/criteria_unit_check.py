@@ -142,6 +142,11 @@ def main():
     new = C.aspect_key(C.find_saved("다크닝시험"))
     check("묶음이 바뀌면 버전 올림 (이전 판별을 쓰지 않음)", old.endswith("@v1") and new.endswith("@v2"), f"{old} → {new}")
 
+    # 2-g. 겹침 규칙 (11-30): 같거나 더 넓은 말은 막고, 7개 단어를 품은 더 긴 말은 허용
+    ow = C.check_words(["잘먹"], ["눈따갑"])["words"]
+    check("겹침: '잘먹'(= 잘먹 · ⊂ 화잘먹)은 막힘", any("겹침" in p for p in ow["잘먹"]["problems"]), ow["잘먹"]["problems"])
+    check("겹침: '눈따갑'(⊃ 따갑, 뜻을 좁힌 말)은 허용", not any("겹침" in p for p in ow["눈따갑"]["problems"]), ow["눈따갑"]["problems"])
+
     # 3. 실패한 판별 묶음은 저장하지 않음
     dk = C.find_saved("다크닝시험")
     g = sql("SELECT goods_no FROM products WHERE goods_name ILIKE '%%유이크%%'")[0][0]
