@@ -9,7 +9,7 @@
    10
   ],
   "mix": [
-   2,
+   0,
    12
   ],
   "rec": [
@@ -405,32 +405,24 @@
    "runs": [
     {
      "user": [],
-     "other": [
-      "자연스럽게 톤업되는",
-      "눈 안 시린"
-     ],
-     "type": "필터해석",
+     "other": [],
+     "type": "",
      "carried": false,
-     "tools": [
-      "summarize_product"
-     ]
+     "tools": []
     },
     {
      "user": [],
-     "other": [
-      "자연스럽게 톤업되는",
-      "눈 안 시린"
-     ],
-     "type": "필터해석",
+     "other": [],
+     "type": "",
      "carried": false,
      "tools": [
-      "summarize_product"
+      "build_criterion"
      ]
     }
    ],
    "ok": [
-    true,
-    true
+    false,
+    false
    ],
    "unstable": false
   },
@@ -704,12 +696,10 @@
     "가볍게 발리고 보송하게 마무리되는 선크림 추천해줘"
    ],
    "user_needs": [
-    "발림성",
     "산뜻함"
    ],
    "other": false,
    "query_type": null,
-   "note": "11-28 기준 7개로 정답 변경 (전: user_needs=['산뜻함']) — '가볍게 발리고'는 이제 발림성(펴 바를 때)으로도 읽힘",
    "runs": [
     {
      "user": [],
@@ -912,14 +902,14 @@
     {
      "user": [],
      "other": [],
-     "type": "기타",
+     "type": "",
      "carried": false,
      "tools": []
     },
     {
      "user": [],
      "other": [],
-     "type": "기타",
+     "type": "",
      "carried": false,
      "tools": []
     }
@@ -980,14 +970,14 @@
     {
      "user": [],
      "other": [],
-     "type": "기타",
+     "type": "",
      "carried": false,
      "tools": []
     },
     {
      "user": [],
      "other": [],
-     "type": "기타",
+     "type": "",
      "carried": false,
      "tools": []
     }
@@ -1041,25 +1031,17 @@
    "runs": [
     {
      "user": [],
-     "other": [
-      "톤업"
-     ],
-     "type": "필터해석",
+     "other": [],
+     "type": "",
      "carried": false,
-     "tools": [
-      "summarize_product"
-     ]
+     "tools": []
     },
     {
      "user": [],
-     "other": [
-      "톤업"
-     ],
-     "type": "필터해석",
+     "other": [],
+     "type": "",
      "carried": false,
-     "tools": [
-      "summarize_product"
-     ]
+     "tools": []
     }
    ],
    "ok": [
@@ -1116,14 +1098,14 @@
     {
      "user": [],
      "other": [],
-     "type": "기타",
+     "type": "",
      "carried": false,
      "tools": []
     },
     {
      "user": [],
      "other": [],
-     "type": "기타",
+     "type": "",
      "carried": false,
      "tools": []
     }

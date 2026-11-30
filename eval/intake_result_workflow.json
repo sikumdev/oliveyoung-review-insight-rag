@@ -17,7 +17,7 @@
    22
   ],
   "edge": [
-   8,
+   7,
    8
   ],
   "scope": [
@@ -149,7 +149,7 @@
     {
      "user": [],
      "other": [
-      "톤업"
+      "핑크빛"
      ],
      "type": "추천",
      "carried": false
@@ -157,7 +157,7 @@
     {
      "user": [],
      "other": [
-      "톤업"
+      "핑크빛"
      ],
      "type": "추천",
      "carried": false
@@ -408,7 +408,7 @@
       "보습"
      ],
      "other": [
-      "톤업"
+      "톤업되고"
      ],
      "type": "추천",
      "carried": false
@@ -418,7 +418,7 @@
       "보습"
      ],
      "other": [
-      "톤업"
+      "톤업되고"
      ],
      "type": "추천",
      "carried": false
@@ -444,8 +444,8 @@
     {
      "user": [],
      "other": [
-      "자연스럽게 톤업",
-      "눈 안 시린"
+      "눈 안 시린",
+      "톤업"
      ],
      "type": "추천",
      "carried": false
@@ -453,8 +453,8 @@
     {
      "user": [],
      "other": [
-      "자연스럽게 톤업",
-      "눈 안 시린"
+      "눈 안 시린",
+      "톤업"
      ],
      "type": "추천",
      "carried": false
@@ -584,7 +584,7 @@
     {
      "user": [],
      "other": [
-      "오후까지"
+      "오후까지 지워지지 않고 유지되는"
      ],
      "type": "추천",
      "carried": false
@@ -592,7 +592,7 @@
     {
      "user": [],
      "other": [
-      "오후까지"
+      "오후까지 지워지지 않고 유지되는"
      ],
      "type": "추천",
      "carried": false
@@ -1006,7 +1006,7 @@
       "자극없음"
      ],
      "other": [
-      "눈시림 없는"
+      "눈시림"
      ],
      "type": "추천",
      "carried": false
@@ -1016,7 +1016,7 @@
       "자극없음"
      ],
      "other": [
-      "눈시림 없고"
+      "눈시림도 없고"
      ],
      "type": "추천",
      "carried": false
@@ -1045,7 +1045,9 @@
      "user": [
       "보습"
      ],
-     "other": [],
+     "other": [
+      "오래 가"
+     ],
      "type": "추천",
      "carried": false
     },
@@ -1053,7 +1055,9 @@
      "user": [
       "보습"
      ],
-     "other": [],
+     "other": [
+      "오래 가"
+     ],
      "type": "추천",
      "carried": false
     }
@@ -1213,7 +1217,7 @@
     {
      "user": [],
      "other": [],
-     "type": "추천",
+     "type": "기타",
      "carried": false
     },
     {
@@ -1227,7 +1231,7 @@
     true,
     true
    ],
-   "unstable": true
+   "unstable": false
   },
   {
    "id": "edge_002",
@@ -1246,7 +1250,9 @@
      "carried": false
     },
     {
-     "user": [],
+     "user": [
+      "산뜻함"
+     ],
      "other": [],
      "type": "추천",
      "carried": false
@@ -1254,9 +1260,9 @@
    ],
    "ok": [
     true,
-    true
+    false
    ],
-   "unstable": false
+   "unstable": true
   },
   {
    "id": "edge_003",
@@ -1641,7 +1647,7 @@
     {
      "user": [],
      "other": [
-      "땀에 안 지"
+      "땀에 안 지워지는"
      ],
      "type": "추천",
      "carried": false
@@ -1649,7 +1655,7 @@
     {
      "user": [],
      "other": [
-      "땀에 안 지"
+      "땀에 안 지워지는"
      ],
      "type": "추천",
      "carried": false

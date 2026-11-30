@@ -1,0 +1,212 @@
+[
+ {
+  "id": "M1",
+  "q": "아누아 어성초 실키 선크림 바르면 수분 머금은 느낌이 퇴근 때까지 이어져?",
+  "expect": "보습 + 지속 표현 → 보습 (지속력 아님)",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "수분 머금은 느낌",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "7개",
+      "raw": "보습",
+      "label": "보습",
+      "need": "보습",
+      "aspect": "",
+      "spec": null,
+      "source": ""
+     },
+     "name": "보습"
+    },
+    {
+     "raw": "퇴근 때까지 이어져",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "7개",
+      "raw": "보습",
+      "label": "보습",
+      "need": "보습",
+      "aspect": "",
+      "spec": null,
+      "source": ""
+     },
+     "name": "보습"
+    }
+   ],
+   "other_needs": [
+    "수분 머금은 느낌",
+    "퇴근 때까지 이어져"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "보습",
+     "pct": 100,
+     "mention": 125,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 100,
+     "mention": 93,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "순함",
+     "pct": 96,
+     "mention": 71,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [],
+   "notices": [
+    "'보습'은 미리 센 숫자예요 (언급 리뷰 125건)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "아누아 어성초 실키 모이스처 선크림 리뷰를 정리해 봤어요.\n\n> ℹ️ '보습'은 미리 센 숫자예요 (언급 리뷰 125건).\n\n## 📊 아누아 어성초 실키 모이스처 선크림 리뷰 요약\n> ⭐ 4.9 · 리뷰 3,600개  \n> 전체 사용자 리뷰 200건으로 요약했어요\n\n### **보습** 100% · 125건 · 평균 90%\n  - 👍 “사용했는데 슌하고 수분 촉촉하게 발려요~” (⭐5)\n  - 👍 “화장하기 전에 촉촉하게 바르기 좋고 화장이 밀리지않아서 좋았어요” (지성 · 웜톤 · ⭐5)\n> 다른 기준: **발림성** 100% · 93건 · 평균 94% · **순함** 96% · 71건 · 평균 94% · **산뜻함** 99% · 70건 · 평균 95% · **화장 궁합** 98% · 46건 · 평균 88%\n> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 · 언급 수 (전체 사용자 기준). 7개 기준은 미리 센 숫자, 평균 = 30개 제품 평균\n\n**보습**: 보습에 대한 기준으로"
+  },
+  "second_built": null
+ },
+ {
+  "id": "M2",
+  "q": "풀리 쌀 세라 선크림 쫀득한 보습막이 해질녘까지 가?",
+  "expect": "보습 + 지속 표현 → 보습 (지속력 아님)",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [],
+   "other_needs": [],
+   "user_needs": [
+    "보습"
+   ],
+   "stats": [
+    {
+     "label": "보습",
+     "pct": 100,
+     "mention": 159,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "산뜻함",
+     "pct": 100,
+     "mention": 113,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 100,
+     "mention": 107,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [],
+   "notices": [
+    "'보습'은 미리 센 숫자예요 (언급 리뷰 159건)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "풀리 쌀 세라 수분 선크림 리뷰를 정리해 봤어요.\n\n> ℹ️ '보습'은 미리 센 숫자예요 (언급 리뷰 159건).\n\n## 📊 풀리 쌀 세라 수분 선크림 리뷰 요약\n> ⭐ 5.0 · 리뷰 3,265개 · ⚠️ 최근 4개월 리뷰만 있어요  \n> 전체 사용자 리뷰 194건으로 요약했어요\n\n### **보습** 100% · 159건 · 평균 90%\n  - 👍 “엄청 순하면서도 촉촉한 선크림이라서 민감한 피부에 데일리로 바르기도 좋은 선크림이라서 좋구 발림성부터 촉촉함” (복합성 · 뉴트럴 · ⭐5)\n  - 👍 “건성피부인데 촉촉하고 가볍게 발리는 느낌이라 부담 없이 쓰기 좋았어요.” (건성 · 뉴트럴 · ⭐5)\n> 다른 기준: **산뜻함** 100% · 113건 · 평균 95% · **발림성** 100% · 107건 · 평균 94% · **화장 궁합** 100% · 105건 · 평균 88% · **순함** 100% · 74건 · 평균 94%\n> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 "
+  },
+  "second_built": null
+ },
+ {
+  "id": "M3",
+  "q": "바이오힐 보 콜라겐 톤업 선크림 바른 게 한낮이면 녹아내려?",
+  "expect": "진짜 지속력 질문 → 지속력 (보습 아님)",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "한낮에 녹아내리는",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "저장",
+      "raw": "지속력",
+      "label": "지속력",
+      "aspect": "지속력",
+      "spec": null,
+      "source": "확인"
+     },
+     "name": "지속력"
+    },
+    {
+     "raw": "녹아내려",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "저장",
+      "raw": "지속력",
+      "label": "지속력",
+      "aspect": "지속력",
+      "spec": null,
+      "source": "확인"
+     },
+     "name": "지속력"
+    }
+   ],
+   "other_needs": [
+    "한낮에 녹아내리는",
+    "녹아내려"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "지속력",
+     "pct": 20,
+     "mention": 5,
+     "instant": true,
+     "ai": false,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "보습",
+     "pct": 87,
+     "mention": 47,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 88,
+     "mention": 42,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [],
+   "notices": [
+    "'지속력'은 지금 판별한 숫자예요 (단어가 든 리뷰 6건 판별)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림 리뷰를 정리해 봤어요.\n\n> ℹ️ '지속력'은 지금 판별한 숫자예요 (단어가 든 리뷰 6건 판별).\n\n## 📊 바이오힐 보 프로바이오덤 콜라겐 톤업 선크림 리뷰 요약\n> ⭐ 4.6 · 리뷰 1,269개  \n> 전체 사용자 리뷰 171건으로 요약했어요\n\n### **지속력** 20% · 5건 (지금 판별한 숫자) · 언급 적음\n  - 👍 “밀착력이 있어서 좀 지워져도 아주 다지워지지는 않아 무너짐이 예쁩니다” (복합성 · 여름쿨 · ⭐5)\n  - 👎 “광나는 느낌이 아니라 그냥 유분감이 느껴져서 화장이 너무 잘 무너져요ㅠ” (⭐2)\n  - 👎 “그리고 정말 안예쁘게 무너집니당.” (민감성 · ⭐4)\n> 다른 기준: **보습** 87% · 47건 · 평균 90% · **발림성** 88% · 42건 · 평균 94% · **화장 궁합** 58% · 31건 · 평균 88% · **번들거림 없음** 16% · 19건 · 평균 73%\n> 숫자 = 그 기"
+  },
+  "second_built": null
+ }
+]

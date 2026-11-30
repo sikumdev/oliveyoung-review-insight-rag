@@ -1,0 +1,17 @@
+{
+ "name": "intake_agent2",
+ "script": "eval/intake_bench.py",
+ "args": [
+  "--path",
+  "agent"
+ ],
+ "usd": 0.11201,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 726323,
+   "output": 5108,
+   "usd": 0.11201
+  }
+ },
+ "error": null
+}
