@@ -303,6 +303,25 @@ def main():
     same = [x for x in ex if x.replace(" ", "") in tests]
     check("질문 해석 경계 예시가 시험 문항 표현과 같지 않음", ex and not same, {"예시": ex, "같은 것": same})
 
+    # 6-h. (11-30 olive_docs 결정 2) 겹침 검사를 정의 문장까지: NeedDef 설명 · 동의어 예시, rag/instant 판별 설명, data/relabel_v2 판별 설명
+    #   기준: 시험 질문(공백 뺌)과 6글자 이상 같은 조각. 겹침이 나오면 고치지 않고 목록만 보고 (사용자가 정함)
+    from graph.needs_lexicon import NEEDS
+    from rag.instant import ASPECT_DESC
+    from data.relabel_v2 import DESC as RDESC
+    qs = [t for c in json.load(open("eval/intake_cases.json")) for t in c["turns"]]
+    for f in ("eval/criteria_cases.json", "eval/heldout_cases.json", "eval/heldout_cases_v2.json", "eval/heldout_cases_v3_moisture.json"):
+        qs += [c["q"] for c in json.load(open(f))["cases"]]
+    qs = [q.replace(" ", "") for q in qs]
+
+    def ov6(text):
+        t = text.replace(" ", "")
+        return sorted({t[k:k + 6] for k in range(len(t) - 5) if any(t[k:k + 6] in q for q in qs)})
+    defs = {**{f"NeedDef {n.key} 설명": n.description for n in NEEDS}, **{f"NeedDef {n.key} 예시": n.examples for n in NEEDS},
+            **{f"instant {k}": v for k, v in ASPECT_DESC.items()}, **{f"relabel_v2 {k}": v for k, v in RDESC.items()}}
+    hits6 = {k: ov6(v) for k, v in defs.items() if ov6(v)}
+    check("보습 설명(바꾼 문장)이 시험 질문과 6글자 이상 겹치지 않음", not ov6(next(n.description for n in NEEDS if n.key == "보습")))
+    check("정의 문장 전체가 시험 질문과 6글자 이상 겹치지 않음 (실패면 목록만 보고 · 고치지 않음)", not hits6, hits6)
+
     # 7. 에이전트: 처음 보는 기준이면 계산 전에 알림 (한 턴에 한 번)
     from graph import agent_tools as A
     cond = {"needs_state": {"other_needs": ["완전처음시험", "향"], "needs_carried": False}}
