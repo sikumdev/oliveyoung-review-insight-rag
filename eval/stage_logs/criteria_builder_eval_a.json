@@ -1,0 +1,106 @@
+{
+ "model": "gpt-4o",
+ "total": {
+  "input": 2153,
+  "output": 95,
+  "calls": 2,
+  "usd": 0.00633
+ },
+ "items": [
+  {
+   "raw": "보습",
+   "usage": {
+    "input": 1076,
+    "output": 32,
+    "calls": 1,
+    "usd": 0.00301
+   },
+   "result": {
+    "raw": "보습",
+    "fixes": 0,
+    "history": [
+     {
+      "step": "draft",
+      "draft": {
+       "usable": false,
+       "same_as": "",
+       "name": "",
+       "pos_words": [],
+       "neg_words": [],
+       "exclude": [],
+       "desc_pos": "",
+       "desc_neg": "",
+       "desc_none": ""
+      }
+     },
+     {
+      "step": "check",
+      "flagged": [],
+      "hits": {}
+     }
+    ],
+    "prompt_ref": "langsmith:olyoung-criteria-draft:bc7108f9",
+    "status": "unknowable",
+    "name": "보습"
+   },
+   "score": {
+    "recall": 0.0,
+    "extra": null,
+    "ref_reviews": 2412,
+    "ai_reviews": 0,
+    "trap_words_first": 0,
+    "trap_words_final": 0,
+    "fixes": 0,
+    "status": "unknowable"
+   }
+  },
+  {
+   "raw": "발림성",
+   "usage": {
+    "input": 1077,
+    "output": 63,
+    "calls": 1,
+    "usd": 0.00332
+   },
+   "result": {
+    "raw": "발림성",
+    "fixes": 0,
+    "history": [
+     {
+      "step": "draft",
+      "draft": {
+       "usable": true,
+       "same_as": "흡수",
+       "name": "",
+       "pos_words": [],
+       "neg_words": [],
+       "exclude": [],
+       "desc_pos": "발림성이 좋다고 볼 리뷰",
+       "desc_neg": "발림성이 나쁘다고 볼 리뷰",
+       "desc_none": "발림성이 아닌데 단어만 겹치는 경우"
+      }
+     },
+     {
+      "step": "check",
+      "flagged": [],
+      "hits": {}
+     }
+    ],
+    "prompt_ref": "langsmith:olyoung-criteria-draft:bc7108f9",
+    "status": "failed",
+    "name": "발림성",
+    "dropped": []
+   },
+   "score": {
+    "recall": 0.0,
+    "extra": null,
+    "ref_reviews": 2333,
+    "ai_reviews": 0,
+    "trap_words_first": 0,
+    "trap_words_final": 0,
+    "fixes": 0,
+    "status": "failed"
+   }
+  }
+ ]
+}

@@ -117,17 +117,32 @@ def push_dataset():
     return {"dataset": DATASET_NAME, "id": str(ds.id), "created": True, "examples": len(DATASET)}
 
 
-def run(n: int):
-    """돈 듦 — 허락받은 뒤에만 (--yes)"""
+def run(n: int, limit_usd: float = 0.10):
+    """돈 듦 — 허락받은 뒤에만 (--yes). 실제 토큰을 세고, 누적 금액이 limit_usd를 넘으면 멈춤
+    크레딧 부족 · 429는 그 자리에서 멈춤 (예외를 그대로 올림)"""
+    from langchain_core.callbacks import get_usage_metadata_callback
     from graph import criteria_builder as B
-    out = []
+    from graph.llm import CRITERIA_MODEL
+    pin, pout = PRICE[CRITERIA_MODEL]
+    out, total = [], {"input": 0, "output": 0, "calls": 0, "usd": 0.0}
     for it in DATASET[:n]:
-        st = B.subgraph().invoke({"raw": it["raw"], "question": f"닥터지 {it['raw']} 어때?", "products": [],
-                                  "dry_run": True, "target": it["seven"] or it["raw"]})
+        with get_usage_metadata_callback() as cb:
+            st = B.subgraph().invoke({"raw": it["raw"], "question": f"닥터지 {it['raw']} 어때?", "products": [],
+                                      "dry_run": True, "target": it["seven"] or it["raw"]})
+        u = {"input": sum(v.get("input_tokens", 0) for v in cb.usage_metadata.values()),
+             "output": sum(v.get("output_tokens", 0) for v in cb.usage_metadata.values())}
+        u["calls"] = 1 + st["result"].get("fixes", 0)
+        u["usd"] = round(u["input"] / 1e6 * pin + u["output"] / 1e6 * pout, 5)
+        for k in total:
+            total[k] += u[k]
         res = st["result"]
-        out.append({"raw": it["raw"], "result": {k: v for k, v in res.items()}, "score": score(it, res)})
-        print(it["raw"], out[-1]["score"], flush=True)
-    return out
+        out.append({"raw": it["raw"], "usage": u, "result": res, "score": score(it, res)})
+        print(it["raw"], u, out[-1]["score"], flush=True)
+        if total["usd"] > limit_usd:
+            print(f"누적 ${total['usd']:.4f}가 한도 ${limit_usd}를 넘어 멈춤", flush=True)
+            break
+    total["usd"] = round(total["usd"], 5)
+    return {"model": CRITERIA_MODEL, "total": total, "items": out}
 
 
 if __name__ == "__main__":
