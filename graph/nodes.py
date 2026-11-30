@@ -162,8 +162,9 @@ def intake_node(state: GraphState) -> dict:
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,
         "skin_tone":          skin_tone,
-        "products_mentioned": named or _products_with_scan([p for p in result.products_mentioned if not is_reference_name(p)],
-                                                           current_text, query_type),
+        "products_mentioned": named or _products_with_scan(
+            _fix_llm_product_names([p for p in result.products_mentioned if not is_reference_name(p)], current_text),
+            current_text, query_type),
         "resolved_map":       {},
         "resolve_notices":    [],
         "last_query_type":    state.get("query_type", ""),
@@ -171,6 +172,23 @@ def intake_node(state: GraphState) -> dict:
         "review_insights":    {},
         "rewritten_question": result.rewritten_question,
     }
+
+
+def _fix_llm_product_names(names: list[str], text: str) -> list[str]:
+    """
+    AI가 뽑은 제품 이름이 30개 제품으로 안 정해지는데, 코드가 질문에서 찾은 제품 이름(names_in_text)을 품고 있으면
+    그 코드 이름으로 바꿈 (11-30: "닥터지 커버"처럼 항목까지 붙여 와 "30개 제품에 없어요"로 끝나던 것)
+    """
+    from rag.products import resolve_product
+    from graph.agent_tools import names_in_text
+    code = [x["query"] for x in names_in_text(text)]
+    out = []
+    for p in names:
+        if resolve_product(p)["status"] in ("ok", "ambiguous"):
+            out.append(p); continue
+        hit = next((c for c in code if compact_name(c) and compact_name(c) in compact_name(p)), None)
+        out.append(hit or p)
+    return list(dict.fromkeys(out))
 
 
 def _products_with_scan(names: list[str], text: str, query_type: str) -> list[str]:

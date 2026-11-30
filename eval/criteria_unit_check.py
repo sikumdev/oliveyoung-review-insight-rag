@@ -244,7 +244,10 @@ def main():
                                                          asked_terms=["시험항목"])[2] == ["시험항목"]),
           "AI가 제품 이름을 비워도 제품 이름 속 낱말은 기준이 아님": ("톤업" not in refine_needs([], [], [], "달바 퍼플 톤업 선크림 시험항목 어때?",
                                                                       [], asked_terms=["시험항목"])[2])}
-    check("물은 표현 전부: 7개 / 기타 / 근거 검사 / 제품 · 피부 거름 (8경우)", all(rn.values()), rn)
+    rn["요청하는 말만('어때')은 항목 아님"] = refine_needs([], [], ["어때"], "A 시험항목 어때?", [], asked_terms=["어때"])[2] == []
+    from graph.nodes import _fix_llm_product_names
+    rn["AI 제품 이름이 안 정해지면 코드가 찾은 이름으로"] = _fix_llm_product_names(["닥터지 시험항목"], "닥터지 시험항목 어때?") == ["닥터지"]
+    check("물은 표현 전부: 7개 / 기타 / 근거 검사 / 제품 · 피부 · 요청어 거름 (10경우)", all(rn.values()), rn)
 
     # 6-d. 기준 지우기(retire) → 다시 만들면 버전이 올라 이전 판별 라벨을 쓰지 않음
     B.draft_llm, B.fix_llm = fake_draft(draft(name="지움시험", pos_words=["지움시험좋"], neg_words=["지움시험별로"])), fake_fix([])

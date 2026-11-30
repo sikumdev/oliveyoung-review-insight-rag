@@ -173,7 +173,8 @@ def refine_needs(
     # ⑤ 물은 표현 전부 다루기 (11-30): 7개 · 기타 어디에도 안 들어간 표현은 기타로 (버리지 않음)
     for t in asked_terms or []:
         ct = compact((t or "").replace("선크림", ""))
-        if not ct or ct not in compact(current_text) or is_skin_word_only(t) or _is_product_name(t, products):
+        if not ct or ct not in compact(current_text) or is_skin_word_only(t) or _is_product_name(t, products) \
+                or REQUEST_ONLY.match(ct):
             continue          # 근거 검사: 이번 말에 글자 그대로 없거나, 피부 · 제품 이름이면 항목이 아님
         t_hits = find_hits(t, blank=products)
         if any(h.kind == "need" for h in t_hits):
@@ -197,7 +198,7 @@ def refine_needs(
     final_others = []
     for o in others:
         c = compact(o.replace("선크림", ""))
-        if not c or is_skin_word_only(o) or c in ("모름", "몰라", "없음", "상관없음"):
+        if not c or is_skin_word_only(o) or c in ("모름", "몰라", "없음", "상관없음") or REQUEST_ONLY.match(c):
             continue
         if any(c in compact(q) or compact(q) in c for q in accepted_quotes):
             continue
@@ -222,6 +223,11 @@ def _is_product_name(t: str, products: list[str] | None) -> bool:
     """코드가 찾은 제품 이름(의 일부)이면 항목이 아님"""
     c = compact(t)
     return any(c and c in compact(p) for p in products or [])
+
+
+# 요청하는 말만으로 된 표현은 항목이 아님 (11-30: AI가 '어때'를 기타 기준으로 넘긴 경우) — 질문 끝말 규칙, 특정 문항 단어 아님
+import re as _re_req
+REQUEST_ONLY = _re_req.compile(r"^(어때|어떄|어떤지|어떻게|어떤가|추천|비교|알려|궁금|괜찮아|있어|돼|되나|좋아)(요|줘|해줘|해|나|니)?$")
 
 
 CLEAR_WORDS = ("상관없", "기준없이", "기준없는", "전체적으로", "아무거나", "조건없이")
