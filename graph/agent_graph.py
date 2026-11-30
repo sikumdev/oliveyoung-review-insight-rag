@@ -533,10 +533,15 @@ class AssembleMiddleware(AgentMiddleware):
                 sugg += b.get("data", {}).get("suggest", []) or []
             meta["suggest"] = list(dict.fromkeys(sugg))[:4]
         from graph.events import emit
-        if meta["kind"] == "answer" and wants_recommend(str(_user_now(msgs))) and not _non_sunscreen(str(_user_now(msgs))):
-            closing = (NO_RECOMMEND_MESSAGE + " " + closing).strip()   # 화면: 마무리 문장 자리에 추천 안내
+        # 12-01 사용자 결정: 추천 안내(코드 글)와 AI 마무리 문장을 한 말풍선에 섞지 않음 → notice로 따로 보냄
+        notice = NO_RECOMMEND_MESSAGE if meta["kind"] == "answer" and wants_recommend(str(_user_now(msgs))) \
+            and not _non_sunscreen(str(_user_now(msgs))) else ""
+        text = NO_RECOMMEND_MESSAGE if meta["kind"] == "no_recommend" else OUT_OF_SCOPE_MESSAGE if meta["kind"] == "notool" \
+            else (final if meta["kind"] == "notool_explain" else (closing if meta["kind"] == "answer" else ""))
+        # ai: 이 글을 AI(에이전트 LLM)가 썼는지 — 마무리 문장 · 도구 없이 앞 답을 설명한 글. 화면이 'AI 작성' 표시를 붙임 (글이 비면 안 붙임)
+        ai = meta["kind"] in ("answer", "notool_explain") and bool(text.strip())
         emit({"type": "final", "kind": {"notool_explain": "answer", "no_recommend": "notool"}.get(meta["kind"], meta["kind"]),
-              "text": NO_RECOMMEND_MESSAGE if meta["kind"] == "no_recommend" else OUT_OF_SCOPE_MESSAGE if meta["kind"] == "notool" else (final if meta["kind"] == "notool_explain" else (closing if meta["kind"] == "answer" else "")),
+              "text": text, "ai": ai, "notice": notice,
               "question": meta.get("question", ""), "choices": meta.get("choices", []), "suggest": meta.get("suggest", [])})
         new = AIMessage(content=final, id=last.id)
         return {"messages": removes + [new], "answer_meta": meta}

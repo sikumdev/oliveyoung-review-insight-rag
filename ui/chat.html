@@ -19,8 +19,10 @@
 .oy { --oy:#7ac142; --oy-deep:#4f9a1e; --oy-chip:#e3f3d8; --star:#f04452; --good:#0c8f68; --good-soft:#e6f6f0; --bad:#e5484d; --bad-soft:#fdeeee;
       --gray:#f2f4f6; --line:#e5e8eb; --muted:#8b95a1; --faint:#b0b8c1; --body:#4e5968; --ink:#191f28; }
 .oy.card { background:#fff; border-radius:20px; padding:0; overflow:hidden; }
-.oy .src { display:inline-block; font-size:10.5px; font-weight:600; color:var(--muted); background:var(--gray); border-radius:4px; padding:1px 6px; white-space:nowrap; vertical-align:1px; }
-.oy .src.ai { color:var(--oy-deep); background:var(--oy-chip); }
+.oy .src, .say .src { display:inline-block; font-size:10.5px; font-weight:600; color:var(--muted); background:var(--gray); border-radius:4px; padding:1px 6px; white-space:nowrap; vertical-align:1px; }
+.oy .src.ai, .say .src.ai { color:var(--oy-deep); background:var(--oy-chip); }
+.say .src { --oy-deep:#4f9a1e; --oy-chip:#e3f3d8; --gray:#f2f4f6; }   /* .oy 밖이라 같은 색 값을 여기서도 씀 */
+.say .sub { margin-top:4px; }   /* 12-01: 말풍선 속 AI 글 아래 'AI 작성' (비교 카드와 같은 부품) */
 .oy .lb { display:inline-block; font-size:11.5px; font-weight:600; color:var(--body); background:var(--gray); border-radius:4px; padding:3px 7px; white-space:nowrap; }
 .oy .badge { flex:none; display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--oy); color:#fff; font-size:9.5px; font-weight:800; }
 .oy .g { color:var(--good); } .oy .b { color:var(--bad); }
@@ -488,9 +490,12 @@ function finalEvent(ctx, ev) {
       chips(ctx.stack, null, ev.choices, send);
       if (assistant === 'oliveyoung_chatbot') waiting = true;
     } else {
+      // 12-01: 추천 안내(코드 글)는 따로 말풍선, AI가 쓴 글(ev.ai)에는 비교 카드와 같은 'AI 작성' 표시
+      if (ev.notice) { const nb = el('div', 'say enter', esc(ev.notice)); if (ctx.stream) ctx.stream.before(nb); else ctx.stack.append(nb); }
+      const aiTag = ev.ai ? '<div class="sub"><span class="src ai">AI 작성</span></div>' : '';
       if (ev.text) {
-        if (ctx.stream) { ctx.stream.textContent = ev.text; ctx.stream.classList.remove('caret'); }
-        else ctx.stack.append(el('div', 'say enter', esc(ev.text)));
+        if (ctx.stream) { ctx.stream.innerHTML = esc(ev.text) + aiTag; ctx.stream.classList.remove('caret'); }
+        else ctx.stack.append(el('div', 'say enter', esc(ev.text) + aiTag));
       } else if (ctx.stream) { ctx.stream.remove(); }
       chips(ctx.stack, '이어서 해볼 수 있어요', (ev.suggest || []).slice(0, 2), send);
     }

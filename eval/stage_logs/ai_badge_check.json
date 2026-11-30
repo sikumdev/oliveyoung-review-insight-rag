@@ -1,0 +1,125 @@
+{
+ "results": [
+  {
+   "name": "B 마무리 문장: ai=True · 코드 안내 없음",
+   "ok": true,
+   "detail": {
+    "type": "final",
+    "kind": "answer",
+    "text": "다른 제품과 나란히 비교해 볼 수도 있어요.",
+    "ai": true,
+    "notice": "",
+    "question": "",
+    "choices": [],
+    "suggest": [
+     "닥터지 그린 마일드 업 선 플러스랑 다른 제품 비교해줘"
+    ]
+   }
+  },
+  {
+   "name": "B 추천 안내는 notice로 따로, text는 AI 문장만",
+   "ok": true,
+   "detail": {
+    "type": "final",
+    "kind": "answer",
+    "text": "다른 제품과 나란히 비교해 볼 수도 있어요.",
+    "ai": true,
+    "notice": "추천은 하지 않아요. 제품을 말해 주시면 리뷰 평가를 요약하거나, 두 제품을 비교해 드려요.",
+    "question": "",
+    "choices": [],
+    "suggest": [
+     "닥터지 그린 마일드 업 선 플러스랑 다른 제품 비교해줘"
+    ]
+   }
+  },
+  {
+   "name": "B AI 문장이 비면 표시 없음 (ai=False)",
+   "ok": true,
+   "detail": {
+    "type": "final",
+    "kind": "answer",
+    "text": "",
+    "ai": false,
+    "notice": "",
+    "question": "",
+    "choices": [],
+    "suggest": [
+     "닥터지 그린 마일드 업 선 플러스랑 다른 제품 비교해줘"
+    ]
+   }
+  },
+  {
+   "name": "C 도구 없이 앞 답 설명: ai=True",
+   "ok": true,
+   "detail": {
+    "type": "final",
+    "kind": "answer",
+    "text": "앞에서 말한 칭찬 비율은 그 기준을 말한 리뷰 중 칭찬한 리뷰의 비율이에요.",
+    "ai": true,
+    "notice": "",
+    "question": "",
+    "choices": [],
+    "suggest": []
+   }
+  },
+  {
+   "name": "코드 글(범위 밖 안내)은 ai=False",
+   "ok": true,
+   "detail": {
+    "type": "final",
+    "kind": "notool",
+    "text": "저는 올리브영 선크림 30개의 리뷰를 바탕으로 제품 평가 요약 · 비교만 도와드려요.",
+    "ai": false,
+    "notice": "",
+    "question": "",
+    "choices": [],
+    "suggest": [
+     "닥터지 그린 마일드 업 선 백탁 어때?",
+     "라운드랩 수분 선크림 어때?",
+     "닥터지랑 구달 비교해줘"
+    ]
+   }
+  },
+  {
+   "name": "A 워크플로 final 글에 conclusion 없음",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "finals": {
+  "B": {
+   "type": "final",
+   "kind": "answer",
+   "text": "다른 제품과 나란히 비교해 볼 수도 있어요.",
+   "ai": true,
+   "notice": "",
+   "question": "",
+   "choices": [],
+   "suggest": [
+    "닥터지 그린 마일드 업 선 플러스랑 다른 제품 비교해줘"
+   ]
+  },
+  "B_notice": {
+   "type": "final",
+   "kind": "answer",
+   "text": "다른 제품과 나란히 비교해 볼 수도 있어요.",
+   "ai": true,
+   "notice": "추천은 하지 않아요. 제품을 말해 주시면 리뷰 평가를 요약하거나, 두 제품을 비교해 드려요.",
+   "question": "",
+   "choices": [],
+   "suggest": [
+    "닥터지 그린 마일드 업 선 플러스랑 다른 제품 비교해줘"
+   ]
+  },
+  "C": {
+   "type": "final",
+   "kind": "answer",
+   "text": "앞에서 말한 칭찬 비율은 그 기준을 말한 리뷰 중 칭찬한 리뷰의 비율이에요.",
+   "ai": true,
+   "notice": "",
+   "question": "",
+   "choices": [],
+   "suggest": []
+  }
+ }
+}

@@ -726,7 +726,8 @@ def finish_node(state: GraphState) -> dict:
     from graph.events import emit
     emit({"type": "block", "id": 1, "tool": data.get("tool"), "markdown": r.get("markdown", ""),
           "data": {k: v for k, v in data.items() if k != "docs"}, "notices": r.get("notices", [])})
-    emit({"type": "final", "kind": "answer", "text": data.get("closing") or data.get("conclusion") or "",
+    # 12-01 사용자 결정: 비교 한 줄 결론(AI)은 카드에 'AI 작성' 표시와 함께 있으므로 말풍선으로 다시 내지 않음
+    emit({"type": "final", "kind": "answer", "text": data.get("closing") or "",
           "suggest": data.get("suggest", [])})
     update = {"messages": [AIMessage(content=answer)], "skin_type_note": ""}
     last = dict(state.get("last_results") or {})

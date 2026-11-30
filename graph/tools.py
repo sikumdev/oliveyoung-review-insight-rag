@@ -444,6 +444,7 @@ def recommend(
         it["quote_rejected"] = bool(t and t.quote and not it["quote"])
         it["quote_raw"] = t.quote if t else ""     # 확인용 (화면에는 안 씀)
         # 기준 내용이 리뷰에 없으면 LLM이 비워 둔다 → 그 줄을 비움 (지어낸 설명으로 채우지 않음)
+        # TODO(12-01): 추천을 다시 켜면 one_line · closing(AI 글)에 비교 카드의 .aib · .src.ai 'AI 작성' 표시 부품을 붙일 것
         it["one_line"] = t.one_line if t else "리뷰 요약을 만들지 못했어요"
         it["pros"] = t.pros if t else "리뷰에서 자주 나온 장점을 정리하지 못했어요."
         if t and crit_words and not it["quote"]:
