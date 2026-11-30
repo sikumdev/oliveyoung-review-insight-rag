@@ -15,6 +15,58 @@
 .err { color: #c2410c; }
 .metric small { display: block; font-size: 11px; color: var(--orange); }
 .md { white-space: pre-wrap; font-size: 14px; color: var(--body); }
+/* 11-30 확정 디자인 '최종 6안 3번(올영 강하게)' — 물은 기준이 있는 요약 카드 (_mockups/선크림-채팅화면-최종6안.html의 .d3 규칙을 .oy 아래로) */
+.oy { --oy:#7ac142; --oy-deep:#4f9a1e; --oy-chip:#e3f3d8; --star:#f04452; --good:#0c8f68; --good-soft:#e6f6f0; --bad:#e5484d; --bad-soft:#fdeeee;
+      --gray:#f2f4f6; --line:#e5e8eb; --muted:#8b95a1; --faint:#b0b8c1; --body:#4e5968; --ink:#191f28; }
+.oy.card { background:#fff; border-radius:20px; padding:0; overflow:hidden; }
+.oy .src { display:inline-block; font-size:10.5px; font-weight:600; color:var(--muted); background:var(--gray); border-radius:4px; padding:1px 6px; white-space:nowrap; vertical-align:1px; }
+.oy .src.ai { color:var(--oy-deep); background:var(--oy-chip); }
+.oy .lb { display:inline-block; font-size:11.5px; font-weight:600; color:var(--body); background:var(--gray); border-radius:4px; padding:3px 7px; white-space:nowrap; }
+.oy .badge { flex:none; display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--oy); color:#fff; font-size:9.5px; font-weight:800; }
+.oy .g { color:var(--good); } .oy .b { color:var(--bad); }
+.oy .vd { display:inline-block; font-size:11px; font-weight:700; border-radius:4px; padding:3px 6px; white-space:nowrap; }
+.oy .vd.g { background:var(--good-soft); } .oy .vd.b { background:var(--bad-soft); }
+.oy .more { margin:14px auto 0; display:flex; justify-content:center; align-items:center; gap:6px; width:max-content; font:inherit; font-size:13px; font-weight:600; color:var(--body); background:#fff; border:1px solid var(--line); border-radius:999px; padding:9px 18px; cursor:pointer; }
+.oy .more::after { content:""; width:6px; height:6px; border-right:1.6px solid var(--muted); border-bottom:1.6px solid var(--muted); transform:rotate(45deg); margin-top:-3px; }
+.oy .more.fold::after { transform:rotate(-135deg); margin-top:3px; }
+.oy .oyh { display:flex; gap:16px; align-items:center; padding:16px 16px 14px; border-bottom:8px solid var(--gray); }
+.oy .oyh .score { text-align:center; flex:none; width:92px; }
+.oy .oyh .score .st { display:flex; align-items:center; justify-content:center; gap:4px; }
+.oy .oyh .score .st span { color:var(--star); font-size:24px; line-height:1; }
+.oy .oyh .score .st b { font-size:28px; font-weight:800; line-height:1; }
+.oy .oyh .score small { display:block; font-size:11.5px; color:var(--muted); margin-top:5px; }
+.oy .oyh .pn { font-size:14px; font-weight:700; line-height:1.4; margin:0 0 5px; word-break:keep-all; }
+.oy .in { padding:14px 16px 16px; }
+.oy .crit { display:flex; justify-content:space-between; align-items:center; margin:0 0 2px; }
+.oy .crit + .crit, .oy .lr + .crit { margin-top:12px; }
+.oy .crit b { font-size:15px; }
+.oy .lr { display:flex; align-items:center; gap:8px; font-size:13.5px; padding:6px 0; }
+.oy .lr .lb { width:64px; text-align:center; font-size:12px; padding:5px 0; }
+.oy .lr .tx { font-weight:700; }
+.oy .lr .dot { flex:1; border-top:1px dashed #d9dde1; }
+.oy .lr .pc { font-weight:800; width:40px; text-align:right; }
+.oy .lr .cn { font-size:11.5px; color:var(--muted); width:34px; text-align:right; }
+.oy .rare { font-size:13px; color:var(--body); padding:6px 0; }
+.oy .aib { background:linear-gradient(135deg,#eef8f0,#f4fbf1); border-radius:14px; padding:12px 14px; margin-top:10px; }
+.oy .aib .t { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:800; line-height:1.45; word-break:keep-all; }
+.oy .aib .sub { margin:4px 0 0 29px; }
+.oy .sec { display:flex; align-items:center; gap:6px; font-size:15px; font-weight:800; margin:16px 0 4px; }
+.oy .rv { padding:12px 0; border-top:1px solid var(--line); }
+.oy .sec + .rv { border-top:none; }
+.oy .rv .h { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+.oy .rv .h .m { font-size:11.5px; color:var(--faint); }
+.oy .rv .h .st5 { font-size:11.5px; color:var(--muted); margin-left:auto; }
+.oy .rv .h .st5 span { color:var(--star); }
+.oy .rv p { margin:0; font-size:13.5px; color:var(--ink); line-height:1.45; word-break:keep-all; }
+.oy .aiul { background:linear-gradient(135deg,#eef8f0,#f4fbf1); border-radius:14px; padding:4px 14px 12px; }
+.oy .aiul h5 { margin:10px 0 3px; font-size:12px; } .oy .aiul h5.gd { color:var(--oy-deep); } .oy .aiul h5.bd { color:var(--bad); }
+.oy .aiul ul { margin:0; padding-left:16px; font-size:13px; color:var(--body); line-height:1.6; word-break:keep-all; }
+.oy .lr2 { display:flex; align-items:center; gap:8px; font-size:13px; padding:6px 0; }
+.oy .lr2 .lb { width:58px; text-align:center; padding:5px 0; }
+.oy .lr2 .tx { font-weight:700; width:70px; }
+.oy .lr2 .dot { flex:1; border-top:1px dashed #d9dde1; }
+.oy .lr2 .bd { font-size:12px; color:var(--muted); width:104px; text-align:right; white-space:nowrap; }
+.oy [hidden] { display:none !important; }
 </style>
 </head>
 <body>
@@ -41,7 +93,7 @@
       </button>
     </form>
   </div>
-  <p class="foot" id="foot">숫자 · 순위 · 판정은 코드가 리뷰 데이터로 계산하고, 설명 문장은 LLM이 써요</p>
+  <p class="foot" id="foot">숫자 · 판정은 코드가 리뷰 데이터로 계산하고, 설명 문장은 AI가 써요</p>
 </div>
 
 <script>
@@ -176,8 +228,57 @@ function evLine(it, lab) {
   const tail = [it.who, it.score != null ? `⭐${it.score}` : ''].filter(Boolean).join(' · ');
   return `<li class="ev"><span class="evm ${cls}">${word}</span><span class="evq">${lab ? `<b>${esc(lab)}</b> ` : ''}“${esc(it.quote || '(기준 문장을 찾지 못한 리뷰)')}”${tail ? `<cite>${esc(tail)}</cite>` : ''}</span></li>`;
 }
+/* 물은 기준이 있는 요약 (11-30 확정 디자인 3번) — 칭찬 · 불만 줄 → AI 총평 → 칭찬 1 · 불만 1 → 자세히 보기 */
+// 칭찬 · 불만 말: 기준 이름이 '…없음'이면 '… 없어요 / … 있어요', 그 밖은 '… 좋아요 / … 아쉬워요' (기준 이름에서 만드는 일반 규칙)
+const baseOf = (label) => label.replace(/\s*없음$/, '');
+const goodText = (label) => /없음$/.test(label) ? `${baseOf(label)} 없어요` : `${label} 좋아요`;
+const badText = (label) => /없음$/.test(label) ? `${baseOf(label)} 있어요` : `${label} 아쉬워요`;
+const TUBE = '<svg width="20" height="34" viewBox="0 0 34 58" aria-hidden="true"><path d="M5 3h24l-2 40H7z" fill="#fff" stroke="#d1d6db" stroke-width="1.4" stroke-linejoin="round"/><rect x="9" y="20" width="16" height="4" rx="2" fill="#bfe3a4"/><rect x="9" y="27" width="11" height="2.5" rx="1.25" fill="#e5e8eb"/><rect x="9" y="43" width="16" height="12" rx="3" fill="#d1d6db"/></svg>';
+function rvItem(it, label) {
+  const good = it.sentiment === 'positive', bad = it.sentiment === 'negative';
+  const vd = good ? `<span class="vd g">${esc(baseOf(label))} 칭찬</span>` : bad ? `<span class="vd b">${esc(baseOf(label))} 불만</span>` : `<span class="lb">${esc(baseOf(label))} 언급</span>`;
+  const star = it.score != null ? `<span class="st5"><span>★</span> 별점 ${esc(it.score)}</span>` : '';
+  return `<div class="rv"><div class="h">${vd}<span class="m">${esc(it.who || '')}</span>${star}</div><p>“${esc(it.quote || '(기준 문장을 찾지 못한 리뷰)')}”</p></div>`;
+}
+function askedCard(d, asked, byKey) {
+  const head = `<div class="oyh"><div class="score"><div class="st"><span>★</span><b>${esc(d.rating ?? '–')}</b></div>
+      <small>리뷰 ${(d.review_count || 0).toLocaleString()}개</small><span class="src" style="margin-top:4px">올영 전체</span></div>
+      <div><p class="pn">${TUBE} ${esc(d.name)}</p></div></div>`;
+  const crit = asked.map(m => {
+    const top = `<div class="crit"><b>${esc(m.label)}</b><span class="src">리뷰 ${(d.analyzed || 0).toLocaleString()}건 분석 · 언급 ${m.mention}건</span></div>`;
+    if (m.pct == null) return top + `<div class="rare">${m.mention ? `언급이 ${m.mention}건뿐이라 숫자를 내지 않았어요` : '이 기준을 말한 리뷰를 찾지 못했어요'}</div>`;
+    return top + `<div class="lr"><span class="lb">칭찬</span><span class="tx g">${esc(goodText(m.label))}</span><span class="dot"></span><span class="cn">${m.pos_n ?? ''}건</span><span class="pc g">${m.pct}%</span></div>
+      <div class="lr"><span class="lb">불만</span><span class="tx b">${esc(badText(m.label))}</span><span class="dot"></span><span class="cn">${m.neg_n ?? ''}건</span><span class="pc b">${m.neg_pct ?? (100 - m.pct)}%</span></div>`;
+  }).join('');
+  const ai = d.overall ? `<div class="aib"><div class="t"><span class="badge">AI</span>${esc(d.overall)}</div><div class="sub"><span class="src ai">AI 작성</span></div></div>` : '';
+  // 물은 기준의 근거 리뷰: 처음엔 칭찬 1 · 불만 1, 펼치면 전부
+  const evs = asked.flatMap(m => { const r = byKey[m.need]; return r ? [...r.visible, ...r.more].map(it => [it, m.label]) : []; });
+  const first = [evs.find(([it]) => it.sentiment === 'positive'), evs.find(([it]) => it.sentiment === 'negative')].filter(Boolean);
+  const firstHtml = (first.length ? first : evs.slice(0, 2)).map(([it, l]) => rvItem(it, l)).join('');
+  const aiul = (d.pros && d.pros.length) || (d.cons && d.cons.length)
+    ? `<div class="sec">AI 리뷰 요약</div><div class="aiul">${d.pros && d.pros.length ? `<h5 class="gd">좋은 점</h5><ul>${d.pros.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${d.cons && d.cons.length ? `<h5 class="bd">아쉬운 점</h5><ul>${d.cons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>` : '';
+  const askedKeys = new Set(asked.map(m => m.need));
+  const others = (d.stats || []).filter(m => !askedKeys.has(m.need) && m.pct != null).slice(0, 4)
+    .map(m => `<div class="lr2"><span class="lb">${esc(m.label)}</span><span class="tx">칭찬 ${m.pct}%</span><span class="dot"></span><span class="bd">칭찬 ${m.pos_n ?? '–'} · 불만 ${m.neg_n ?? '–'}</span></div>`).join('');
+  const detail = `<div class="detail" hidden>${aiul}${evs.length ? `<div class="sec">근거 리뷰 ${evs.length}</div>${evs.map(([it, l]) => rvItem(it, l)).join('')}` : ''}${others ? `<div class="sec">기준별 칭찬 비율</div>${others}` : ''}<button class="more fold" type="button" data-fold>접기</button></div>`;
+  const shortEv = first.length || evs.length ? `<div class="sec">근거 리뷰</div><div class="short">${firstHtml}</div>` : '';
+  return `<div class="oy card">${head}<div class="in">${crit}${ai}${shortEv}<button class="more" type="button" data-open>자세히 보기</button>${detail}</div></div>`;
+}
+// 자세히 보기 · 접기 (펼치면 짧은 근거 리뷰는 숨기고 전체 근거 리뷰를 보임)
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.oy [data-open], .oy [data-fold]'); if (!b) return;
+  const card = b.closest('.oy'), open = b.hasAttribute('data-open');
+  card.querySelector('.detail').hidden = !open; card.querySelector('[data-open]').hidden = open;
+  const sh = card.querySelector('.short'); if (sh) { sh.hidden = open; sh.previousElementSibling.hidden = open; }
+});
 function sumCard(d) {
   const ev = d.evidence || { mode: 'default', rows: [], low: { visible: [], more: [] } };
+  {   // 11-30: 물은 기준이 있으면 확정 디자인 3번
+    const byKey0 = Object.fromEntries((ev.rows || []).map(r => [r.key, r]));
+    const focus = new Set(d.focus || []);
+    const asked = (d.stats || []).filter(m => focus.has(m.need));
+    if (ev.mode === 'asked' && asked.length) return askedCard(d, asked, byKey0);
+  }
   const byKey = Object.fromEntries((ev.rows || []).map(r => [r.key, r]));
   const all = d.stats || [];
   const shown = ev.mode === 'asked'
@@ -186,9 +287,9 @@ function sumCard(d) {
   const rows = shown.map(m => {
     const r = byKey[m.need];
     const evs = r ? r.visible.map(it => evLine(it)).join('') : '';
-    // 표시 2종 (11-30): 7개 = 미리 센 숫자 · 30개 평균 / 그 밖 = 지금 판별한 숫자 (+ AI가 정한 기준)
+    // 표시 2종 (11-30): 7개 = 미리 센 숫자 / 그 밖 = 지금 판별한 숫자 (+ AI가 정한 기준)
     const basis = m.instant ? `지금 판별한 숫자${m.ai ? ' · AI가 정한 기준' : ''}` : '미리 센 숫자';
-    const avg = m.avg_pct != null ? ` · 평균 ${m.avg_pct}%` : '';
+    const avg = '';   // 11-30: 30개 평균 표시는 뺌 (판정 계산은 그대로)
     return `<div class="srow"><div class="stat"><b>${pct(m)}</b><span>${esc(m.label)} · ${m.mention}건${avg}</span><small class="basis">${basis}</small></div>${evs ? `<ul class="evs">${evs}</ul>` : ''}</div>`;
   }).join('');
   const low = (ev.low && ev.low.visible.length)
@@ -213,7 +314,7 @@ function blockEvent(ctx, ev) {
     else if (d.tool === 'compare') html = cmpCard(d);
     else if (d.tool === 'summarize') html = sumCard(d);
     else html = `<div class="md">${esc((ev.markdown || '').replace(/^>\s*ℹ️\s*/gm, ''))}</div>`;
-    const b = el('section', 'block enter', html); ctx.stack.append(b); bottom();
+    const b = el('section', html.startsWith('<div class="oy card">') ? 'enter' : 'block enter', html); ctx.stack.append(b); bottom();
     await sleep(60); b.querySelectorAll('.bar em').forEach(e => { e.style.width = e.dataset.w; });
     ctx.blocks++;
   });
@@ -230,7 +331,7 @@ function finalEvent(ctx, ev) {
     closeCard(ctx);
     if (ev.kind === 'notool') {
       ctx.stack.append(el('div', 'notool enter', '도구를 쓰지 않았어요'));
-      ctx.stack.append(el('div', 'say enter', esc(ev.text).replace('추천 · 제품 평가 요약 · 비교', '<b>추천 · 제품 평가 요약 · 비교</b>')));
+      ctx.stack.append(el('div', 'say enter', esc(ev.text).replace('제품 평가 요약 · 비교', '<b>제품 평가 요약 · 비교</b>')));
       chips(ctx.stack, '이렇게 물어보세요', ev.suggest, send);
     } else if (ev.kind === 'ask') {
       ctx.stack.append(el('div', 'say enter', esc(ev.question)));
@@ -327,8 +428,8 @@ document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click'
 $('#newchat').addEventListener('click', () => { if (!busy) newThread(); });
 newThread().then(() => {
   const s = botStart();
-  s.append(el('div', 'say enter', '선크림 추천 · 제품 평가 요약 · 비교를 도와드려요.'));
-  chips(s, '이렇게 물어보세요', ['지성인데 백탁 없는 거 추천해줘', '라운드랩 수분 선크림 어때?', '닥터지랑 구달 비교해줘'], send);
+  s.append(el('div', 'say enter', '선크림 제품 평가 요약 · 두 제품 비교를 도와드려요.'));
+  chips(s, '이렇게 물어보세요', ['닥터지 백탁 어때?', '라운드랩 수분 선크림 어때?', '닥터지랑 구달 비교해줘'], send);
 });
 </script>
 </body>
