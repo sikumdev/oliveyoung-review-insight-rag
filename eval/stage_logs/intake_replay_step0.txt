@@ -1,0 +1,6 @@
+[A] v31_heldout_phrasing_v2_workfl P04  key_needs=['보습'] | old=[],[] -> new=['보습'],[] quotes=['입가가 바싹 말라']
+[A] v31_heldout_phrasing_v2_workfl P06  key_needs=['발림성'] | old=[],[] -> new=['발림성'],[] quotes=['빡빡하게 끌려']
+[A] v31_heldout_phrasing_v2_agent  P04  key_needs=['보습'] | old=[],[] -> new=['보습'],[] quotes=['입가가 바싹 말라']
+[B] v31_heldout_phrasing_v2_workfl P04  key_needs=['보습'] | old=[],[] -> new=['보습'],[] quotes=['입가가 바싹 말라']
+cases per mode: 180 errors: 0
+old replay mismatch vs stored: 3 [('v31_dev_intake_workflow', 'T04'), ('v31_dev_phrasing_agent', 'Q12'), ('v31_heldout_phrasing_v2_agent', 'P13')]

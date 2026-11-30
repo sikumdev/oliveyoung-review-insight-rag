@@ -1,6 +1,21 @@
 {
  "results": [
   {
+   "name": "0단계 활용형 맞춤 align_term (9경우)",
+   "ok": true,
+   "detail": {
+    "AI 말끝 2글자 다름 → 원문 구간": true,
+    "AI 존댓말 말끝 3글자 → 원문 구간": true,
+    "AI 말끝 4글자 이상은 버림": true,
+    "원문 말끝 3글자 이상은 버림": true,
+    "공통 구간이 AI 표현 맨 앞이 아니면 버림 (지어낸 말)": true,
+    "공통 구간 3글자 미만은 버림": true,
+    "말끝이 두 낱말에 걸치면 버림": true,
+    "refine_needs: 맞춘 원문 구간을 근거로, 고른 기준대로": true,
+    "refine_needs: 지어낸 말은 여전히 버림": true
+   }
+  },
+  {
    "name": "질문 해석 v3.1 · v2.1 스키마 스냅샷 · strict · 원본 기록 (6경우)",
    "ok": true,
    "detail": {

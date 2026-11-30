@@ -41,6 +41,67 @@ def compact(text: str) -> str:
     return "".join(ch for ch in (text or "") if ch.isalnum())
 
 
+ALIGN_MIN_STEM = 3        # 공통 구간(어간 쪽) 최소 글자 수
+ALIGN_TERM_TAIL = 3       # AI 쪽 말끝 최대 글자 수 (존댓말 '리나요'까지)
+ALIGN_TEXT_TAIL = 2       # 원문 쪽 말끝 최대 글자 수
+
+
+def _hangul(s: str) -> bool:
+    return bool(s) and all("가" <= ch <= "힣" for ch in s)
+
+
+def align_term(term: str, text: str) -> str:
+    """AI가 활용형을 바꿔 적은 물은 표현 → 질문 원문 구간 (12-01 0단계, 사용자 결정 A안). 맞지 않으면 ''
+      예: '입가가 바싹 마르' ↔ 원문 '입가가 바싹 말라?' → '입가가 바싹 말라' / '빡빡하게 끌리나요' ↔ '빡빡하게 끌려?' → '빡빡하게 끌려'
+      받는 조건 (아무 부분 문자열이나 받지 않음)
+        - 원문과 가장 긴 공통 구간(공백 · 문장부호 무시)이 AI 표현의 맨 앞부터 시작하고 ALIGN_MIN_STEM글자 이상
+        - AI 표현의 나머지(말끝)는 한글 ALIGN_TERM_TAIL글자 이하이고 한 낱말 안
+        - 원문 쪽은 공통 구간 바로 뒤(AI 표현이 띄어 썼으면 공백 하나 건너)부터 그 낱말 끝까지 한글 1~ALIGN_TEXT_TAIL글자
+      돌려주는 값 = 원문 구간 (근거로 저장)"""
+    from difflib import SequenceMatcher
+    ct = compact(term)
+    comp, pos = "", []
+    for i, ch in enumerate(text or ""):
+        if ch.isalnum():
+            comp += ch
+            pos.append(i)
+    if not ct or not comp:
+        return ""
+    m = SequenceMatcher(None, ct, comp, autojunk=False).find_longest_match(0, len(ct), 0, len(comp))
+    if m.a != 0 or m.size < ALIGN_MIN_STEM:
+        return ""
+    tail = ct[m.size:]
+    if not tail or len(tail) > ALIGN_TERM_TAIL or not _hangul(tail):
+        return ""
+    # AI 표현에서 말끝이 시작하는 자리 → 말끝이 한 낱말 안인지 · 앞에 띄어쓰기가 있었는지
+    k, cut = 0, None
+    for i, ch in enumerate(term):
+        if ch.isalnum():
+            if k == m.size:
+                cut = i
+                break
+            k += 1
+    if cut is None:
+        return ""
+    rest = term[cut:].strip(" ?？!.,~")
+    if any(ch.isspace() for ch in rest):
+        return ""
+    gap = term[cut - 1].isspace() if cut > 0 else False
+    t = text or ""
+    j = pos[m.b + m.size - 1] + 1
+    if gap:
+        if j >= len(t) or not t[j].isspace():
+            return ""
+        while j < len(t) and t[j].isspace():
+            j += 1
+    s = j
+    while j < len(t) and _hangul(t[j]):
+        j += 1
+    if not (1 <= j - s <= ALIGN_TEXT_TAIL):
+        return ""
+    return t[pos[m.b]:j]
+
+
 def word_in(text: str, w: str, exclude: list[str] | tuple = ()) -> bool:
     """검색 단어가 리뷰에 있는지 (11-30 olive_docs 결정 6-5: 경계를 넘어 걸리는 말 제외 — 일반 규칙)
       공백 · 문장부호를 지운 글에서 찾되(띄어 쓴 '피부 결' → '피부결'), 한 낱말 중간에서 시작해 공백을 넘어
@@ -222,12 +283,18 @@ def refine_needs(
     for term, crit in asked_choices or []:
         choice_of[strip_product_names(term, products, current_text)] = crit
     for t in asked_terms or []:
+        t0 = t                # AI가 적은 표현 (고른 기준을 찾는 열쇠)
         ct = compact((t or "").replace("선크림", ""))
+        if ct and ct not in compact(current_text):
+            # 12-01 0단계: AI가 말끝만 바꿔 적은 표현('말라' → '마르')은 원문 구간으로 맞춰 붙임 (align_term 규칙, 아니면 버림)
+            al = align_term(t, current_text)
+            if al:
+                t, ct = al, compact(al.replace("선크림", ""))
         if not ct or ct not in compact(current_text) or is_skin_word_only(t) or _is_product_name(t, products) \
                 or REQUEST_ONLY.match(ct):
             continue          # 근거 검사: 이번 말에 글자 그대로 없거나, 피부 · 제품 이름이면 항목이 아님
         t_hits = find_hits(t, blank=products)
-        pick = choice_of.get(t)
+        pick = choice_of.get(t0)
         # 사전 ②(7개 밖) 표현이 이 표현 안에 있으면 고름을 따르지 않음 — 질문 전체에서 찾은 것으로 봄 ('향'은 앞뒤 말이 있어야 잡힘)
         other_in = any(h.kind == "other" for h in t_hits) or any(
             h.kind == "other" and (compact(h.raw) in ct or ct in compact(h.raw)) for h in hits)
