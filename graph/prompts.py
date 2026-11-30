@@ -54,12 +54,19 @@ class IntakeResult(BaseModel):
     skin_tone: str = Field(default="")
     products_mentioned: list[str] = Field(default_factory=list)
     rewritten_question: str
+    # 11-30: 물은 항목 표현을 글자 그대로 전부 — 코드가 7개 / 저장된 기준 / 처음 보는 항목 / 알 수 없음으로 나눔
+    #   (전에는 7개에 맞춰 고르다 안 맞으면 버리는 구조라, 물은 항목이 가끔 말없이 빠졌음 — 11-30 확인)
+    #   가장 먼저 둠: 구조화 출력은 필드 순서대로 생성되므로 7개로 고르기 전에 전부 적게 함
+    asked_terms: list[str] = Field(
+        default_factory=list,
+        description="이번 사용자 말에서 평가해 달라는 항목 표현을 글자 그대로 전부 (7개 기준이든 아니든 고르지 말고 전부). "
+                    "제품 이름 · 피부타입 · 피부톤 · 요청하는 말(추천 · 비교 · 어때)은 넣지 않음. 없으면 []"
+    )
     # other_needs를 needs보다 먼저 둠: 구조화 출력은 필드 순서대로 생성되므로
     # "7개 밖인지"를 먼저 정하게 해서 7개 안으로 끼워 맞추는 것을 줄임
     other_needs: list[str] = Field(
         default_factory=list,
-        description="유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것 (질문 표현 그대로, 예: '향 없는', '톤업', '눈 안 시린', '오래 가는'). "
-                    "7개 기준 · 미리 정한 목록에 없는 사용감 기준도 사용자 표현 그대로 넣음 (예: '커버력', '다크닝', '각질 부각', '용기 쓰기')"
+        description="유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것 (질문 표현 그대로, 예: '향 없는', '톤업', '눈 안 시린', '오래 가는')"
     )
     needs: NeedsBreakdown = Field(
         default_factory=NeedsBreakdown,
@@ -70,6 +77,8 @@ class IntakeResult(BaseModel):
 
 class NeedsOnlyResult(BaseModel):
     """되묻기 답에서 원하는 기준만 뽑을 때 (intake와 같은 필드 구조)"""
+    asked_terms: list[str] = Field(default_factory=list, description="이번 사용자 말에서 평가해 달라는 항목 표현을 글자 그대로 전부 (7개 기준이든 아니든 고르지 말고 전부). "
+                    "제품 이름 · 피부타입 · 피부톤 · 요청하는 말(추천 · 비교 · 어때)은 넣지 않음. 없으면 []")
     other_needs: list[str] = Field(default_factory=list, description="7개 기준 밖의 원하는 기준 (표현 그대로)")
     needs: NeedsBreakdown = Field(default_factory=NeedsBreakdown)
 
@@ -78,7 +87,7 @@ NEEDS_ONLY_SYSTEM = """유저가 선크림에서 중요하게 보는 점을 답�
 - requested: 그 기준의 사용감을 직접 말했을 때만 true (피부타입에서 추론하지 말 것)
 - quote: 그 기준을 말한 부분을 짧게 그대로 인용
 - 7개 밖 기준(향 · 톤업 · 눈시림 · 지속력 · 가격 등)은 other_needs에 표현 그대로
-- 목록에 없는 사용감 기준도 other_needs에 표현 그대로 (예: 커버력, 다크닝, 각질 부각, 용기 쓰기)"""
+- asked_terms: 평가해 달라는 항목 표현을 글자 그대로 전부 (7개든 아니든)"""
 
 
 # ── ReviewInsightResult ───────────────────────────────────────────────────────
@@ -206,11 +215,11 @@ INTAKE_SYSTEM = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드�
           "눈 안 시린" → 7개 밖 (자극없음 아님), "오래 가는 · 땀에 안 지워지는" → 7개 밖 (지속력)
           "촉촉함이 오래 유지되는" → 보습 (지속력 아님)
           "피지 조절 · 번들거리지 않는" → 번들거림없음 (산뜻함 아님), "안 끈적이는" → 산뜻함
+- asked_terms: 이번 사용자 말에서 평가해 달라는 항목 표현을 글자 그대로 전부 (7개 기준인지 따지지 말고 전부)
+    형식 예: "지성인데 OO 없고 XX 좋은 거" → ["OO 없고", "XX 좋은"], "A 바르면 OO 어때?" → ["OO"] (OO · XX는 사용자 말 그대로)
+    제품 이름 · 피부타입 · 피부톤 · 요청하는 말(추천 · 비교 · 어때)은 넣지 마세요. 없으면 []
 - other_needs: 유저가 원하는 기준 중 7개 기준 어디에도 해당하지 않는 것을 질문 표현 그대로
     예: "향 없는 선크림" → ["향 없는"], "톤업 선크림" → ["톤업"], "눈 안 시린" → ["눈 안 시린"]
-    7개 기준 · 위 예시에 없는 사용감 기준도 버리지 말고 표현 그대로 (예: "닥터지 커버력 어때?" → ["커버력"],
-      "다크닝 있어?" → ["다크닝"], "각질 부각돼?" → ["각질 부각"], "용기 쓰기 편해?" → ["용기 쓰기"])
-    7개 기준에 끼워 맞추지 마세요 (커버력 · 다크닝은 화장 궁합 · 백탁 없음이 아님)
     "선크림", 피부타입, 피부톤, 제품명은 기준이 아니므로 넣지 마세요
     없으면 빈 리스트 []
 """.replace("{synonyms}", prompt_synonyms())

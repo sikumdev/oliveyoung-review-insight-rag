@@ -221,7 +221,7 @@ def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
     texts = _texts(state)
     needs, quotes = needs_from_breakdown(r.needs, texts)
     out = refine_needs(needs, quotes, r.other_needs, _current_text(state),
-                       [p for p in r.products_mentioned if not is_reference_name(p)])
+                       [p for p in r.products_mentioned if not is_reference_name(p)], asked_terms=r.asked_terms)
     from graph.nodes import _valid_skin_type, _match_skin_type, _match_skin_tone
     from rag.retriever import SKIN_TONE_MAP
     cur = _current_text(state)

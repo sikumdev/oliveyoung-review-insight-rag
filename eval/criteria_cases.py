@@ -5,7 +5,8 @@ eval/criteria_cases.py
     처음 보는 기준 → data.criteria_built (1번째: saved/reused/failed/unknowable, 2번째: 다시 안 만듦)
     숫자: 언급 5건 이상이면 stats에 instant · ai / 미만이면 숫자 없음 + evidence row rare
     안내(T6 · T7): notices에 '제품 정보' · criteria_built 없음 / T5: 지속력(확인해 둔 기준)
-    python eval/criteria_cases.py   → stage_logs/criteria_cases_result.json
+    python eval/criteria_cases.py [문항 파일] [결과 파일] [--once]   → 기본 stage_logs/criteria_cases_result.json
+    11-30: 되묻기(ask) · 7개 · 7개 밖 기준을 기록
 """
 import json
 import sys
@@ -24,21 +25,28 @@ def one(graph, q):
     screen = sorted(str(it["id"]) for r in ev["rows"] for it in r["visible"] + r["more"]) + \
         sorted(str(it["id"]) for it in ev["low"]["visible"] + ev["low"]["more"])
     docs = sorted(str(x.metadata["id"]) for x in (d.get("docs") or []))
-    return {"query_type": t["values"].get("query_type"), "tool": d.get("tool"), "built": d.get("criteria_built"),
+    return {"query_type": t["values"].get("query_type"), "ask": t.get("ask") or "", "tool": d.get("tool"), "built": d.get("criteria_built"),
+            "other_needs": t["values"].get("other_needs"), "user_needs": t["values"].get("user_needs"),
             "stats": [{k: m.get(k) for k in ("label", "pct", "mention", "instant", "ai", "basis")} for m in d.get("stats", [])[:3]],
             "rare_rows": [r["label"] for r in ev["rows"] if r.get("rare")], "notices": tr.get("notices", []),
             "ai_input_eq_screen": sorted(screen) == docs if d.get("evidence") else None, "answer": t["answer"][:500]}
 
 
 def main():
-    cases = json.load(open("eval/criteria_cases.json"))["cases"]
+    # 문항 파일 · 결과 파일 이름을 인자로 (held-out: eval/heldout_cases.json → stage_logs/heldout_result.json)
+    src = sys.argv[1] if len(sys.argv) > 1 else "eval/criteria_cases.json"
+    dst = sys.argv[2] if len(sys.argv) > 2 else "eval/stage_logs/criteria_cases_result.json"
+    twice = "--once" not in sys.argv
+    cases = json.load(open(src))["cases"]
     graph = build_graph(MemorySaver())
     out = []
     for c in cases:
-        first, second = one(graph, c["q"]), one(graph, c["q"])
+        first = one(graph, c["q"])
+        second = one(graph, c["q"]) if twice else {"built": None}
         out.append({"id": c["id"], "q": c["q"], "expect": c["expect"], "first": first, "second_built": second["built"]})
-        print(c["id"], c["q"], "→", [b.get("status") for b in first["built"] or []], first["notices"][:1])
-    json.dump(out, open("eval/stage_logs/criteria_cases_result.json", "w"), ensure_ascii=False, indent=1, default=str)
+        print(c["id"], c["q"], "→", "ask:" + first["ask"][:40] if first["ask"] else "",
+              [b.get("status") for b in first["built"] or []], first["notices"][:1], flush=True)
+    json.dump(out, open(dst, "w"), ensure_ascii=False, indent=1, default=str)
 
 
 if __name__ == "__main__":

@@ -16,7 +16,8 @@ from langchain_core.prompts import ChatPromptTemplate
 
 DRAFT_NAME = "olyoung-criteria-draft"
 FIX_NAME = "olyoung-criteria-fix"
-# 버전: 환경 변수 CRITERIA_PROMPT_TAG (기본 v2 — 운영 기본값은 문서 세션 확인 뒤에 바꿈). get_prompt가 부를 때마다 읽음
+# 버전: 환경 변수 CRITERIA_PROMPT_TAG (기본 v7 — 11-30 문서 세션 결정). get_prompt가 부를 때마다 읽음
+DEFAULT_TAG = "v7"
 
 TRAP_RULES = """단어 규칙 (꼭 지키세요)
 - 단어는 리뷰에서 찾을 줄기(어간) 형태로, 2~5글자. 한 글자 단어 금지 (예: '안', '좀')
@@ -86,11 +87,23 @@ FEWSHOT = """
 ONE_CHAR_RULE = """
 - 예외: 기준 이름 자체가 한 글자이면 그 한 글자는 단어로 써도 됨 (그 글자를 품은 흔한 다른 낱말은 코드가 제외 낱말로 넣음)"""
 
+# v6 (11-30 문서 세션 결정): 운영 기본. v2에서 두 가지만 바꿈
+#   ① 함정 규칙의 칭찬 · 불만 예시를 선크림 리뷰에서 물을 일 없는 주제로 (전: 다크닝 — 실제 질문 '다크닝'에서 AI가 예시를 그대로 베낌)
+#   ② 흔한 평가어 금지 (전: '용기 쓰기'에서 '편하' · '불편'을 넣어 용기와 상관없는 리뷰가 걸림)
+#      코드 검사로는 걸러지지 않음: 30개 제품 리뷰에서 '불편' 1.1% · '별로' 2.2%가 '각질' 1.3% · '다크닝' 0.8%와 비율로 갈리지 않음
+TRAP_RULES_V6 = TRAP_RULES.replace(
+    "- 칭찬 쪽 표현과 불만 쪽 표현을 둘 다 (예: 다크닝 — 칭찬 '다크닝없', '안어두워' / 불만 '다크닝', '칙칙해', '어두워져')",
+    "- 칭찬 쪽 표현과 불만 쪽 표현을 둘 다 (형식 예: 손톱 강도 — 칭찬 '손톱튼튼', '안갈라져' / 불만 '손톱약해', '손톱갈라져')\n"
+    "- 어느 항목에나 쓰이는 흔한 평가어(좋다 · 편하다 · 불편하다 · 별로 · 만족 · 괜찮다)만으로 된 단어는 넣지 말 것 — "
+    "그 항목의 대상어와 붙은 말로 (형식 예: '손톱이 편하다'가 아니라 '손톱튼튼')")
+
 VERSIONS = {
     "v2": (TRAP_RULES, ""),
     "v3": (TRAP_RULES + RECALL_RULES, ""),
     "v4": (TRAP_RULES + RECALL_RULES, FEWSHOT),
     "v5": (TRAP_RULES + ONE_CHAR_RULE, FEWSHOT),
+    "v6": (TRAP_RULES_V6, ""),
+    "v7": (TRAP_RULES_V6, ""),
 }
 VERSION_NOTES = {
     "v1": "함정 규칙에 기존 7개 기준 이름을 글로 박음 (시험 대상 자신도 금지 → 실험 (a)에서 빈 묶음)",
@@ -98,19 +111,28 @@ VERSION_NOTES = {
     "v3": "v2 + 재현율 지시: 가장 흔한 대표 단어는 반드시 · 칭찬 · 불만 양쪽 흔한 말투를 줄기로 넓게 (예시는 시험 대상이 아닌 기준)",
     "v4": "v3 + 예시 하나: 이미 있는 기준 '백탁 없음'의 묶음 · 판별 설명 (few-shot)",
     "v5": "v2 + 예시 하나(백탁 없음, v4와 같음) + 한 글자 예외 한 줄 (재현율 지시 없음)",
+    "v6": "v2의 칭찬 · 불만 예시를 물을 일 없는 주제(손톱 강도)로 + 흔한 평가어 금지 (기준 이름 예시가 시험 문항과 같아 쓰지 않음)",
+    "v7": "v6 + 기준 이름 예시도 물을 일 없는 형식 예(손톱 강도 · 빗질 엉킴)로 (운영 기본, 11-30)",
 }
+
+
+# v7: v6 + 기준 이름 예시도 시험 문항과 겹치지 않는 형식 예로
+#   (v6은 LangSmith에 먼저 올린 뒤 이름 예시가 남은 것을 발견 — 태그를 옮길 수 없어 v7로 새로 올림. v6은 쓰지 않음) (전: '다크닝', '각질 부각', '커버력', '용기 사용감' — 시험 문항 T1~T4와 같음)
+DRAFT_NAME_EXAMPLE_OLD = "- name: 짧은 명사 기준 이름 (예: '다크닝', '각질 부각', '커버력', '용기 사용감')"
+DRAFT_NAME_EXAMPLE_V7 = "- name: 짧은 명사 기준 이름 (형식 예: '손톱 강도', '빗질 엉킴')"
 
 
 def texts(version: str) -> dict:
     """버전마다 프롬프트 글 (함정 규칙 · 예시를 넣은 것). {seven} 등 변수는 남김"""
     trap, shot = VERSIONS[version]
-    return {DRAFT_NAME: (DRAFT_SYSTEM.replace("{trap_rules}", trap) + shot, DRAFT_HUMAN),
+    draft_sys = DRAFT_SYSTEM.replace(DRAFT_NAME_EXAMPLE_OLD, DRAFT_NAME_EXAMPLE_V7) if version == "v7" else DRAFT_SYSTEM
+    return {DRAFT_NAME: (draft_sys.replace("{trap_rules}", trap) + shot, DRAFT_HUMAN),
             FIX_NAME: (FIX_SYSTEM.replace("{trap_rules}", trap), FIX_HUMAN)}
 
 
 # 글이 같은 버전은 LangSmith에 새 커밋이 생기지 않음(409 Nothing to commit) → 같은 글의 태그로 받음
 #   고치기 프롬프트는 v4 = v3 (v4는 만들기 프롬프트에만 예시를 더함)
-PULL_ALIAS = {(FIX_NAME, "v4"): "v3"}
+PULL_ALIAS = {(FIX_NAME, "v4"): "v3", (FIX_NAME, "v7"): "v6"}   # 고치기 v7 = v6 (글 같음)
 
 
 def local(name: str, version: str) -> ChatPromptTemplate:
@@ -136,8 +158,8 @@ def _sha(name: str, version: str = "v2") -> str:
 
 
 def get_prompt(name: str) -> tuple[ChatPromptTemplate, str]:
-    """→ (프롬프트, prompt_ref). 버전 = 환경 변수 CRITERIA_PROMPT_TAG(기본 v2). LangSmith에서 받지 못하면 저장소의 같은 버전"""
-    TAG = os.environ.get("CRITERIA_PROMPT_TAG", "v2")
+    """→ (프롬프트, prompt_ref). 버전 = 환경 변수 CRITERIA_PROMPT_TAG(기본 DEFAULT_TAG). LangSmith에서 받지 못하면 저장소의 같은 버전"""
+    TAG = os.environ.get("CRITERIA_PROMPT_TAG", DEFAULT_TAG)
     if (name, TAG) in _CACHE:
         return _CACHE[(name, TAG)]
     out = (local(name, TAG), f"local:{name}:{TAG}:{_sha(name, TAG)}")

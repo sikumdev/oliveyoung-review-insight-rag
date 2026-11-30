@@ -109,6 +109,7 @@ def intake_node(state: GraphState) -> dict:
     current_text = user_texts[-1] if user_texts else ""
     user_needs, quotes, other_needs = refine_needs(
         user_needs, quotes, result.other_needs, current_text, result.products_mentioned,
+        asked_terms=result.asked_terms,
     )
     query_type = result.query_type
     # 질문에 브랜드 · 제품 이름이 있으면 추천보다 제품 확정이 먼저 (에이전트와 같은 규칙, 11-28)
@@ -410,10 +411,10 @@ def _needs_from_answer(text: str) -> dict:
             {"role": "human", "content": text},
         ])
         needs, quotes = needs_from_breakdown(r.needs, [text])
-        other = r.other_needs
+        other, asked = r.other_needs, r.asked_terms
     except Exception:
-        needs, quotes, other = [], [], []
-    needs, quotes, other = refine_needs(needs, quotes, other, text)
+        needs, quotes, other, asked = [], [], [], []
+    needs, quotes, other = refine_needs(needs, quotes, other, text, asked_terms=asked)
     if not needs and not other:
         return {}
     return {"user_needs": needs, "need_quotes": quotes, "other_needs": other, "needs_carried": False}

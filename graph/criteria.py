@@ -87,6 +87,8 @@ def ensure_table():
                 version INTEGER NOT NULL DEFAULT 1, fix_count INTEGER NOT NULL DEFAULT 0,
                 dropped TEXT NOT NULL DEFAULT '[]', prompt_ref TEXT, model TEXT,
                 created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW())""")
+            # 11-30: 지운 기준 표시 (행은 남겨 버전을 이어감 — 다시 만들면 버전이 올라 이전 판별 라벨을 쓰지 않음)
+            cur.execute(f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS retired BOOLEAN NOT NULL DEFAULT FALSE")
         conn.commit()
     finally:
         conn.close()
@@ -105,11 +107,12 @@ def _row(r) -> dict:
 
 
 def load_all() -> list[dict]:
+    """쓰는 기준만 (지운 기준 retired는 뺌)"""
     ensure_table()
     conn = _conn()
     try:
         with conn.cursor() as cur:
-            cur.execute(f"SELECT {', '.join(_COLS)} FROM {TABLE} ORDER BY created_at")
+            cur.execute(f"SELECT {', '.join(_COLS)} FROM {TABLE} WHERE NOT retired ORDER BY created_at")
             return [_row(r) for r in cur.fetchall()]
     finally:
         conn.close()
@@ -131,6 +134,21 @@ def find_saved(raw: str) -> dict | None:
     return None
 
 
+def retire(name: str) -> dict | None:
+    """기준 지우기 (11-30): 행은 남기고 retired로 표시 → 찾기 · 쓰기에서 빠지고, 다시 만들면 버전이 올라감"""
+    ensure_table()
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(f"UPDATE {TABLE} SET retired = TRUE, updated_at = NOW() WHERE key = %s RETURNING key, version",
+                        (key_of(name),))
+            r = cur.fetchone()
+        conn.commit()
+    finally:
+        conn.close()
+    return {"key": r[0], "version": r[1]} if r else None
+
+
 def save(draft: dict, raw: str, fix_count: int, dropped: list[str], prompt_ref: str, model: str) -> dict:
     """
     저장 → 저장된 정의. 같은 열쇠가 있으면:
@@ -144,18 +162,20 @@ def save(draft: dict, raw: str, fix_count: int, dropped: list[str], prompt_ref: 
     conn = _conn()
     try:
         with conn.cursor() as cur:
-            cur.execute(f"SELECT {', '.join(_COLS)} FROM {TABLE} WHERE key = %s", (k,))
-            old = cur.fetchone()
+            cur.execute(f"SELECT {', '.join(_COLS)}, retired FROM {TABLE} WHERE key = %s", (k,))
+            old_row = cur.fetchone()
+            old = old_row[:-1] if old_row else None
+            was_retired = bool(old_row and old_row[-1])
             if old:
                 o = _row(old)
                 aliases = list(dict.fromkeys(o["aliases"] + [raw]))
-                same = all(o[x] == body[x] for x in body)
+                same = all(o[x] == body[x] for x in body) and not was_retired   # 지운 기준을 다시 만들면 늘 버전을 올림
                 if same:
                     cur.execute(f"UPDATE {TABLE} SET aliases=%s WHERE key=%s", (json.dumps(aliases, ensure_ascii=False), k))
                 else:
                     cur.execute(f"""UPDATE {TABLE} SET aliases=%s, pos_words=%s, neg_words=%s, exclude=%s, desc_pos=%s,
                                     desc_neg=%s, desc_none=%s, version=version+1, fix_count=%s, dropped=%s, prompt_ref=%s,
-                                    model=%s, updated_at=NOW() WHERE key=%s""",
+                                    model=%s, retired=FALSE, updated_at=NOW() WHERE key=%s""",
                                 (json.dumps(aliases, ensure_ascii=False), json.dumps(body["pos_words"], ensure_ascii=False),
                                  json.dumps(body["neg_words"], ensure_ascii=False), json.dumps(body["exclude"], ensure_ascii=False),
                                  body["desc_pos"], body["desc_neg"], body["desc_none"], fix_count,

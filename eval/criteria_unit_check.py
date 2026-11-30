@@ -231,6 +231,27 @@ def main():
     check("에이전트 needs → 7개 밖 후보 옮기기 · 끼워 맞추기 막기 (5경우)", all(got[k] == v for k, v in oc_cases.items()),
           {f"{k[0]}←{k[1]}": v for k, v in got.items()})
 
+    # 6-c. 물은 표현 전부(asked_terms, 11-30): 7개 · 기타에 안 들어간 표현은 기타로 — 말없이 빠지지 않음
+    from graph.needs import refine_needs
+    rn = {"7개 표현은 7개로": (refine_needs([], [], [], "A 백탁 어때?", [], asked_terms=["백탁"])[0] == ["백탁없음"]),
+          "처음 보는 표현은 기타로": (refine_needs([], [], [], "A 시험항목 어때?", [], asked_terms=["시험항목"])[2] == ["시험항목"]),
+          "이번 말에 없는 표현은 버림(근거 검사)": (refine_needs([], [], [], "A 어때?", [], asked_terms=["지어낸말"])[2] == []),
+          "제품 이름은 항목 아님": (refine_needs([], [], [], "닥터지 어때?", ["닥터지"], asked_terms=["닥터지"])[2] == []),
+          "피부타입은 항목 아님": (refine_needs([], [], [], "지성인데 A 어때?", [], asked_terms=["지성"])[2] == []),
+          "이미 기타에 있으면 겹치지 않음": (refine_needs([], [], ["시험항목"], "A 시험항목 어때?", [], asked_terms=["시험항목"])[2] == ["시험항목"])}
+    check("물은 표현 전부: 7개 / 기타 / 근거 검사 / 제품 · 피부 거름 (6경우)", all(rn.values()), rn)
+
+    # 6-d. 기준 지우기(retire) → 다시 만들면 버전이 올라 이전 판별 라벨을 쓰지 않음
+    B.draft_llm, B.fix_llm = fake_draft(draft(name="지움시험", pos_words=["지움시험좋"], neg_words=["지움시험별로"])), fake_fix([])
+    r1 = B.build("지움시험", "", [])
+    k1 = C.aspect_key(C.find_saved("지움시험"))
+    C.retire("지움시험")
+    gone = C.find_saved("지움시험") is None and C.resolve("지움시험")["layer"] == "처음"
+    r2 = B.build("지움시험", "", [])
+    k2 = C.aspect_key(C.find_saved("지움시험"))
+    check("기준 지우기 → 찾기에서 빠짐 → 다시 만들면 버전 올림", r1["status"] == "saved" and gone and r2["status"] == "saved"
+          and k1.endswith("@v1") and k2.endswith("@v2"), f"{k1} → {k2}")
+
     # 7. 에이전트: 처음 보는 기준이면 계산 전에 알림 (한 턴에 한 번)
     from graph import agent_tools as A
     cond = {"needs_state": {"other_needs": ["완전처음시험", "향"], "needs_carried": False}}
@@ -239,8 +260,9 @@ def main():
     # 정리
     sql("DELETE FROM review_aspects_extra WHERE aspect LIKE 'ai:%%시험%%'")
     sql(f"DROP TABLE IF EXISTS {C.TABLE}")
-    left = sql("SELECT count(*) FROM review_aspects_extra WHERE aspect LIKE 'ai:%%'")[0][0]
-    check("정리: 시험 라벨 · 시험 테이블 지움", left == 0, {"ai: 라벨 남은 수": left})
+    # 시험이 만든 라벨만 셈 (11-30부터 실제 DB에 진짜 AI 기준 라벨이 있음 — 전에는 ai: 전체를 세서 실패했음)
+    left = sql("SELECT count(*) FROM review_aspects_extra WHERE aspect LIKE 'ai:%%시험%%'")[0][0]
+    check("정리: 시험 라벨 · 시험 테이블 지움", left == 0, {"시험 라벨 남은 수": left})
     check("임베딩 호출 0", CALLS["embedding"] == 0, CALLS)
     json.dump({"results": RESULTS, "calls": CALLS}, open("eval/stage_logs/criteria_unit_check.json", "w"),
               ensure_ascii=False, indent=1, default=str)

@@ -119,9 +119,13 @@ def refine_needs(
     other_needs: list[str],
     current_text: str,
     products: list[str] | None = None,
+    asked_terms: list[str] | None = None,
 ) -> tuple[list[str], list[str], list[str]]:
     """
     표현 사전으로 보충 · 정리 → (user_needs, quotes, other_needs)
+    asked_terms (11-30): 질문에서 평가해 달라는 표현 전부(intake가 글자 그대로). 근거 검사(이번 말에 있음)를 통과한 것은
+      7개(사전 ①) · 이미 다룬 기준이면 그대로 두고, 아무 데도 안 들어간 것은 other_needs에 넣음
+      → 코드가 7개 / 저장된 기준 / 처음 보는 항목 / 알 수 없음으로 나눔 (graph/criteria.resolve). 물은 항목이 말없이 빠지지 않게
     current_text: 이번 사용자 메시지 (사전 보충은 이번 말에서만 찾는다)
     products: 언급한 제품 이름 — 찾기 전에 지움 ("달바 핑크 톤업"의 '톤업'은 기준이 아님)
     """
@@ -163,6 +167,23 @@ def refine_needs(
         if not covered:
             others.append(h.raw)
 
+    # ⑤ 물은 표현 전부 다루기 (11-30): 7개 · 기타 어디에도 안 들어간 표현은 기타로 (버리지 않음)
+    for t in asked_terms or []:
+        ct = compact((t or "").replace("선크림", ""))
+        if not ct or ct not in compact(current_text) or is_skin_word_only(t) or _is_product_name(t, products):
+            continue          # 근거 검사: 이번 말에 글자 그대로 없거나, 피부 · 제품 이름이면 항목이 아님
+        t_hits = find_hits(t, blank=products)
+        if any(h.kind == "need" for h in t_hits):
+            for h in t_hits:
+                if h.kind == "need" and h.key not in have:
+                    pairs.append((h.key, h.raw)); have.add(h.key)
+            continue
+        if any(ct in compact(o) or compact(o) in ct for o in others):
+            continue
+        if any(ct in compact(q) or compact(q) in ct for _, q in pairs):
+            continue
+        others.append(t)
+
     # 순서: 이번 질문에 나온 순서 (이전 메시지 근거는 맨 앞)
     cur = compact(current_text)
     pairs.sort(key=lambda p: cur.find(compact(p[1])))
@@ -186,6 +207,15 @@ def refine_needs(
             continue
         final_others.append(o.replace("선크림", "").strip())
     return [n for n, _ in pairs], [q for _, q in pairs], final_others
+
+
+def _is_product_name(t: str, products: list[str] | None) -> bool:
+    """질문에서 언급한 제품 이름 · 30개 제품 이름이면 항목이 아님"""
+    c = compact(t)
+    if any(c and (c in compact(p) or compact(p) in c) for p in products or []):
+        return True
+    from rag.products import resolve_product
+    return resolve_product(t)["status"] in ("ok", "ambiguous")
 
 
 CLEAR_WORDS = ("상관없", "기준없이", "기준없는", "전체적으로", "아무거나", "조건없이")
