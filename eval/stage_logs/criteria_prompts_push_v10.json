@@ -1,0 +1,12 @@
+{
+ "olyoung-criteria-draft": {
+  "url": "https://smith.langchain.com/prompts/olyoung-criteria-draft/97807cb0",
+  "local_sha": "90f47854",
+  "tag": "v10"
+ },
+ "olyoung-criteria-fix": {
+  "url": "https://smith.langchain.com/prompts/olyoung-criteria-fix/aff7507d",
+  "local_sha": "402762fb",
+  "tag": "v10"
+ }
+}

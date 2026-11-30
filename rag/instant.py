@@ -214,11 +214,16 @@ def matching_reviews(aspect: str, goods_nos: list[str], words: list[str] | None 
               or compact(w) in spec.get("allow_one", [])]
         ex = sorted((compact(x) for x in spec.get("exclude", []) if compact(x)), key=len, reverse=True)
         out = []
+        from graph.needs import word_in
         for r in _all_reviews(goods_nos):
             c = compact(r["content"])
             for e in ex:
                 c = c.replace(e, " ")
             if any(w in c for w in ws):
+                # 11-30 결정 6-5: 주제어로 만든 기준은 경계를 넘어 걸린 자리를 버림 ('사용 기간'의 '용기').
+                #   주제어 없는 이전 기준은 판별해 둔 숫자가 바뀌지 않게 그대로
+                if spec.get("anchors") and not any(word_in(r["content"], w, ex) for w in ws):
+                    continue
                 out.append(r)
         return out
     words = words if words is not None else search_words(aspect)

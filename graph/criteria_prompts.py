@@ -17,7 +17,7 @@ from langchain_core.prompts import ChatPromptTemplate
 DRAFT_NAME = "olyoung-criteria-draft"
 FIX_NAME = "olyoung-criteria-fix"
 # 버전: 환경 변수 CRITERIA_PROMPT_TAG (기본 v7 — 11-30 문서 세션 결정). get_prompt가 부를 때마다 읽음
-DEFAULT_TAG = "v9"
+DEFAULT_TAG = "v10"
 
 TRAP_RULES = """단어 규칙 (꼭 지키세요)
 - 단어는 리뷰에서 찾을 줄기(어간) 형태로, 2~5글자. 한 글자 단어 금지 (예: '안', '좀')
@@ -116,6 +116,7 @@ VERSIONS = {
     "v7": (TRAP_RULES_V6, ""),
     "v8": (TRAP_RULES_V6, ""),
     "v9": (TRAP_RULES_V6, ""),
+    "v10": (TRAP_RULES_V6, ""),
 }
 VERSION_NOTES = {
     "v1": "함정 규칙에 기존 7개 기준 이름을 글로 박음 (시험 대상 자신도 금지 → 실험 (a)에서 빈 묶음)",
@@ -126,7 +127,8 @@ VERSION_NOTES = {
     "v6": "v2의 칭찬 · 불만 예시를 물을 일 없는 주제(손톱 강도)로 + 흔한 평가어 금지 (기준 이름 예시가 시험 문항과 같아 쓰지 않음)",
     "v7": "v6 + 기준 이름 예시도 물을 일 없는 형식 예(손톱 강도 · 빗질 엉킴)로 (11-30)",
     "v8": "v7 + 재사용(same_as)은 뜻과 칭찬 · 불만 방향이 모두 같을 때만 — 반대 방향이면 새 기준 (11-30)",
-    "v9": "v8 + 재사용은 평가 대상과 느끼는 때(바를 때 / 바른 뒤 겉모습 / 시간이 지난 뒤)도 같을 때만 (운영 기본, 11-30)",
+    "v9": "v8 + 재사용은 평가 대상과 느끼는 때(바를 때 / 바른 뒤 겉모습 / 시간이 지난 뒤)도 같을 때만 (11-30)",
+    "v10": "v9 + 주제어(anchors): 리뷰는 검증된 주제어로 찾고 칭찬 · 불만 단어는 주제어를 품은 말만, 고치기에 주제어 규칙 (운영 기본, 11-30)",
 }
 
 
@@ -136,15 +138,28 @@ DRAFT_NAME_EXAMPLE_OLD = "- name: 짧은 명사 기준 이름 (예: '다크닝',
 DRAFT_NAME_EXAMPLE_V7 = "- name: 짧은 명사 기준 이름 (형식 예: '손톱 강도', '빗질 엉킴')"
 
 
+# v10 (11-30 olive_docs 결정 6): 리뷰는 검증된 주제어로 찾음 — 만들기 · 고치기 둘 다 주제어 규칙을 글로
+ANCHOR_RULE = ("- anchors: 이 기준이 무엇에 대한 것인지 가리키는 주제어 1~3개 (명사 · 짧은 줄기). 사용자 표현에 있는 말 또는 같은 뜻의 말\n"
+               "  좋다 · 편하다 · 불편 같은 평가어는 주제어가 아님. 리뷰는 주제어로 찾고, 칭찬 · 불만 단어는 주제어를 품은 말만 씀\n"
+               "  (형식 예: 주제어 '빗질' → 칭찬 '빗질부드' · 불만 '빗질엉' / 평가어 '부드러워'만 따로 쓰면 안 됨)")
+FIX_ANCHOR_RULE = ("\n주제어(anchors)가 걸렸으면 아래 후보 목록에서 리뷰 3건 이상 · 전체의 10% 이하인 말로 바꿔 anchors에 내세요.\n"
+                   "칭찬 · 불만 단어는 주제어를 품은 말만 씁니다. 판별 설명이 비어 있다고 하면 desc_pos · desc_neg를 채우세요.")
+
+
 def texts(version: str) -> dict:
     """버전마다 프롬프트 글 (함정 규칙 · 예시를 넣은 것). {seven} 등 변수는 남김"""
     trap, shot = VERSIONS[version]
-    draft_sys = DRAFT_SYSTEM.replace(DRAFT_NAME_EXAMPLE_OLD, DRAFT_NAME_EXAMPLE_V7) if version in ("v7", "v8", "v9") else DRAFT_SYSTEM
-    if version in ("v8", "v9"):
+    draft_sys = DRAFT_SYSTEM.replace(DRAFT_NAME_EXAMPLE_OLD, DRAFT_NAME_EXAMPLE_V7) \
+        if version in ("v7", "v8", "v9", "v10") else DRAFT_SYSTEM
+    if version in ("v8", "v9", "v10"):
         assert SAME_AS_OLD in draft_sys
         draft_sys = draft_sys.replace(SAME_AS_OLD, SAME_AS_V8 if version == "v8" else SAME_AS_V9)
+    fix_sys = FIX_SYSTEM
+    if version == "v10":
+        draft_sys = draft_sys.replace(DRAFT_NAME_EXAMPLE_V7, DRAFT_NAME_EXAMPLE_V7 + "\n" + ANCHOR_RULE)
+        fix_sys = FIX_SYSTEM.replace("{trap_rules}", "{trap_rules}" + FIX_ANCHOR_RULE)
     return {DRAFT_NAME: (draft_sys.replace("{trap_rules}", trap) + shot, DRAFT_HUMAN),
-            FIX_NAME: (FIX_SYSTEM.replace("{trap_rules}", trap), FIX_HUMAN)}
+            FIX_NAME: (fix_sys.replace("{trap_rules}", trap), FIX_HUMAN)}
 
 
 # 글이 같은 버전은 LangSmith에 새 커밋이 생기지 않음(409 Nothing to commit) → 같은 글의 태그로 받음

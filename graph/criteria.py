@@ -52,10 +52,26 @@ def core_word(raw: str) -> str:
     return w
 
 
+def core_words(raw: str) -> list[str]:
+    """사용자 표현의 핵심어 후보 = 낱말마다 조사를 뗀 것 전부 (11-30 olive_docs 결정 6-6)
+    첫 낱말만 보면 '쓰기 편한 용기'에서 '쓰기'만 잡혔음 → 표현 전체에서 후보를 냄 (요청하는 말 · 빈 말은 뺌)"""
+    from graph.needs import REQUEST_ONLY
+    out = []
+    for t in (raw or "").split():
+        w = compact(t)
+        for j in JOSA_TAIL:
+            if len(w) > len(j) and w.endswith(j):
+                w = w[: -len(j)]
+                break
+        if w and not REQUEST_ONLY.match(w) and w not in out:
+            out.append(w)
+    return out
+
+
 def allowed_one_char(w: str, name: str, raw: str = "") -> bool:
     """한 글자 단어 예외: 기준 이름 또는 사용자 표현의 핵심어가 한 글자이고 그 글자가 단어일 때만
     (11-30 문서 세션 결정: v5 실험에서 AI가 이름을 '냄새'로 바꿔 '향'이 막히던 것 → 사용자가 '향'이라고 했으면 허용)"""
-    return len(w) == 1 and (w == key_of(name) or (bool(raw) and w == core_word(raw)))
+    return len(w) == 1 and (w == key_of(name) or (bool(raw) and w in core_words(raw)))
 
 
 def auto_exclude(words: list[str], name: str, exclude: list[str], raw: str = "") -> list[str]:
@@ -89,19 +105,21 @@ def ensure_table():
                 created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW())""")
             # 11-30: 지운 기준 표시 (행은 남겨 버전을 이어감 — 다시 만들면 버전이 올라 이전 판별 라벨을 쓰지 않음)
             cur.execute(f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS retired BOOLEAN NOT NULL DEFAULT FALSE")
+            # 11-30 결정 6: 주제어 (검색은 검증된 주제어로만). 이전 기준은 빈 목록 → 예전처럼 단어 묶음으로 찾음
+            cur.execute(f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS anchors TEXT NOT NULL DEFAULT '[]'")
         conn.commit()
     finally:
         conn.close()
 
 
 _COLS = ["key", "name", "aliases", "pos_words", "neg_words", "exclude", "desc_pos", "desc_neg", "desc_none",
-         "version", "fix_count", "dropped", "prompt_ref", "model", "created_at"]
+         "version", "fix_count", "dropped", "prompt_ref", "model", "created_at", "anchors"]
 
 
 def _row(r) -> dict:
     d = dict(zip(_COLS, r))
-    for k in ("aliases", "pos_words", "neg_words", "exclude", "dropped"):
-        d[k] = json.loads(d[k] or "[]")
+    for k in ("aliases", "pos_words", "neg_words", "exclude", "dropped", "anchors"):
+        d[k] = json.loads(d.get(k) or "[]")
     d["created_at"] = str(d["created_at"] or "")
     return d
 
@@ -158,7 +176,8 @@ def save(draft: dict, raw: str, fix_count: int, dropped: list[str], prompt_ref: 
     ensure_table()
     k = key_of(draft["name"])
     body = {"pos_words": draft["pos_words"], "neg_words": draft["neg_words"], "exclude": draft.get("exclude", []),
-            "desc_pos": draft["desc_pos"], "desc_neg": draft["desc_neg"], "desc_none": draft["desc_none"]}
+            "desc_pos": draft["desc_pos"], "desc_neg": draft["desc_neg"], "desc_none": draft["desc_none"],
+            "anchors": draft.get("anchors", [])}
     conn = _conn()
     try:
         with conn.cursor() as cur:
@@ -175,18 +194,21 @@ def save(draft: dict, raw: str, fix_count: int, dropped: list[str], prompt_ref: 
                 else:
                     cur.execute(f"""UPDATE {TABLE} SET aliases=%s, pos_words=%s, neg_words=%s, exclude=%s, desc_pos=%s,
                                     desc_neg=%s, desc_none=%s, version=version+1, fix_count=%s, dropped=%s, prompt_ref=%s,
-                                    model=%s, retired=FALSE, updated_at=NOW() WHERE key=%s""",
+                                    model=%s, anchors=%s, retired=FALSE, updated_at=NOW() WHERE key=%s""",
                                 (json.dumps(aliases, ensure_ascii=False), json.dumps(body["pos_words"], ensure_ascii=False),
                                  json.dumps(body["neg_words"], ensure_ascii=False), json.dumps(body["exclude"], ensure_ascii=False),
                                  body["desc_pos"], body["desc_neg"], body["desc_none"], fix_count,
-                                 json.dumps(dropped, ensure_ascii=False), prompt_ref, model, k))
+                                 json.dumps(dropped, ensure_ascii=False), prompt_ref, model,
+                                 json.dumps(body["anchors"], ensure_ascii=False), k))
             else:
                 cur.execute(f"""INSERT INTO {TABLE} (key, name, aliases, pos_words, neg_words, exclude, desc_pos, desc_neg,
-                                desc_none, fix_count, dropped, prompt_ref, model) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                                desc_none, fix_count, dropped, prompt_ref, model, anchors)
+                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                             (k, draft["name"], json.dumps([raw], ensure_ascii=False),
                              json.dumps(body["pos_words"], ensure_ascii=False), json.dumps(body["neg_words"], ensure_ascii=False),
                              json.dumps(body["exclude"], ensure_ascii=False), body["desc_pos"], body["desc_neg"],
-                             body["desc_none"], fix_count, json.dumps(dropped, ensure_ascii=False), prompt_ref, model))
+                             body["desc_none"], fix_count, json.dumps(dropped, ensure_ascii=False), prompt_ref, model,
+                             json.dumps(body["anchors"], ensure_ascii=False)))
             cur.execute(f"SELECT {', '.join(_COLS)} FROM {TABLE} WHERE key = %s", (k,))
             out = _row(cur.fetchone())
         conn.commit()
@@ -202,7 +224,10 @@ def aspect_key(d: dict) -> str:
 
 def spec_of(d: dict) -> dict:
     """rag/instant.judge에 넘길 판별 정의 (공통 규칙은 instant가 뒤에 붙임)"""
-    return {"name": d["name"], "words": list(dict.fromkeys(d["pos_words"] + d["neg_words"])),
+    words = list(dict.fromkeys(d["pos_words"] + d["neg_words"]))
+    if d.get("anchors"):     # 11-30 결정 6: 검증된 주제어로 찾음 (주제어를 품은 말만 같이 — 결과는 주제어로 찾은 것과 같음)
+        words = list(dict.fromkeys(list(d["anchors"]) + [w for w in words if any(compact(a) in compact(w) for a in d["anchors"])]))
+    return {"name": d["name"], "words": words, "anchors": list(d.get("anchors") or []),
             # 저장된 한 글자 단어는 만들 때 예외 검사를 통과한 것 (이름 · 사용자 표현) → 그 글자를 허용 · 자동 제외
             "allow_one": [compact(w) for w in d["pos_words"] + d["neg_words"] if len(compact(w)) == 1],
             "exclude": list(dict.fromkeys(list(d["exclude"]) + [x for w in d["pos_words"] + d["neg_words"]
@@ -322,21 +347,37 @@ def _sentences(text: str, w: str) -> list[str]:
     return []
 
 
-def review_snippets(raw: str, name: str = "", n: int = 6) -> dict:
+def review_snippets(raw: str, name: str = "", n: int = 6, anchors: list[str] | None = None) -> dict:
     """고치기 단계에 같이 줄 실제 리뷰 문장 (11-30 문서 세션 요청 · 모든 기준에 같은 규칙)
     held-out H1에서 AI가 0건 단어를 고칠 때 실제 리뷰 말을 보지 못해 또 0건 단어를 냄 → 리뷰에 실제로 쓰인 줄기를 보게 함
-      핵심어 = 사용자 표현의 첫 낱말(조사 뗌) → 없으면 기준 이름. 그 말이 0건이면 끝 글자 하나만 떼고 다시 찾음 (2글자 이상)
+      핵심어 후보 = 사용자 표현의 낱말 전부(조사 뗌) + 기준 이름, 각각 끝 글자 하나 뗀 꼴까지 (2글자 이상)
+      → 3건 이상 · 10% 이하 중 가장 드문 말 (11-30 결정 6-6)
       (예: '○○한' → '○○'). 걸린 리뷰 중 고르게 n개의 문장
     → {"word": 찾은 말, "hits": 걸린 리뷰 수, "sentences": [문장]}  (못 찾으면 word ""), LLM 없음"""
     corpus = _corpus()
     cands = []
-    for base in (core_word(raw), compact(name or "")):
-        # 끝 글자 하나까지만 뗌 (활용 어미 '○○한' → '○○'). 더 떼면 '없는'처럼 아무 리뷰에나 걸리는 조각이 됨 (단위 시험에서 발견)
-        for k in (len(base), len(base) - 1):
-            if k >= 2 and base[:k] not in cands:
-                cands.append(base[:k])
-    for w in cands:
-        hit = [t for t, c in corpus if w in c]
+    # 11-30 결정 6-6: 첫 낱말만이 아니라 표현의 낱말 전부 + 기준 이름 ('쓰기 편한 용기' → 쓰기 · 편한 · 용기)
+    #   순서: AI가 낸 주제어 → 꾸미는 말 꼴이 아닌 낱말(끝이 '-한 · -운 · -해' 같은 용언 꼴이면 뒤로) → 기준 이름
+    words_ = core_words(raw)
+    # 꾸미는 말 꼴은 조사를 떼기 전 원래 낱말 끝으로 봄 ('가려지는'의 '는'을 조사로 떼면 '가려지'가 되어 못 가림)
+    pred = {w for t in (raw or "").split() for w in core_words(t) if compact(t).endswith(PREDICATE_TAIL)}
+    groups = [[compact(a) for a in anchors or [] if compact(a)],               # 0: AI가 낸 주제어
+              [w for w in words_ if w not in pred],                            # 1: 꾸미는 말 꼴이 아닌 낱말
+              [w for w in words_ if w in pred],                                # 2: 꾸미는 말 꼴
+              [compact(name or "")]]                                           # 3: 기준 이름
+    for gi, grp in enumerate(groups):
+        for base in grp:
+            # 끝 글자 하나까지만 뗌 (활용 어미 '○○한' → '○○'). 더 떼면 '없는'처럼 아무 리뷰에나 걸리는 조각이 됨 (단위 시험에서 발견)
+            for k in (len(base), len(base) - 1):
+                if k >= 2 and base[:k] not in [c for _, c in cands]:
+                    cands.append((gi, base[:k]))
+    total = len(corpus) or 1
+    found = [(gi, w, [t for t, c in corpus if w in c]) for gi, w in cands]
+    # 고르는 순서: 무리 순서 → 같은 무리 안에서는 드문 말(더 구체적인 말). 3건 이상 · 10% 이하 먼저, 없으면 1건 이상
+    ok = [(w, h) for gi, w, h in sorted(found, key=lambda f: (f[0], len(f[2])))
+          if ANCHOR_MIN_HITS <= len(h) <= COVERAGE_MAX * total]
+    rest = [(w, h) for gi, w, h in sorted(found, key=lambda f: (f[0], len(f[2]))) if h]
+    for w, hit in (ok or rest)[:1]:
         if hit:
             step = max(1, len(hit) // n)
             sents = []
@@ -358,8 +399,29 @@ def snippets_text(sn: dict) -> str:
             f"{lines}\n이 문장들에 실제로 쓰인 말에서 줄기를 고르면 0건 단어를 피할 수 있습니다 (문장 그대로 베끼지 말고 짧은 줄기로).")
 
 
+# 꾸미는 말 · 서술어 꼴 끝 글자 (한국어 활용 어미의 일반 꼴 — 주제어 후보에서 뒤로 미룸, 빼지는 않음)
+PREDICATE_TAIL = ("한", "운", "된", "던", "해", "돼", "져", "게", "고", "워", "진", "린", "른", "쁜", "픈", "는", "은")
+ANCHOR_MIN_HITS = 3              # 주제어는 30개 제품 리뷰에서 3건 이상 (11-30 olive_docs 결정 6-2)
+
+
+def anchor_counts(cands: list[str], exclude: list[str] | None = None) -> list[dict]:
+    """주제어 후보마다 30개 제품 리뷰 수 (경계 규칙 word_in) · 비율 · 문장 2개 — 고치기 단계에 넘김 (코드 계산)"""
+    from graph.needs import word_in
+    corpus = _corpus()
+    total = len(corpus) or 1
+    out = []
+    for w in dict.fromkeys(compact(x) for x in cands if compact(x)):
+        hit = [t for t, c in corpus if w in c and word_in(t, w, exclude or ())]
+        ex = []
+        for t in hit[:: max(1, len(hit) // 2)][:2]:
+            ex += _sentences(t, w)
+        out.append({"word": w, "hits": len(hit), "share": round(len(hit) / total, 4), "examples": ex[:2]})
+    return out
+
+
 def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] | None = None,
-                skip_seven: str = "", name: str = "", raw: str = "") -> dict:
+                skip_seven: str = "", name: str = "", raw: str = "",
+                anchors: list[str] | None = None, desc: dict | None = None) -> dict:
     """
     단어마다: 걸린 리뷰 수 · 비율 · 문장 2~3개 · 문제 목록
       한 글자 / 전체 리뷰의 10% 넘게 걸림 / 제품 · 브랜드 이름 조각 / 기존 7개 기준 단어와 겹침
@@ -379,6 +441,48 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
     seven = _seven_words(skip_seven)
     excl = [compact(x) for x in (exclude or []) if compact(x)]
     out, flagged = {}, []
+    from graph.needs import word_in
+    # 주제어 (11-30 결정 6): 사용자 표현 속 말이거나 같은 뜻 말 · 리뷰 3건 이상 · 전체의 10% 이하 · 한 글자 · 이름 조각 · 7개 겹침 검사
+    anchors_ok = []
+    for a in (anchors or []):
+        w = compact(a)
+        info = {"side": "anchor", "hits": 0, "share": 0.0, "examples": [], "problems": []}
+        if len(w) < 2 and not allowed_one_char(w, name, raw):
+            info["problems"].append("한 글자")
+        else:
+            hit = [t for t, c in corpus if w in c and word_in(t, w, exclude or ())]
+            info["hits"], info["share"] = len(hit), round(len(hit) / total, 4)
+            for t in hit[:3]:
+                info["examples"] += _sentences(t, w)
+            if len(hit) < ANCHOR_MIN_HITS:
+                info["problems"].append(f"주제어가 30개 제품 리뷰에서 {len(hit)}건 — {ANCHOR_MIN_HITS}건 이상이어야")
+            if len(hit) / total > COVERAGE_MAX:
+                info["problems"].append(f"주제어가 전체 리뷰의 {round(100 * len(hit) / total)}%에 걸림 (10% 넘음)")
+            holders = [nm for nm in names if w in nm and w != nm]
+            in_name = 0
+            for t in hit:                       # 이 리뷰에서 이름 속에만 나오면 이름 조각 (단어 검사와 같은 방식)
+                rest = compact(t)
+                for nm in holders:
+                    rest = rest.replace(nm, " ")
+                if holders and w not in rest:
+                    in_name += 1
+            if hit and in_name / len(hit) > NAME_SHARE_MAX:
+                info["problems"].append(f"제품 · 브랜드 이름 조각 (걸린 리뷰 {in_name}/{len(hit)}건이 이름 속)")
+            same = sorted(x for x in seven if x == w or w in x)
+            if same:
+                info["problems"].append(f"기존 7개 기준 단어와 겹침 ({', '.join(same[:3])})")
+        key = f"(주제어) {a}"
+        out[key] = info
+        if info["problems"]:
+            flagged.append(key)
+        else:
+            anchors_ok.append(w)
+    if desc is not None:
+        for k in ("desc_pos", "desc_neg"):
+            if not (desc.get(k) or "").strip():
+                out[f"(설명) {k}"] = {"side": "desc", "hits": 0, "share": 0.0, "examples": [],
+                                     "problems": [f"판별 설명 {k}가 비어 있음 — 채워야 함"]}
+                flagged.append(f"(설명) {k}")
     for side, ws in (("pos", pos_words), ("neg", neg_words)):
         for word in ws:          # (사용자 표현 인자 raw와 이름이 겹치지 않게 — 11-30)
             w = compact(word)
@@ -391,7 +495,7 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
                     cc = c
                     for e in excl:
                         cc = cc.replace(e, " ")
-                    if w in cc:
+                    if w in cc and word_in(text, w, excl):      # 11-30 결정 6-5: 경계를 넘어 걸리는 자리는 셈하지 않음
                         hits += 1
                         holders = [t for t in names if w in t and w != t]
                         rest = cc
@@ -414,6 +518,9 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
                 same = sorted(s for s in seven if s == w or w in s)
                 if same:
                     info["problems"].append(f"기존 7개 기준 단어와 겹침 ({', '.join(same[:3])})")
+                # 11-30 결정 6-3: 평가어('편리' · '불편' 등)는 단독 검색 단어 불가 — 검증된 주제어를 품은 말만
+                if anchors is not None and not any(a in w for a in anchors_ok):
+                    info["problems"].append("주제어를 품지 않은 말 — 단독 검색 단어로 쓸 수 없음 (주제어를 품은 말로)")
             out[word] = info
             if info["problems"]:
                 flagged.append(word)
@@ -421,4 +528,5 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
         out[f"(제외) {x}"] = {"side": "exclude", "hits": 0, "share": 0.0, "examples": [],
                              "problems": ["제외 낱말이 찾을 단어를 품은 더 긴 낱말이 아님 (찾을 단어를 지워 버림)"]}
         flagged.append(f"(제외) {x}")
-    return {"words": out, "flagged": flagged, "total": total, "bad_exclude": bad_exclude, "exclude": exclude}
+    return {"words": out, "flagged": flagged, "total": total, "bad_exclude": bad_exclude, "exclude": exclude,
+            "anchors_ok": anchors_ok, "anchors_given": [compact(a) for a in anchors or [] if compact(a)]}

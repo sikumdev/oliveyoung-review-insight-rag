@@ -205,8 +205,9 @@ def outside_criteria(other_needs: list[str], goods_nos: list[str], question: str
             out["built"].append({k: v for k, v in b.items() if k != "history"})
             done(sid, "🧩", f"'{raw}' 기준 " + {"saved": "만들어 저장", "reused": f"→ 기존 '{b.get('name')}' 기준",
                                                 "failed": "만들지 못함", "unknowable": "리뷰로 알 수 없음",
+                                                "absent": "리뷰에 그 말이 없음",
                                                 "exists": "이미 있음"}.get(b["status"], b["status"]))
-            if b["status"] in ("failed", "unknowable"):
+            if b["status"] in ("failed", "unknowable", "absent"):
                 out["notices"].append(B.notice(b)); out["skipped"].append(raw)
                 continue
             r = b["resolved"]

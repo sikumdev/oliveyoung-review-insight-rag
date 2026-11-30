@@ -45,10 +45,13 @@ def check(name, ok, detail=""):
 
 
 def draft(**kw):
-    base = dict(usable=True, same_as="", name="다크닝시험", pos_words=["다크닝없"], neg_words=["다크닝", "어두워져", "칙칙해"],
+    base = dict(usable=True, same_as="", name="다크닝시험", pos_words=["다크닝없"], neg_words=["다크닝"],
                 exclude=[], desc_pos="시간이 지나도 얼굴이 어두워지지 않는다", desc_neg="시간이 지나면 얼굴이 어두워진다(다크닝)",
-                desc_none="다크닝 얘기가 아님")
+                desc_none="다크닝 얘기가 아님", anchors=["다크닝"])
     base.update(kw)
+    if "anchors" not in kw and ("pos_words" in kw or "neg_words" in kw):
+        # 11-30 결정 6: 주제어 필수 — 단어를 바꾼 가짜 초안은 칭찬 쪽 첫 단어를 주제어로 (따로 시험하는 곳은 직접 넘김)
+        base["anchors"] = (base["pos_words"] or base["neg_words"])[:1]
     return B.CriterionDraft(**base)
 
 
@@ -105,7 +108,7 @@ def main():
 
     # 2-b. 문제 → 고침 1번 → 통과
     B.draft_llm = fake_draft(draft(name="광채시험", pos_words=["광채", "촉촉"], neg_words=["번들"]))
-    B.fix_llm = fake_fix([(["광채", "윤광"], ["잡티"])])
+    B.fix_llm = fake_fix([(["광채", "광채나"], [])])     # 11-30 결정 6: 고친 단어도 주제어('광채')를 품은 말
     r = B.build("광채시험", "", [])
     check("7개 단어 겹침('촉촉' · '번들') → 고침 1번 → 저장", r["status"] == "saved" and r["fixes"] == 1, r.get("history", [])[-1:])
 
@@ -157,7 +160,8 @@ def main():
     oc3 = C.check_words(["향", "향긋"], ["냄새"], [], name="냄새", raw="향이 강한")
     check("한 글자: AI가 이름을 '냄새'로 바꿔도 사용자가 '향'이라고 했으면 '향' 허용 + 자동 제외",
           "한 글자" not in oc3["words"]["향"]["problems"] and "영향" in oc3["exclude"], C.core_word("향이 강한"))
-    B.draft_llm, B.fix_llm = fake_draft(draft(name="냄새시험", pos_words=["향", "향긋"], neg_words=["냄새별로"])), fake_fix([])
+    B.draft_llm, B.fix_llm = fake_draft(draft(name="냄새시험", pos_words=["향", "향긋"], neg_words=["냄새"],
+                                              anchors=["향", "냄새"])), fake_fix([])   # 11-30 결정 6: 주제어를 품은 말만
     st = B.subgraph().invoke({"raw": "향", "question": "", "products": [], "dry_run": True})
     rr = st["result"]
     check("한 글자: 도구 흐름에서도 사용자 표현 '향'이면 '향'이 남고 제외 낱말이 붙음",
@@ -258,7 +262,7 @@ def main():
     check("물은 표현 전부: 7개 / 기타 / 근거 검사 / 제품 · 피부 · 요청어 거름 (11경우)", all(rn.values()), rn)
 
     # 6-d. 기준 지우기(retire) → 다시 만들면 버전이 올라 이전 판별 라벨을 쓰지 않음
-    B.draft_llm, B.fix_llm = fake_draft(draft(name="지움시험", pos_words=["광채"], neg_words=["윤광"])), fake_fix([])
+    B.draft_llm, B.fix_llm = fake_draft(draft(name="지움시험", pos_words=["광채"], neg_words=["광채나"])), fake_fix([])
     r1 = B.build("지움시험", "", [])
     k1 = C.aspect_key(C.find_saved("지움시험"))
     C.retire("지움시험")
@@ -274,7 +278,7 @@ def main():
     def spy_fix(dr, ch, skip=""):
         CALLS["fix"] += 1
         seen["text"] = ch.get("snippets_text", "")
-        return B.WordsFix(pos_words=["잡티커버"], neg_words=[], exclude=[]), "test:fix"
+        return B.WordsFix(pos_words=["잡티커버"], neg_words=[], exclude=[], anchors=["잡티"]), "test:fix"   # 결정 6: 주제어도 고침
     B.draft_llm = fake_draft(draft(name="가림시험", pos_words=["가림시험없"], neg_words=["가림시험있"]))
     B.fix_llm = spy_fix
     r = B.build("잡티 가려지는", "", [])
@@ -301,8 +305,8 @@ def main():
     from graph import criteria_prompts as CP
     v8 = CP.texts("v8")[CP.DRAFT_NAME][0]
     v9 = CP.texts("v9")[CP.DRAFT_NAME][0]
-    check("v8 · v9 만들기 프롬프트: 반대 방향(v8) · 대상과 느끼는 때가 다르면(v9) 재사용하지 않는 규칙 · 운영 기본 v9",
-          CP.SAME_AS_V8 in v8 and CP.SAME_AS_OLD not in v8 and CP.SAME_AS_V9 in v9 and CP.DEFAULT_TAG == "v9"
+    check("v8 · v9 만들기 프롬프트: 반대 방향(v8) · 대상과 느끼는 때가 다르면(v9) 재사용하지 않는 규칙",
+          CP.SAME_AS_V8 in v8 and CP.SAME_AS_OLD not in v8 and CP.SAME_AS_V9 in v9 and CP.DEFAULT_TAG == "v10"
           and CP.texts("v8")[CP.FIX_NAME] == CP.texts("v6")[CP.FIX_NAME] == CP.texts("v9")[CP.FIX_NAME])
     # v9 규칙 예시가 시험 질문과 6글자 이상 겹치지 않음 (아래 ov6과 같은 기준을 여기서 따로)
     _qs = [t for c in json.load(open("eval/intake_cases.json")) for t in c["turns"]]
@@ -312,6 +316,12 @@ def main():
     _r = CP.SAME_AS_V9.replace(CP.SAME_AS_V8, "").replace(" ", "")
     _ov = sorted({_r[k:k + 6] for k in range(len(_r) - 5) if any(_r[k:k + 6] in q for q in _qs)})
     check("v9 규칙 글이 시험 질문과 6글자 이상 겹치지 않음", not _ov, _ov)
+    v10d, v10f = CP.texts("v10")[CP.DRAFT_NAME][0], CP.texts("v10")[CP.FIX_NAME][0]
+    _r10 = (CP.ANCHOR_RULE + CP.FIX_ANCHOR_RULE).replace(" ", "")
+    _ov10 = sorted({_r10[k:k + 6] for k in range(len(_r10) - 5) if any(_r10[k:k + 6] in q for q in _qs)})
+    check("v10(운영 기본): 만들기에 주제어 규칙 · 고치기에 주제어 규칙 · v9 재사용 규칙 유지 · 시험 질문과 6글자 겹침 없음",
+          CP.DEFAULT_TAG == "v10" and CP.ANCHOR_RULE in v10d and CP.SAME_AS_V9 in v10d and CP.FIX_ANCHOR_RULE in v10f and not _ov10,
+          _ov10)
 
     # 6-g. (11-30) 질문 해석 프롬프트의 예시 표현이 시험 문항과 같지 않음 (따옴표 안 예시 · 공백 무시)
     import re as _re
@@ -362,6 +372,54 @@ def main():
           and zw == "이 제품 리뷰에서 '가나다'를 좋다거나 아쉽다고 말한 리뷰는 찾지 못했어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요."
           and three == "'가나다'는 이 제품 리뷰에서 언급이 3건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요.",
           {"0건": z_ai, "0건·단어 리뷰 있음": zw, "3건": three})
+
+    # 6-l. (11-30 olive_docs 결정 6) 실패 3건 재생 — 그때 AI가 낸 단어(기록 · 보고에 남은 것)를 가짜 LLM으로 그대로 냄
+    #   (A) 그때 출력 그대로(주제어 없음) → 저장되지 않아야 함 / (B) 같은 단어 + 주제어(새 구조화 출력 칸) → 주제어로만 찾음
+    replay = {
+        "T4 용기": dict(raw="용기 쓰기 편해?", name="용기쓰기시험", pos=["편리", "사용편리", "들기쉬움"], neg=["불편", "사용어려움", "잡기어려움"],
+                       fixes=[(["편리"], ["불편"]), (["편리"], ["불편"])], anchors=["용기", "펌프", "튜브"]),
+        "다크닝 v3": dict(raw="다크닝 있어?", name="다크닝재생시험", pos=[], neg=["다크닝막아", "다크닝지속", "다크닝느껴져"],
+                        fixes=[([], ["다크닝있다"]), ([], ["다크닝있다"])], anchors=["다크닝"]),
+        "N6 펌핑": dict(raw="펌핑 잘 돼?", name="펌핑시험", pos=["펌핑편리", "펌핑위생", "펌핑양조절"], neg=["펌핑불편", "펌핑어려움"],
+                      fixes=[(["펌핑편리", "펌핑위생"], ["펌핑불편", "펌핑어려움"]), (["펌핑편리", "펌핑좋음"], ["펌핑불편", "펌핑어려움"])],
+                      anchors=["펌핑"]),
+    }
+    rp = {}
+    for k, v in replay.items():
+        for mode in ("A", "B"):
+            nm = v["name"] + mode
+            B.draft_llm = fake_draft(draft(name=nm, pos_words=v["pos"], neg_words=v["neg"], exclude=["구달"] if "T4" in k else [],
+                                           anchors=[] if mode == "A" else v["anchors"]))
+            B.fix_llm = fake_fix(v["fixes"])
+            r = B.build(v["raw"], "", [])
+            d = C.find_saved(nm) if r["status"] == "saved" else None
+            rp[f"{k} ({mode})"] = {"status": r["status"], "주제어": d and d["anchors"], "칭찬": d and d["pos_words"],
+                                   "불만": d and d["neg_words"], "검색 단어": d and C.spec_of(d)["words"], "안내": B.notice(r)}
+    ok6 = all(rp[f"{k} (A)"]["status"] in ("failed", "absent") for k in replay) and \
+        all(rp[f"{k} (B)"]["status"] == "saved" and rp[f"{k} (B)"]["검색 단어"] and
+            all(any(a in w for a in rp[f"{k} (B)"]["주제어"]) for w in rp[f"{k} (B)"]["검색 단어"]) for k in replay) and \
+        "편리" not in (rp["T4 용기 (B)"]["검색 단어"] or []) and "불편" not in (rp["T4 용기 (B)"]["검색 단어"] or [])
+    check("실패 3건 재생: 그때 출력(주제어 없음)은 저장 안 됨 · 주제어를 주면 평가어 없이 주제어로만 찾음", ok6, rp)
+    # 주제어가 모두 리뷰 0건 → 저장하지 않고 "리뷰에 그 말이 없음"
+    B.draft_llm = fake_draft(draft(name="없는말시험", pos_words=["없는말시험없"], neg_words=["없는말시험있"], anchors=["없는말시험"]))
+    B.fix_llm = fake_fix([(["없는말시험없"], []), (["없는말시험없"], [])])
+    ra = B.build("없는말시험 있어?", "", [])
+    check("주제어가 모두 0건 → 저장 안 함 · '리뷰에 그 말이 없음' 안내", ra["status"] == "absent" and not C.find_saved("없는말시험")
+          and "찾지 못했어요" in B.notice(ra), B.notice(ra))
+    # 판별 설명이 비면 저장하지 않음 (pos · neg 단어가 비는 것은 허용)
+    B.draft_llm = fake_draft(draft(name="설명빈시험", pos_words=["펌핑"], neg_words=[], anchors=["펌핑"], desc_neg=""))
+    B.fix_llm = fake_fix([(["펌핑"], []), (["펌핑"], [])])
+    rd = B.build("설명빈시험", "", [])
+    check("판별 설명 desc_neg가 비면 저장 안 함 (고치기에서 채우지 않았을 때)", rd["status"] == "failed", rd["status"])
+    # 경계 규칙 · core_words
+    from graph.needs import word_in
+    wb = {"공백 넘어 낱말 중간에서 시작('사용 기간'의 '용기') 버림": not word_in("사용 기간이 짧아요", "용기"),
+          "띄어 쓴 말('피부 결')은 찾음": word_in("피부 결이 좋아요", "피부결"),
+          "낱말 안의 말('잡티커버')은 찾음": word_in("잡티커버 좋아요", "커버"),
+          "제외 낱말 자리는 버림": not word_in("용기 내어서 샀어요", "용기", ["용기내"]),
+          "core_words: 표현 전체에서 후보": C.core_words("쓰기 편한 용기") == ["쓰기", "편한", "용기"],
+          "실제 리뷰 문장 고를 말: 꾸미는 말 꼴 뒤로 · 드문 말 먼저": C.review_snippets("쓰기 편한 용기", "")["word"] == "용기"}
+    check("경계를 넘어 걸리는 말 제외 · 핵심어 후보 (6경우)", all(wb.values()), wb)
 
     # 6-h. (11-30 olive_docs 결정 2) 겹침 검사를 정의 문장까지: NeedDef 설명 · 동의어 예시, rag/instant 판별 설명, data/relabel_v2 판별 설명
     #   기준: 시험 질문(공백 뺌)과 6글자 이상 같은 조각. 겹침이 나오면 고치지 않고 목록만 보고 (사용자가 정함)

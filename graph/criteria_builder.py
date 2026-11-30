@@ -27,6 +27,10 @@ class CriterionDraft(BaseModel):
     usable: bool = Field(description="써 보고 느끼는 것이라 리뷰로 셀 수 있으면 true")
     same_as: str = Field(default="", description="뜻이 같은 기존 기준 이름 (없으면 빈 문자열)")
     name: str = Field(description="짧은 명사 기준 이름")
+    # 11-30 olive_docs 결정 6: 리뷰는 검증된 주제어로 찾음 (평가어만으로는 찾지 않음)
+    anchors: list[str] = Field(default_factory=list,
+                               description="주제어 1~3개: 이 기준이 무엇에 대한 것인지 가리키는 말(명사 · 짧은 줄기). "
+                                           "사용자 표현에 있는 말이나 같은 뜻의 말. 좋다 · 편하다 · 불편 같은 평가어는 안 됨")
     pos_words: list[str] = Field(default_factory=list, description="칭찬 쪽 표현 줄기")
     neg_words: list[str] = Field(default_factory=list, description="불만 쪽 표현 줄기")
     exclude: list[str] = Field(default_factory=list, description="찾을 단어를 품지만 다른 뜻인 낱말")
@@ -39,6 +43,9 @@ class WordsFix(BaseModel):
     pos_words: list[str]
     neg_words: list[str]
     exclude: list[str] = Field(default_factory=list)
+    anchors: list[str] = Field(default_factory=list, description="고친 주제어 1~3개 (바꿀 필요 없으면 빈 목록)")
+    desc_pos: str = Field(default="", description="비어 있던 판별 설명을 채울 때만")
+    desc_neg: str = Field(default="", description="비어 있던 판별 설명을 채울 때만")
 
 
 class BuildState(TypedDict, total=False):
@@ -88,7 +95,7 @@ def problems_text(check: dict) -> str:
     for w in check["flagged"]:
         i = check["words"][w]
         ex = " / ".join(f"“{x}”" for x in i["examples"][:3])
-        side = {"pos": "칭찬 쪽", "neg": "불만 쪽", "exclude": "제외 낱말"}[i["side"]]
+        side = {"pos": "칭찬 쪽", "neg": "불만 쪽", "exclude": "제외 낱말", "anchor": "주제어", "desc": "판별 설명"}[i["side"]]
         lines.append(f"- '{w}' ({side}): {', '.join(i['problems'])} · 걸린 리뷰 {i['hits']}건"
                      + (f" · 예: {ex}" if ex else ""))
     return "\n".join(lines)
@@ -109,7 +116,8 @@ def n_check(st: BuildState) -> dict:
     from graph import criteria as C
     d = st["draft"]
     ch = C.check_words(d["pos_words"], d["neg_words"], d.get("exclude"), skip_seven=st.get("target", ""),
-                       name=d.get("name") or st["raw"], raw=st["raw"])
+                       name=d.get("name") or st["raw"], raw=st["raw"], anchors=d.get("anchors") or [],
+                       desc={"desc_pos": d.get("desc_pos", ""), "desc_neg": d.get("desc_neg", "")})
     return {"check": ch, "history": st.get("history", []) + [
         {"step": "check", "flagged": ch["flagged"], "hits": {w: i["hits"] for w, i in ch["words"].items()},
          "problems": {w: ch["words"][w]["problems"] for w in ch["flagged"] if w in ch["words"]}}]}   # 버린 이유 (11-30 기록)
@@ -117,13 +125,27 @@ def n_check(st: BuildState) -> dict:
 
 def n_fix(st: BuildState) -> dict:
     from graph import criteria as C
-    sn = C.review_snippets(st["raw"], st["draft"].get("name", ""))   # 실제 리뷰 문장 (코드 · DB, LLM 없음)
-    check = {**st["check"], "snippets_text": C.snippets_text(sn)}
+    sn = C.review_snippets(st["raw"], st["draft"].get("name", ""),
+                           anchors=st["check"].get("anchors_ok") or st["draft"].get("anchors"))   # 실제 리뷰 문장 (코드 · DB, LLM 없음)
+    # 11-30 결정 6-4: 사용자 표현 · 주제어 후보 · 후보별 DB 건수(코드 계산)를 같이 넘김
+    cands = list(st["draft"].get("anchors") or []) + C.core_words(st["raw"])
+    counts = C.anchor_counts(cands, st["draft"].get("exclude"))
+    cand_text = ("\n\n사용자 표현: " + st["raw"] + "\n주제어 후보와 30개 제품 리뷰 수 (코드가 셈, 3건 이상 · 전체의 10% 이하만 주제어로 씀):\n"
+                 + "\n".join(f"- '{x['word']}': {x['hits']}건 ({round(100 * x['share'], 1)}%)"
+                              + (f" · 예: “{x['examples'][0]}”" if x["examples"] else "") for x in counts)
+                 + "\n주제어(anchors)는 이 기준이 무엇에 대한 것인지 가리키는 말. 칭찬 · 불만 단어는 주제어를 품은 말만 씁니다.")
+    check = {**st["check"], "snippets_text": C.snippets_text(sn) + cand_text}
     fx, ref = fix_llm(st["draft"], check, st.get("target", ""))
     d = {**st["draft"], "pos_words": fx.pos_words, "neg_words": fx.neg_words, "exclude": fx.exclude}
+    if fx.anchors:
+        d["anchors"] = fx.anchors
+    for k in ("desc_pos", "desc_neg"):
+        if not (d.get(k) or "").strip() and getattr(fx, k, ""):
+            d[k] = getattr(fx, k)
     return {"draft": d, "fixes": st.get("fixes", 0) + 1, "prompt_ref": st.get("prompt_ref", "") + f" + {ref}",
             "history": st.get("history", []) + [{"step": "fix", "pos_words": fx.pos_words, "neg_words": fx.neg_words,
-                                                  "exclude": fx.exclude, "prompt_ref": ref,
+                                                  "exclude": fx.exclude, "anchors": d.get("anchors", []), "prompt_ref": ref,
+                                                  "anchor_counts": [{k: x[k] for k in ("word", "hits", "share")} for x in counts],
                                                   "snippet_word": sn["word"], "snippet_hits": sn["hits"],
                                                   "snippets": sn["sentences"]}]}   # AI에게 준 실제 리뷰 문장 (11-30 기록)
 
@@ -144,9 +166,17 @@ def n_finish(st: BuildState) -> dict:
     dropped = list(ch["flagged"])
     pos = [w for w in d["pos_words"] if w not in dropped]
     neg = [w for w in d["neg_words"] if w not in dropped]
-    d = {**d, "exclude": C.auto_exclude(pos + neg, d.get("name") or st["raw"], raw=st["raw"], exclude=
+    anchors = list(ch.get("anchors_ok") or [])
+    d = {**d, "anchors": anchors, "exclude": C.auto_exclude(pos + neg + anchors, d.get("name") or st["raw"], raw=st["raw"], exclude=
                                         [x for x in d.get("exclude", []) if x not in ch.get("bad_exclude", [])])}
-    if not pos and not neg:
+    # 11-30 결정 6: 검증된 주제어가 있으면 칭찬 · 불만 단어가 다 빠져도 주제어만으로 저장 (극성은 판별 LLM이 설명으로 정함)
+    #   주제어가 하나도 통과하지 못하면 저장하지 않음. 낸 주제어가 모두 리뷰 0건이면 "리뷰에 그 말이 없음"
+    if not anchors:
+        given = [i for k, i in ch["words"].items() if i.get("side") == "anchor"]
+        all_zero = bool(given) and all(i.get("hits", 0) == 0 for i in given)
+        return {"result": {**base, "status": "absent" if all_zero else "failed", "name": d.get("name") or st["raw"],
+                           "dropped": dropped}}
+    if any(f"(설명) {k}" in dropped for k in ("desc_pos", "desc_neg")):
         return {"result": {**base, "status": "failed", "name": d.get("name") or st["raw"], "dropped": dropped}}
     if st.get("dry_run"):
         return {"result": {**base, "status": "dry_run", "name": d.get("name"), "dropped": dropped,
@@ -226,6 +256,8 @@ def notice(res: dict) -> str:
     """도구 결과 → 답 맨 위 안내 (저장 · 재사용은 셈 결과 안내가 따로 붙으므로 없음)"""
     if res["status"] == "failed":
         return f"{_q(res['raw'])} 아직 세지 못하는 기준이에요. 리뷰에서 찾을 단어를 정하지 못했어요."
+    if res["status"] == "absent":
+        return f"{_q(res['raw'])} 30개 제품 리뷰에서 그 말을 찾지 못했어요. 리뷰에 없는 말이라 세지 못해요."
     if res["status"] == "unknowable":
         return f"{_q(res['raw'])} 써 보고 느끼는 것이 아니라 리뷰로는 알 수 없어요."
     return ""

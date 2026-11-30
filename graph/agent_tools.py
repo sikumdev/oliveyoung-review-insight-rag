@@ -804,7 +804,8 @@ def build_criterion(
     res = B.build(expression, _current_text(st), [])
     _status("", "🧩", done=f"'{expression}' 기준 " + {"saved": "만들어 저장", "reused": f"→ 기존 '{res.get('name')}'",
                                                       "exists": "이미 있음", "failed": "만들지 못함",
-                                                      "unknowable": "리뷰로 알 수 없음"}.get(res["status"], res["status"]),
+                                                      "unknowable": "리뷰로 알 수 없음",
+                                                      "absent": "리뷰에 그 말이 없음"}.get(res["status"], res["status"]),
             sid="crit:" + expression)
     summary = {"status": "criterion_" + res["status"], "name": res.get("name"), "fixes": res.get("fixes", 0),
                "지시": "이제 요약 · 비교 도구를 다시 부르세요." if res["status"] in ("saved", "reused", "exists")

@@ -41,6 +41,40 @@ def compact(text: str) -> str:
     return "".join(ch for ch in (text or "") if ch.isalnum())
 
 
+def word_in(text: str, w: str, exclude: list[str] | tuple = ()) -> bool:
+    """검색 단어가 리뷰에 있는지 (11-30 olive_docs 결정 6-5: 경계를 넘어 걸리는 말 제외 — 일반 규칙)
+      공백 · 문장부호를 지운 글에서 찾되(띄어 쓴 '피부 결' → '피부결'), 한 낱말 중간에서 시작해 공백을 넘어
+      다음 낱말로 이어지는 자리는 버림 (예: '사용 기간' → '사용기간' 속 '용기'는 '사' 뒤에서 시작해 공백을 넘음)
+      exclude: 지울 낱말 (찾을 단어를 품은 다른 뜻 낱말) — 지운 자리에서는 찾지 않음"""
+    w = compact(w)
+    if not w or not text:
+        return False
+    idx = [i for i, ch in enumerate(text) if ch.isalnum()]      # compact 글자 → 원문 자리
+    c = "".join(text[i] for i in idx)
+    if w not in c:
+        return False
+    blocked = [False] * len(c)
+    for x in exclude or ():
+        x = compact(x)
+        if not x:
+            continue
+        k = c.find(x)
+        while k >= 0:
+            for j in range(k, k + len(x)):
+                blocked[j] = True
+            k = c.find(x, k + 1)
+    k = c.find(w)
+    while k >= 0:
+        if not any(blocked[k:k + len(w)]):
+            a, b = idx[k], idx[k + len(w) - 1]
+            crosses = (b - a) != len(w) - 1                   # 원문에서 사이에 공백 · 문장부호가 있음
+            at_start = a == 0 or not text[a - 1].isalnum()     # 낱말 처음에서 시작
+            if not crosses or at_start:
+                return True
+        k = c.find(w, k + 1)
+    return False
+
+
 def needs_from_breakdown(breakdown, user_texts: list[str]) -> tuple[list[str], list[str]]:
     """
     NeedsBreakdown(기준 7개 필드) 또는 {기준: {requested, quote}} → (user_needs, 채택된 근거 문구)
