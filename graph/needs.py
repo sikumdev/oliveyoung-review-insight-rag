@@ -251,8 +251,20 @@ def refine_needs(
         if any(compact(x) == c for x in final_others):
             continue
         final_others.append(o.replace("선크림", "").strip())
-    final_others = merge_same_items(final_others, current_text)     # 11-30: 같은 항목 두 번 → 하나 (사용자 말 그대로)
-    return [n for n, _ in pairs], [q for _, q in pairs], final_others
+    # 11-30 문제 5: 사용자 원문 구간으로 되돌림(지어낸 말은 버림) → 같은 항목 묶기 → 넓힌 구간으로 사전을 다시 찾음
+    #   7개 기준이 잡히면 그 기준으로 (기준 만들기로 보내지 않음). 안 잡힐 때만 원문 구간을 기타로
+    final_others = merge_same_items(restore_items(final_others, current_text, products), current_text)
+    rest_others = []
+    for o in final_others:
+        nh = [h for h in find_hits(o, blank=products) if h.kind == "need"]
+        if nh:
+            for h in nh:
+                if h.key not in accepted_needs:
+                    pairs.append((h.key, h.raw)); accepted_needs.add(h.key)
+            continue
+        rest_others.append(o)
+    pairs.sort(key=lambda p: cur.find(compact(p[1])))
+    return [n for n, _ in pairs], [q for _, q in pairs], rest_others
 
 
 def leftover_from_products(llm_products: list[str], code_names: list[str]) -> list[str]:
@@ -283,7 +295,11 @@ def _word_span(expr: str, words: list[str]) -> set:
     idx = set()
     for t in (expr or "").split():
         c = compact(t)
-        stems = [c[:k] for k in range(len(c), max(len(c) - 2, 2) - 1, -1) if k >= 2] or ([c] if c else [])
+        stems = [c[:k] for k in range(len(c), max(len(c) - 2, 2) - 1, -1) if k >= 2]
+        if len(c) == 1:      # 한 글자 낱말은 사용자 말의 낱말과 통째로 같을 때만 (조사 뗀 꼴) — '말'이 '지어낸말'에 걸리지 않게 (11-30)
+            hit1 = [i for i, w in enumerate(words) if _re_req.sub(r"(이|가|은|는|을|를|도|만|의)$", "", compact(w)) == c]
+            idx.update(hit1)
+            continue
         for stem in stems:
             found = [i for i, w in enumerate(words) if stem and stem in compact(w)]
             if found:
@@ -314,10 +330,70 @@ def merge_same_items(items: list[str], text: str) -> list[str]:
             continue
         if g["span"]:
             lo, hi = min(g["span"]), max(g["span"])
-            rep = " ".join(words[lo:hi + 1])
+            rep = " ".join(words[lo:hi + 1]).strip(" ?？!.,~")
         else:
             rep = max(g["items"], key=lambda x: (compact(x) in compact(text), len(x)))
         out.append(rep)
+    return list(dict.fromkeys(out))
+
+
+_COND_TAIL = ("면", "도", "서", "니까")                       # 조건 · 양보 끝 ('올리면' · '운동해도' · '발라서')
+_CONN_TAIL = ("고", "며", "는데", "인데", "데", "지만", "거나")   # 다른 항목으로 넘어가는 연결 끝 ('산뜻하고' · '지성인데')
+
+
+def restore_items(items: list[str], text: str, names: list[str] | None = None) -> list[str]:
+    """AI가 넘긴 물은 표현 → 사용자 말의 원래 구간 (11-30 olive_docs 결정 · 문제 5, 일반 규칙)
+      - 표현의 낱말이 사용자 말에서 가리키는 자리(_word_span, 제품 이름 자리는 뺌)를 찾음. 하나도 없으면 버림(지어낸 말)
+      - 왼쪽: 바로 앞 낱말이 조건 끝(면 · 도 · 서 · 니까)이면 그 조건 구절을 붙임 ('쿠션 올리면' + '들떠').
+        조건 구절은 제품 이름 · 일반 단어(선크림 등) · 연결 끝(고 · 며 · 는데 · 지만 · 거나) 낱말에서 멈춤
+      - 오른쪽: 마지막 낱말이 조건 끝이면 뒤의 서술어까지 ('운동해도' + '버텨')
+      - 끝의 '?' 같은 문장부호는 뗌"""
+    words = (text or "").split()
+    if not words:
+        return []
+    # 제품 이름 자리
+    comp, owner = "", []
+    for i, w in enumerate(words):
+        c = compact(w)
+        comp += c
+        owner += [i] * len(c)
+    name_idx = set()
+    for n in names or []:
+        cn = compact(n)
+        k = comp.find(cn) if cn else -1
+        while k >= 0:
+            name_idx.update(owner[k:k + len(cn)])
+            k = comp.find(cn, k + 1)
+
+    def stop_word(i: int) -> bool:
+        c = compact(words[i])
+        # 바르다 · 쓰다(제품을 쓰는 동작)는 이 챗봇 질문에 늘 붙는 일반 말 — 조건 구절로 붙이지 않음
+        return i in name_idx or c in _NAME_FILLER or c.startswith(("바르", "바른", "발라", "발랐")) or c in ("쓰면", "써도", "쓰고") or any(c == f or (c.startswith(f) and len(c) <= len(f) + 2) for f in _NAME_FILLER) \
+            or c.endswith(_CONN_TAIL)
+    def modifier(i: int) -> bool:          # 꾸미는 꼴 ('바른' · '바른 게'의 '게') — 조건 구절은 여기서 멈춤
+        return compact(words[i]).endswith(("은", "는", "른", "운", "한", "던", "게"))
+    out = []
+    for it in items or []:
+        sp = {i for i in _word_span(it, words) if i not in name_idx}
+        if not sp:
+            continue                          # 사용자 말에 없는 말 (지어낸 표현)
+        # 활용만 다른 이웃 낱말: 표현의 다음 낱말이 사용자 말의 다음 낱말과 같은 글자로 시작하면 같은 낱말 ('없는' ~ '없고', '버티는' ~ '버텨')
+        toks = [compact(t) for t in it.split() if compact(t)]
+        for a, b in zip(toks, toks[1:]):
+            ia = [i for i in sp if a[:2] in compact(words[i]) or (len(a) >= 2 and a[:-1] and a[:-1] in compact(words[i]))]
+            for i in ia:
+                if i + 1 < len(words) and i + 1 not in name_idx and b and compact(words[i + 1])[:1] == b[:1]:
+                    sp.add(i + 1)
+        lo, hi = min(sp), max(sp)
+        if lo > 0 and compact(words[lo - 1]).endswith(_COND_TAIL) and not stop_word(lo - 1):
+            lo -= 1
+            while lo > 0 and not stop_word(lo - 1) and not modifier(lo - 1):
+                lo -= 1
+        while hi < len(words) - 1 and compact(words[hi]).endswith(_COND_TAIL) and hi + 1 not in name_idx:
+            hi += 1
+        rep = " ".join(words[lo:hi + 1]).strip(" ?？!.,~")
+        if compact(rep):
+            out.append(rep)
     return list(dict.fromkeys(out))
 
 
