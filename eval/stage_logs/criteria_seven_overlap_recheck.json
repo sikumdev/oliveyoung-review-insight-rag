@@ -1,0 +1,110 @@
+[
+ {
+  "version": "v2",
+  "raw": "향",
+  "before": [],
+  "after": [],
+  "problems": {}
+ },
+ {
+  "version": "v2",
+  "raw": "흡수",
+  "before": [],
+  "after": [
+   "잘먹"
+  ],
+  "problems": {
+   "잘먹": [
+    "기존 7개 기준 단어와 겹침 (잘먹, 화잘먹)"
+   ]
+  }
+ },
+ {
+  "version": "v2",
+  "raw": "지속력",
+  "before": [],
+  "after": [],
+  "problems": {}
+ },
+ {
+  "version": "v2",
+  "raw": "눈시림",
+  "before": [],
+  "after": [
+   "눈따갑"
+  ],
+  "problems": {
+   "눈따갑": [
+    "기존 7개 기준 단어와 겹침 (따갑)"
+   ]
+  }
+ },
+ {
+  "version": "v3",
+  "raw": "향",
+  "before": [],
+  "after": [],
+  "problems": {}
+ },
+ {
+  "version": "v3",
+  "raw": "흡수",
+  "before": [],
+  "after": [],
+  "problems": {}
+ },
+ {
+  "version": "v3",
+  "raw": "지속력",
+  "before": [],
+  "after": [],
+  "problems": {}
+ },
+ {
+  "version": "v3",
+  "raw": "눈시림",
+  "before": [],
+  "after": [
+   "눈따갑"
+  ],
+  "problems": {
+   "눈따갑": [
+    "기존 7개 기준 단어와 겹침 (따갑)"
+   ]
+  }
+ },
+ {
+  "version": "v4",
+  "raw": "향",
+  "before": [],
+  "after": [],
+  "problems": {}
+ },
+ {
+  "version": "v4",
+  "raw": "흡수",
+  "before": [],
+  "after": [],
+  "problems": {}
+ },
+ {
+  "version": "v4",
+  "raw": "지속력",
+  "before": [],
+  "after": [],
+  "problems": {}
+ },
+ {
+  "version": "v4",
+  "raw": "눈시림",
+  "before": [],
+  "after": [
+   "눈따갑"
+  ],
+  "problems": {
+   "눈따갑": [
+    "기존 7개 기준 단어와 겹침 (따갑)"
+   ]
+  }
+ }
+]

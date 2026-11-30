@@ -233,10 +233,26 @@ def _name_tokens() -> tuple:
     return tuple(sorted(toks))
 
 
+@lru_cache(maxsize=1)
+def _seven_search_words() -> dict:
+    """기준 7개의 실제 검색 단어 (DB aspect_search_words의 'v2:{기준}' 행 — 리뷰를 모은 단어)"""
+    from graph.needs_lexicon import NEEDS
+    conn = _conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT aspect, words FROM aspect_search_words WHERE aspect = ANY(%s)",
+                        ([f"v2:{n.key}" for n in NEEDS],))
+            return {a[3:]: json.loads(w) for a, w in cur.fetchall()}
+    finally:
+        conn.close()
+
+
 def _seven_words(skip: str = "") -> set:
-    """기존 7개 기준 단어 (skip: 실험에서 '처음 보는 기준'으로 다루는 기준은 뺌)"""
-    from graph.review_text import REVIEW_WORDS
-    return {compact(w) for k, ws in REVIEW_WORDS.items() if k != skip for w in ws}
+    """기존 7개 기준 단어 (skip: 실험에서 '처음 보는 기준'으로 다루는 기준은 뺌)
+    11-30 고침: 전에는 graph/review_text.REVIEW_WORDS(인용 검사용 목록)를 써서 실제 검색 단어와 달랐음
+      (화장 궁합의 '잘먹' · '화잘먹'이 인용용 목록에 없어, 흡수 묶음의 '잘먹'이 겹침 검사를 통과함)
+      → 실제 리뷰를 모은 검색 단어(v2:{기준})와 비교"""
+    return {compact(w) for k, ws in _seven_search_words().items() if k != skip for w in ws if compact(w)}
 
 
 def _sentences(text: str, w: str) -> list[str]:
