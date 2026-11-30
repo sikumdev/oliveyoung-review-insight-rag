@@ -1,0 +1,331 @@
+{
+ "note": "11-30 고정 (시험 문제 3 · 못 알아듣는 말투, 결정 2 비교 문항 포함): 고치기 전에 정답 고정. 7개 기준마다 나쁜 쪽을 다른 말투로 2문항(요약 14) + 비교 6. 제품 이름을 뺀 글이 이전 시험 10개 파일 · 에이전트 · 질문 해석 프롬프트와 6글자 겹침 0. before_lexicon = 고치기 전 사전 ①(find_hits)만의 결과(LLM 없음) — 정답과 같은 것 0/20",
+ "cases": [
+  {
+   "id": "Q01",
+   "q": "넘버즈인 1번 청초 바르고 몇 시간 지나면 얼굴이 땅겨?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000184352"
+    ],
+    "needs": [
+     "보습"
+    ],
+    "other": []
+   },
+   "expect": "summary · 보습",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q02",
+   "q": "달바 그린 톤업 쓰면 피부가 푸석해 보여?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000218862"
+    ],
+    "needs": [
+     "보습"
+    ],
+    "other": []
+   },
+   "expect": "summary · 보습",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q03",
+   "q": "아비브 글루타치온좀 손등에서 잘 안 퍼지는 편이야?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000248226"
+    ],
+    "needs": [
+     "발림성"
+    ],
+    "other": []
+   },
+   "expect": "summary · 발림성",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q04",
+   "q": "메이크프렘 핑크 톤업 펴 바르기 힘들어?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000202359"
+    ],
+    "needs": [
+     "발림성"
+    ],
+    "other": []
+   },
+   "expect": "summary · 발림성",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q05",
+   "q": "라운드랩 자작나무 톤업 바르면 얼굴 빨개져?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000186166"
+    ],
+    "needs": [
+     "자극없음"
+    ],
+    "other": []
+   },
+   "expect": "summary · 자극없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q06",
+   "q": "비플레인 녹두 쓰고 피부 뒤집어진 사람 있어?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000218955"
+    ],
+    "needs": [
+     "자극없음"
+    ],
+    "other": []
+   },
+   "expect": "summary · 자극없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q07",
+   "q": "조선미녀 맑은쌀 바르고 나서 찐득해?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000224657"
+    ],
+    "needs": [
+     "산뜻함"
+    ],
+    "other": []
+   },
+   "expect": "summary · 산뜻함",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q08",
+   "q": "체이싱래빗 커버크림 무겁게 얹히는 느낌이야?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000232053"
+    ],
+    "needs": [
+     "산뜻함"
+    ],
+    "other": []
+   },
+   "expect": "summary · 산뜻함",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q09",
+   "q": "식물나라 워터프루프 얼굴 허옇게 돼?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000151904"
+    ],
+    "needs": [
+     "백탁없음"
+    ],
+    "other": []
+   },
+   "expect": "summary · 백탁없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q10",
+   "q": "차앤박 애프터레이 바르면 얼굴색이 동동 떠 보여?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000224140"
+    ],
+    "needs": [
+     "백탁없음"
+    ],
+    "other": []
+   },
+   "expect": "summary · 백탁없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q11",
+   "q": "바이오힐 보 콜라겐 위에 파데 올리면 때처럼 일어나?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000202491"
+    ],
+    "needs": [
+     "밀림없음"
+    ],
+    "other": []
+   },
+   "expect": "summary · 밀림없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q12",
+   "q": "셀퓨전씨 레이저 위로 쿠션 두드리면 뭉개져?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000247874"
+    ],
+    "needs": [
+     "밀림없음"
+    ],
+    "other": []
+   },
+   "expect": "summary · 밀림없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q13",
+   "q": "에스트라 더마UV365 오후 되면 개기름 올라와?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000219094"
+    ],
+    "needs": [
+     "번들거림없음"
+    ],
+    "other": []
+   },
+   "expect": "summary · 번들거림없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q14",
+   "q": "비플레인 선뮤즈 쓰면 얼굴이 반질반질해져?",
+   "answer": {
+    "ending": "summary",
+    "goods": [
+     "A000000219051"
+    ],
+    "needs": [
+     "번들거림없음"
+    ],
+    "other": []
+   },
+   "expect": "summary · 번들거림없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q15",
+   "q": "유이크 보라랑 달바 핑크 중 덜 찐득한 거?",
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000227070",
+     "A000000232725"
+    ],
+    "needs": [
+     "산뜻함"
+    ],
+    "other": []
+   },
+   "expect": "compare · 산뜻함",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q16",
+   "q": "코스알엑스 물막이랑 리얼베리어 세라, 어디가 덜 땅겨?",
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000211309",
+     "A000000200673"
+    ],
+    "needs": [
+     "보습"
+    ],
+    "other": []
+   },
+   "expect": "compare · 보습",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q17",
+   "q": "제로이드 데일리랑 아떼 비건 중 얼굴 덜 빨개지는 쪽?",
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000209917",
+     "A000000200647"
+    ],
+    "needs": [
+     "자극없음"
+    ],
+    "other": []
+   },
+   "expect": "compare · 자극없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q18",
+   "q": "스킨1004 센텔라 대 메디힐 마데카, 펴 바르기 쉬운 건?",
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000215559",
+     "A000000232672"
+    ],
+    "needs": [
+     "발림성"
+    ],
+    "other": []
+   },
+   "expect": "compare · 발림성",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q19",
+   "q": "구달 어성초하고 로벡틴 아쿠아 중에 허옇게 덜 되는 거",
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000219553",
+     "A000000190745"
+    ],
+    "needs": [
+     "백탁없음"
+    ],
+    "other": []
+   },
+   "expect": "compare · 백탁없음",
+   "before_lexicon": []
+  },
+  {
+   "id": "Q20",
+   "q": "달바 퍼플이랑 라운드랩 자작나무 수분, 개기름 덜 도는 쪽은?",
+   "answer": {
+    "ending": "compare",
+    "goods": [
+     "A000000200614",
+     "A000000246780"
+    ],
+    "needs": [
+     "번들거림없음"
+    ],
+    "other": []
+   },
+   "expect": "compare · 번들거림없음",
+   "before_lexicon": []
+  }
+ ]
+}
