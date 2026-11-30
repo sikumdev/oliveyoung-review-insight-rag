@@ -1,0 +1,26 @@
+{
+ "name": "intake_v2_wf_dev_k4",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--only",
+  "K04",
+  "--out",
+  "eval/stage_logs/intake_v2_workflow_dev_k4.json"
+ ],
+ "usd": 0.02171,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 12672,
+   "output": 179,
+   "usd": 0.00201
+  },
+  "gpt-4o-2024-08-06": {
+   "input": 6417,
+   "output": 366,
+   "usd": 0.0197
+  }
+ },
+ "error": null
+}

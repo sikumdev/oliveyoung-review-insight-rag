@@ -1,0 +1,26 @@
+{
+ "name": "intake_v2_wf_dev",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--only",
+  "S01,S02,S04,S05,S07,S08,S10,S11,S13,S14,S15,C01,C02,C04,C05,C07,C08,C10,C11,C13,C14,C15,R01,R02,R04,O01,O02,O04,M01,M02,M04,A01,A02,A04,A05,X01,X02,T01,T02,T04,T05,S16,S17",
+  "--out",
+  "eval/stage_logs/intake_v2_workflow_dev.json"
+ ],
+ "usd": 0.18489,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 627932,
+   "output": 11302,
+   "usd": 0.10097
+  },
+  "gpt-4o-2024-08-06": {
+   "input": 27869,
+   "output": 1425,
+   "usd": 0.08392
+  }
+ },
+ "error": null
+}

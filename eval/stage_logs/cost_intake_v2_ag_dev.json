@@ -1,0 +1,26 @@
+{
+ "name": "intake_v2_ag_dev",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "agent",
+  "--split",
+  "dev",
+  "--out",
+  "eval/stage_logs/intake_v2_agent_dev.json"
+ ],
+ "usd": 0.20371,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 935276,
+   "output": 18082,
+   "usd": 0.15114
+  },
+  "gpt-4o-2024-08-06": {
+   "input": 18453,
+   "output": 644,
+   "usd": 0.05257
+  }
+ },
+ "error": null
+}
