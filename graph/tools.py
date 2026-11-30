@@ -365,7 +365,7 @@ def recommend(
         metrics = [metric(g, n) for n in needs] if (needs or instant) else top_metrics(g)
         for raw, v in instant.items():
             from rag.instant import metric_of
-            m = metric_of(v["res"]["per_goods"], g, v["cat"])
+            m = metric_of(v["res"]["per_goods"], g, v["cat"], v.get("spec"))
             if SHOW_TONE_GROUP_NUMBERS and v["cat"] == "톤업" and skin_tone:
                 m["tone_text"], m["tone_note"] = tone_text(v["res"]["per_goods"], g, skin_tone)
                 if m["tone_note"]:
@@ -1028,7 +1028,7 @@ def summarize(
     focus_metrics = [metric(goods_no, n) for n in needs]
     for raw, v in instant.items():
         from rag.instant import metric_of
-        m = metric_of(v["res"]["per_goods"], goods_no, v["cat"])
+        m = metric_of(v["res"]["per_goods"], goods_no, v["cat"], v.get("spec"))
         m["ai"] = v.get("ai", False)
         if SHOW_TONE_GROUP_NUMBERS and v["cat"] == "톤업" and skin_tone:
             m["tone_text"], m["tone_note"] = tone_text(v["res"]["per_goods"], goods_no, skin_tone)

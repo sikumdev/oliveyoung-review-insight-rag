@@ -80,6 +80,17 @@ def auto_exclude(words: list[str], name: str, exclude: list[str], raw: str = "")
     return list(dict.fromkeys(list(exclude or []) + extra))
 
 
+def check_labels(pos: str, neg: str) -> tuple[str, str]:
+    """AI가 만든 칭찬 줄 · 불만 줄 이름표 검사 (11-30): 한국어 · 12자 이하 · 숫자 없음 · 서로 다름. 하나라도 어기면 ('', '')
+    → 화면은 기준 이름에서 만드는 일반 규칙으로"""
+    def ok(x: str) -> bool:
+        x = (x or "").strip()
+        return bool(x) and len(x) <= 12 and not re.search(r"\d", x) and bool(re.search(r"[가-힣]", x)) \
+            and not re.search(r"[A-Za-z]", x)
+    pos, neg = (pos or "").strip(), (neg or "").strip()
+    return (pos, neg) if ok(pos) and ok(neg) and pos != neg else ("", "")
+
+
 def key_of(name: str) -> str:
     """정규화한 기준 이름 (공백 · 문장부호를 지운 소문자)"""
     return compact(name or "")
@@ -107,13 +118,16 @@ def ensure_table():
             cur.execute(f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS retired BOOLEAN NOT NULL DEFAULT FALSE")
             # 11-30 결정 6: 주제어 (검색은 검증된 주제어로만). 이전 기준은 빈 목록 → 예전처럼 단어 묶음으로 찾음
             cur.execute(f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS anchors TEXT NOT NULL DEFAULT '[]'")
+            # 11-30 화면 결정 (사용자 허락): 칭찬 줄 · 불만 줄 이름표. 빈 값이면 화면은 일반 규칙
+            cur.execute(f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS label_pos TEXT NOT NULL DEFAULT ''")
+            cur.execute(f"ALTER TABLE {TABLE} ADD COLUMN IF NOT EXISTS label_neg TEXT NOT NULL DEFAULT ''")
         conn.commit()
     finally:
         conn.close()
 
 
 _COLS = ["key", "name", "aliases", "pos_words", "neg_words", "exclude", "desc_pos", "desc_neg", "desc_none",
-         "version", "fix_count", "dropped", "prompt_ref", "model", "created_at", "anchors"]
+         "version", "fix_count", "dropped", "prompt_ref", "model", "created_at", "anchors", "label_pos", "label_neg"]
 
 
 def _row(r) -> dict:
@@ -178,6 +192,8 @@ def save(draft: dict, raw: str, fix_count: int, dropped: list[str], prompt_ref: 
     body = {"pos_words": draft["pos_words"], "neg_words": draft["neg_words"], "exclude": draft.get("exclude", []),
             "desc_pos": draft["desc_pos"], "desc_neg": draft["desc_neg"], "desc_none": draft["desc_none"],
             "anchors": draft.get("anchors", [])}
+    # 이름표는 버전 비교(same)에서 뺌 — 이름표만 바뀌면 버전을 올리지 않고 이름표만 고침 (판별 라벨을 그대로 씀)
+    lp, ln = check_labels(draft.get("label_pos", ""), draft.get("label_neg", ""))
     conn = _conn()
     try:
         with conn.cursor() as cur:
@@ -191,24 +207,26 @@ def save(draft: dict, raw: str, fix_count: int, dropped: list[str], prompt_ref: 
                 same = all(o[x] == body[x] for x in body) and not was_retired   # 지운 기준을 다시 만들면 늘 버전을 올림
                 if same:
                     cur.execute(f"UPDATE {TABLE} SET aliases=%s WHERE key=%s", (json.dumps(aliases, ensure_ascii=False), k))
+                    if lp and (lp, ln) != (o.get("label_pos", ""), o.get("label_neg", "")):
+                        cur.execute(f"UPDATE {TABLE} SET label_pos=%s, label_neg=%s WHERE key=%s", (lp, ln, k))
                 else:
                     cur.execute(f"""UPDATE {TABLE} SET aliases=%s, pos_words=%s, neg_words=%s, exclude=%s, desc_pos=%s,
                                     desc_neg=%s, desc_none=%s, version=version+1, fix_count=%s, dropped=%s, prompt_ref=%s,
-                                    model=%s, anchors=%s, retired=FALSE, updated_at=NOW() WHERE key=%s""",
+                                    model=%s, anchors=%s, label_pos=%s, label_neg=%s, retired=FALSE, updated_at=NOW() WHERE key=%s""",
                                 (json.dumps(aliases, ensure_ascii=False), json.dumps(body["pos_words"], ensure_ascii=False),
                                  json.dumps(body["neg_words"], ensure_ascii=False), json.dumps(body["exclude"], ensure_ascii=False),
                                  body["desc_pos"], body["desc_neg"], body["desc_none"], fix_count,
                                  json.dumps(dropped, ensure_ascii=False), prompt_ref, model,
-                                 json.dumps(body["anchors"], ensure_ascii=False), k))
+                                 json.dumps(body["anchors"], ensure_ascii=False), lp, ln, k))
             else:
                 cur.execute(f"""INSERT INTO {TABLE} (key, name, aliases, pos_words, neg_words, exclude, desc_pos, desc_neg,
-                                desc_none, fix_count, dropped, prompt_ref, model, anchors)
-                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                                desc_none, fix_count, dropped, prompt_ref, model, anchors, label_pos, label_neg)
+                                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                             (k, draft["name"], json.dumps([raw], ensure_ascii=False),
                              json.dumps(body["pos_words"], ensure_ascii=False), json.dumps(body["neg_words"], ensure_ascii=False),
                              json.dumps(body["exclude"], ensure_ascii=False), body["desc_pos"], body["desc_neg"],
                              body["desc_none"], fix_count, json.dumps(dropped, ensure_ascii=False), prompt_ref, model,
-                             json.dumps(body["anchors"], ensure_ascii=False)))
+                             json.dumps(body["anchors"], ensure_ascii=False), lp, ln))
             cur.execute(f"SELECT {', '.join(_COLS)} FROM {TABLE} WHERE key = %s", (k,))
             out = _row(cur.fetchone())
         conn.commit()
@@ -228,6 +246,7 @@ def spec_of(d: dict) -> dict:
     if d.get("anchors"):     # 11-30 결정 6: 검증된 주제어로 찾음 (주제어를 품은 말만 같이 — 결과는 주제어로 찾은 것과 같음)
         words = list(dict.fromkeys(list(d["anchors"]) + [w for w in words if any(compact(a) in compact(w) for a in d["anchors"])]))
     return {"name": d["name"], "words": words, "anchors": list(d.get("anchors") or []),
+            "label_pos": d.get("label_pos", ""), "label_neg": d.get("label_neg", ""),
             # 저장된 한 글자 단어는 만들 때 예외 검사를 통과한 것 (이름 · 사용자 표현) → 그 글자를 허용 · 자동 제외
             "allow_one": [compact(w) for w in d["pos_words"] + d["neg_words"] if len(compact(w)) == 1],
             "exclude": list(dict.fromkeys(list(d["exclude"]) + [x for w in d["pos_words"] + d["neg_words"]

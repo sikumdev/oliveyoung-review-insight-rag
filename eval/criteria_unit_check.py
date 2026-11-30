@@ -212,6 +212,21 @@ def main():
           lab_ok and mm["label_neg"] == "하얗게 떠요" and mi["label_pos"] == ASPECT_LABELS["향"][0],
           {"백탁": [mm["label_pos"], mm["label_neg"]], "향": [mi["label_pos"], mi["label_neg"]]})
 
+    # 5-c. (11-30) AI 기준 이름표: 검사(한국어 · 12자 이하 · 숫자 없음 · 서로 다름) · 이름표만 바뀌면 버전 그대로 · metric_of가 넘김
+    lb = {"정상": C.check_labels("빗질이 부드러워요", "빗질이 엉켜요") == ("빗질이 부드러워요", "빗질이 엉켜요"),
+          "13자 넘음 → 빈 값": C.check_labels("아주아주아주아주아주아주길어요", "짧아요") == ("", ""),
+          "숫자 → 빈 값": C.check_labels("1등이에요", "별로예요") == ("", ""),
+          "영어 → 빈 값": C.check_labels("good", "나빠요") == ("", ""),
+          "같은 말 → 빈 값": C.check_labels("좋아요", "좋아요") == ("", "")}
+    B.draft_llm, B.fix_llm = fake_draft(draft(name="이름표시험", label_pos="다크닝 없어요", label_neg="다크닝 생겨요")), fake_fix([])
+    B.build("이름표시험", "", [])
+    d1 = C.find_saved("이름표시험")
+    C.save({**d1, "label_pos": "어두워지지 않아요", "label_neg": "어두워져요"}, "이름표시험", 0, [], "test", "test")
+    d2 = C.find_saved("이름표시험")
+    lb["저장 · 이름표만 바꾸면 버전 그대로"] = d1["label_pos"] == "다크닝 없어요" and d2["version"] == d1["version"] and d2["label_neg"] == "어두워져요"
+    lb["metric_of가 AI 기준 이름표를 넘김"] = metric_of({g: {"pos": 3, "mention": 6}}, g, "이름표시험", C.spec_of(d2))["label_neg"] == "어두워져요"
+    check("AI 기준 이름표: 검사 · 저장 · 버전 그대로 · 넘김 (7경우)", all(lb.values()), lb)
+
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
     check("7개: '미리 센 숫자'", "미리 센 숫자" in out["notices"][0], out["notices"][0])

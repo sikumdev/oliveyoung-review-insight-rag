@@ -329,14 +329,16 @@ def z_scores(per_goods: dict) -> dict[str, float]:
     return {g: (v - mu) / sd for g, v in vals.items()}
 
 
-def metric_of(per_goods: dict, goods_no: str, label: str) -> dict:
+def metric_of(per_goods: dict, goods_no: str, label: str, spec: dict | None = None) -> dict:
     v = per_goods.get(goods_no, {"pos": 0, "mention": 0, "word_reviews": 0})
     m = v["mention"]
     ok = m >= MIN_MENTION
     return {"need": label, "label": label, "pos": (v["pos"] / m) if ok else None,
             "pct": pct(v["pos"] / m) if ok else None, "mention": m,
             "pos_n": v["pos"], "neg_n": m - v["pos"], "neg_pct": (100 - pct(v["pos"] / m)) if ok else None,   # 11-30 칭찬 · 불만
-            "label_pos": ASPECT_LABELS.get(label, ("", ""))[0], "label_neg": ASPECT_LABELS.get(label, ("", ""))[1],
+            # 이름표: AI가 만든 기준(spec)이면 저장된 이름표, 확인 기준이면 ASPECT_LABELS, 없으면 '' (화면이 일반 규칙)
+            "label_pos": (spec or {}).get("label_pos") or ASPECT_LABELS.get(label, ("", ""))[0],
+            "label_neg": (spec or {}).get("label_neg") or ASPECT_LABELS.get(label, ("", ""))[1],
             "few": m < 10, "instant": True, "rare": m < MIN_MENTION, "basis": "지금 판별한 숫자"}
 
 

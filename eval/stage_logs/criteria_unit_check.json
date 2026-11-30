@@ -191,6 +191,19 @@
    }
   },
   {
+   "name": "AI 기준 이름표: 검사 · 저장 · 버전 그대로 · 넘김 (7경우)",
+   "ok": true,
+   "detail": {
+    "정상": true,
+    "13자 넘음 → 빈 값": true,
+    "숫자 → 빈 값": true,
+    "영어 → 빈 값": true,
+    "같은 말 → 빈 값": true,
+    "저장 · 이름표만 바꾸면 버전 그대로": true,
+    "metric_of가 AI 기준 이름표를 넘김": true
+   }
+  },
+  {
    "name": "7개: '미리 센 숫자'",
    "ok": true,
    "detail": "'백탁 없음'은 미리 센 숫자예요 (언급 리뷰 29건)."
@@ -641,7 +654,7 @@
    "detail": {
     "llm": 13,
     "embedding": 0,
-    "draft": 21,
+    "draft": 22,
     "fix": 21
    }
   }
@@ -649,7 +662,7 @@
  "calls": {
   "llm": 13,
   "embedding": 0,
-  "draft": 21,
+  "draft": 22,
   "fix": 21
  }
 }
