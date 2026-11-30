@@ -86,7 +86,18 @@ def part2():
     check("넓힌 구간에서 7개 기준이 잡히면 그 기준으로 (기준 만들기로 안 감)", r[0] == ["밀림없음"] and r[2] == [], r)
 
 
+def part3():
+    """11-30 사용자 결정: 줄 세우기 질문은 추천 안 함 안내로 (제품 이름 없을 때만)"""
+    from graph.nodes import wants_recommend
+    want = {"30개 중에 백탁 제일 적은 거 뭐야?": True, "백탁 가장 없는 선크림은?": True, "평균보다 백탁 좋은 제품 알려줘": True,
+            "닥터지랑 구달 중 백탁 덜한 건?": False, "아누아 어성초랑 풀리 쌀 세라 중에 제일 촉촉한 건?": False,
+            "닥터지 제일 좋은 점이 뭐야?": False}
+    got = {t: wants_recommend(t) for t in want}
+    check("줄 세우기 말 + 제품 이름 없음 → 추천 요청 · 제품 이름 둘(비교) · 하나(요약)는 아님", got == want, got)
+
+
 if __name__ == "__main__":
+    part3()
     part1()
     try:
         part2()

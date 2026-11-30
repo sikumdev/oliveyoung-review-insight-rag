@@ -131,6 +131,11 @@ def intake_node(state: GraphState) -> dict:
             query_type = "필터해석"   # 제품 하나 + 비교하는 말 없음 → 요약 ("달바 퍼플 어떤지 알려주고, 그것 말고 …")
         else:
             named = []
+    # 11-30 사용자 결정: 제품 이름 없이 줄 세우기 말('제일 · 가장 · 순위 · 평균보다' 등)이면 추천 요청 → 추천 안 함 안내
+    #   (AI 분류가 요약 · 필터로 붙여도 코드가 정함. 선크림이 아닌 물건이면 범위 밖 규칙을 그대로 둠)
+    if RANK_RE.search("".join(ch for ch in current_text if ch.isalnum())) and wants_recommend(current_text) \
+            and not is_non_sunscreen_request(current_text) and query_type not in ("추천", "refine"):
+        query_type = "추천"
     from rag.products import resolve_product as _rp
     names_ok = any(_rp(p)["status"] in ("ok", "ambiguous") for p in result.products_mentioned)
     if query_type in ("추천", "refine") and is_non_sunscreen_request(current_text) and not names_ok:
@@ -256,10 +261,21 @@ NO_RECOMMEND_MESSAGE = "추천은 하지 않아요. 제품을 말해 주시면 �
 NO_RECOMMEND_EXAMPLES = ["닥터지 그린 마일드 업 선 어때?", "라운드랩 자작나무 수분 선크림 백탁 어때?", "닥터지랑 구달 비교해줘"]
 
 
+# 줄 세우기 말 (11-30 사용자 결정): 최상급 · 순위 · 기준선과 견주어 고르는 말 — 제품 이름이 없을 때만 추천 요청으로 봄
+RANK_RE = re.compile(r"제일|가장|최고|최상|1등|일등|1위|순위|랭킹|베스트|best|top|평균보다", re.I)
+
+
 def wants_recommend(text: str) -> bool:
-    """추천을 해 달라는 말이 들어 있는지 ("추천" · "골라 줘") — 조합 질문의 추천 부분 안내에도 씀"""
+    """추천을 해 달라는 말이 들어 있는지 ("추천" · "골라 줘") — 조합 질문의 추천 부분 안내에도 씀
+    11-30: 제품 이름 없이 줄 세우기 말('제일 · 가장 · 순위 · 평균보다' 등)이 있으면 추천 요청 (추천 안 함 안내로 받음)
+      제품 이름이 하나라도 있으면 줄 세우기 말로는 추천으로 보지 않음 (두 제품 중 덜한 쪽 = 비교, 한 제품의 가장 좋은 점 = 요약)"""
     c = "".join(ch for ch in (text or "") if ch.isalnum())
-    return "추천" in c or "골라줘" in c or "골라주" in c
+    if "추천" in c or "골라줘" in c or "골라주" in c:
+        return True
+    if RANK_RE.search(c):
+        from graph.agent_tools import names_in_text
+        return not names_in_text(text)
+    return False
 
 
 def out_of_scope_node(state: GraphState) -> dict:
