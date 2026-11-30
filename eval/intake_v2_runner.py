@@ -19,7 +19,7 @@ sys.path.insert(0, ".")
 from langgraph.checkpoint.memory import MemorySaver  # noqa: E402
 from eval.graph_runner import run_turns  # noqa: E402
 
-CASES = "eval/intake_cases_v2.json"
+CASES = "eval/intake_cases_v2.json"     # --cases로 바꿀 수 있음 (heldout_phrasing.json · heldout_agent_compare.json)
 
 
 def ending_of(t: dict) -> str:
@@ -62,7 +62,11 @@ def score(case: dict, t: dict) -> dict:
     from graph.nodes import NO_RECOMMEND_MESSAGE, OUT_OF_SCOPE_MESSAGE
     from graph.tools import metric, judge_stat, judge_official
     from graph.needs_lexicon import NEEDS_BY_KEY
-    a, v = case["answer"], t["values"]
+    a, v = dict(case["answer"]), t["values"]
+    # 11-30: 다른 시험 파일도 같은 채점 (heldout_phrasing · heldout_agent_compare) — 없는 칸은 빈 값
+    a.setdefault("l3", {}); a.setdefault("skin", {}); a.setdefault("other", []); a.setdefault("needs", [])
+    if "ending" not in a and a.get("first_tool"):
+        a["ending"] = {"compare_products": "compare", "summarize_product": "summary"}[a["first_tool"]]
     end = ending_of(t)
     got_goods = goods_of(t)
     # L2
@@ -70,6 +74,9 @@ def score(case: dict, t: dict) -> dict:
     goods_ok = (not a["goods"]) or sorted(got_goods) == sorted(a["goods"]) or end in a.get("also_ok", [])
     tools = (v.get("answer_meta") or {}).get("tool_calls") or []
     tc_ok = a["l3"].get("tool_calls") is None or len(tools) == a["l3"]["tool_calls"]
+    if a.get("tools"):     # 도구 차례가 정답인 문항 (에이전트): 도구 이름 차례가 같으면 끝 · 제품은 마지막 블록 대신 차례로 봄
+        end_ok = tools == a["tools"]
+        goods_ok = True if len(a["tools"]) > 1 else goods_ok
     L2 = end_ok and goods_ok and tc_ok
     # L1
     needs = set(v.get("user_needs") or [])
@@ -148,12 +155,16 @@ def main():
     ap.add_argument("--split", default="dev", choices=["dev", "held", "all"])
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default="")
+    ap.add_argument("--cases", default=CASES)
     args = ap.parse_args()
-    cases = json.load(open(CASES))["cases"]
+    cases = json.load(open(args.cases))["cases"]
+    for c in cases:                      # 한 턴 문항(q)도 같은 꼴로
+        c.setdefault("turns", [c["q"]] if "q" in c else [])
+        c.setdefault("group", c["id"][:1]); c.setdefault("split", "held")
     if args.only:
         keep = set(args.only.split(","))
         cases = [c for c in cases if c["id"] in keep]
-    elif args.split != "all":
+    elif args.split != "all" and args.cases == CASES:
         cases = [c for c in cases if c["split"] == args.split]
     if args.graph == "agent":
         from graph.agent_graph import build_agent_graph as build
@@ -177,6 +188,8 @@ def main():
               f"L3 {'-' if p['L3'] is None else ('O' if p['L3'] else 'X')}", flush=True)
     summ = {k: f"{sum(1 for r in out if r['pass'][k])}/{sum(1 for r in out if r['pass'][k] is not None)}" for k in ("L1", "L2", "L3")}
     dst = args.out or f"eval/stage_logs/intake_v2_{args.graph}_{args.split if not args.only else 'only'}.json"
+    if args.cases != CASES and not args.out:
+        dst = f"eval/stage_logs/{args.cases.split('/')[-1].replace('.json', '')}_{args.graph}.json"
     json.dump({"graph": args.graph, "split": args.split, "only": args.only, "summary": summ, "seconds": round(time.time() - t0),
                "results": out, "l4_samples": l4}, open(dst, "w"), ensure_ascii=False, indent=1, default=str)
     print("합계", summ, "→", dst)
