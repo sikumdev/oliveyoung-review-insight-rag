@@ -85,6 +85,8 @@ def metric(goods_no: str, need: str) -> dict:
     s = load_product_stats().get(goods_no, {})
     mention = s.get(f"{n.stat}_mention", 0) or 0
     pos = s.get(f"{n.stat}_pos")
+    if mention < MIN_MENTION:     # 문턱 하나 (11-30): product_stats는 언급 3건 이상이면 값이 있지만 5건 미만은 숫자 없음
+        pos = None
     return {"need": need, "label": n.label, "pos": pos, "pct": pct(pos), "mention": mention, "few": mention < FEW_MENTIONS}
 
 
@@ -468,7 +470,8 @@ def recommend(
 
 Z_STRONG, Z_MILD = 2.0, 1.0            # |z| ≥ 2 우세 · 1 ≤ |z| < 2 약간 우세 · |z| < 1 비슷
 OFFICIAL_STRONG, OFFICIAL_MILD = 0.10, 0.05   # 공식 발림성(표본 수 없음): 10%p 이상 우세 · 5~10%p 약간 우세
-MIN_CELL_MENTION = 5                   # 표 칸: 언급 5건 미만이면 "언급 부족"
+from rag.retriever import MIN_MENTION  # noqa: E402  표 칸 · 판정: 언급 5건 미만이면 "언급 부족" · 판정하지 않음 (문턱 하나)
+MIN_CELL_MENTION = MIN_MENTION
 COMPARE_AUTO_MAX = 5                   # 물은 기준이 없을 때 표에 넣는 최대 기준 수
 COMPARE_AUTO_FALLBACK = 3              # 전부 "비슷"이면 차이가 큰 순으로 이만큼
 VERDICT_WORDS = ("우세", "약간 우세", "비슷")
@@ -494,13 +497,16 @@ def judge_stat(aspect: str, goods_nos: list[str]) -> dict:
     var = a["p"] * (1 - a["p"]) / (a["mention"] + SMOOTHING_K) + b["p"] * (1 - b["p"]) / (b["mention"] + SMOOTHING_K)
     z = (a["p"] - b["p"]) / math.sqrt(var) if var > 0 else 0.0
     v = verdict_from_z(z)
+    if any(r["mention"] < MIN_MENTION or r["raw"] is None for _, r in vals):   # 문턱 하나: 한쪽이라도 언급 5건 미만이면 판정 안 함
+        v = "판정하지 않음"
     cells = {
         g: (f"{pct(r['raw'])}% ({r['mention']}건)" if r["raw"] is not None and r["mention"] >= MIN_CELL_MENTION
             else "언급 부족")
         for g, r in vals
     }
     return {
-        "basis": "리뷰 집계", "verdict": v, "winner": None if v == "비슷" else ga, "z": round(z, 2),
+        "basis": "리뷰 집계", "verdict": v, "winner": None if v in ("비슷", "판정하지 않음") else ga, "z": round(z, 2),
+        **({"reason": f"언급 {MIN_MENTION}건 미만인 제품이 있어 판정하지 않았어요"} if v == "판정하지 않음" else {}),
         "cells": cells, "values": {g: {"pos": r["raw"], "mention": r["mention"], "p": round(r["p"], 4)} for g, r in vals},
     }
 
@@ -581,14 +587,14 @@ def compare(
                     res = run_instant(cat, tu) if tu else {"per_goods": {}, "reviews": 0}
                     cells = {g: ("톤업 제품 아님" if g in not_tu else
                                  (f"{pct(res['per_goods'][g]['pos'] / res['per_goods'][g]['mention'])}% ({res['per_goods'][g]['mention']}건)"
-                                  if res["per_goods"].get(g, {}).get("mention", 0) >= 5 else "언급 거의 없음")) for g in goods_nos}
+                                  if res["per_goods"].get(g, {}).get("mention", 0) >= MIN_MENTION else "언급 거의 없음")) for g in goods_nos}
                     names = ", ".join(josa(metas[g]["name"], "은/는") for g in not_tu)
                     extra_judgments[raw] = {"basis": "즉석 판별", "verdict": "판정하지 않음", "winner": None, "z": 0.0,
                                             "cells": cells, "values": {}, "reason": f"{names} 톤업 제품이 아니에요"}
                     instant_notes.append(f"{names} 톤업 제품이 아니에요. 톤업은 판정하지 않았어요.")
                     continue
             res = run_instant(cat, goods_nos)
-            j = judge_pair(res["per_goods"], goods_nos)
+            j = judge_pair(res["per_goods"], goods_nos, aspect=cat)
             if SHOW_TONE_GROUP_NUMBERS and cat == "톤업" and skin_tone:
                 notes = []
                 for g in goods_nos:
@@ -611,7 +617,7 @@ def compare(
     rows = []
     if auto:
         cand = [("stat", n.key, judge_stat(n.stat, goods_nos)) for n in NEEDS]
-        diff = [c for c in cand if c[2]["verdict"] != "비슷"]
+        diff = [c for c in cand if c[2]["verdict"] not in ("비슷", "판정하지 않음")]
         strength = lambda c: abs(c[2].get("z", 0)) if c[0] == "stat" else c[2].get("gap", 0) / 0.05
         if diff:
             rows = sorted(diff, key=lambda c: -strength(c))[:COMPARE_AUTO_MAX]
@@ -810,7 +816,7 @@ def summary_evidence(goods_no: str, ladder: list, cond_label: str, focus_needs: 
                          "pos": c["positive"], "neg": c["negative"]})
         for cat, pg in instant_pg.items():
             crit.append({"key": cat, "label": cat, "kind": "instant", "cat": cat,
-                         "pos": pg["pos"], "neg": pg["mention"] - pg["pos"], "rare": pg["word_reviews"] < 5})
+                         "pos": pg["pos"], "neg": pg["mention"] - pg["pos"], "rare": pg["mention"] < MIN_MENTION})
     else:
         for m in [m for m in stats[:4] if not m.get("instant") and m["mention"]]:
             n = NEEDS_BY_KEY[m["need"]]
@@ -962,7 +968,7 @@ def summarize(
                        + " 기준 숫자를 먼저 보여 드려요. 리뷰는 그 기준으로 거르지 않았어요.")
     for raw, v in instant.items():
         notices.append(instant_notice(raw, v["cat"], v["res"]))
-        if v["res"]["per_goods"][goods_no]["word_reviews"] < 5:
+        if v["res"]["per_goods"][goods_no]["mention"] < MIN_MENTION:
             notices.append(f"{josa(v['cat'], '은/는', True)} 이 제품 리뷰에서 거의 언급되지 않는 기준이라 판정하지 않았어요.")
         for m in focus_metrics:
             if m.get("tone_note"):

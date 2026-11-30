@@ -331,6 +331,10 @@ ASPECT_POS_COLS = [
 ]
 # 베이지안 평활화 강도: 언급 수가 이 값보다 적으면 긍정률이 평균 쪽으로 크게 당겨짐
 SMOOTHING_K = 20
+# 숫자(긍정률)를 보이고 판정할지의 문턱 하나 (11-30): 언급(칭찬 + 불만)이 이보다 적으면 숫자 · 판정 없음
+#   전에는 "5건"이 세 뜻으로 섞여 있었음: 단어가 든 리뷰 ≥ 5 (즉석 판정) · 언급 ≥ 3 (비율) · 언급 ≥ 5 (비교 칸)
+#   product_stats의 *_pos는 예전 규칙(언급 3건 이상)으로 저장돼 있음 — 화면 · 판정에서 이 문턱으로 다시 거름
+MIN_MENTION = 5
 
 
 def smoothed_rates(aspect: str, rows: list[dict] | None = None) -> dict[str, dict]:

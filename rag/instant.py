@@ -23,11 +23,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from rag.retriever import get_conn, load_product_stats, SMOOTHING_K
+from rag.retriever import get_conn, load_product_stats, SMOOTHING_K, MIN_MENTION
 
 BATCH = 20
 WORKERS = 8
-MIN_WORD_REVIEWS = 5     # 제품당 단어가 든 리뷰가 이보다 적으면 판정하지 않음
+MIN_WORD_REVIEWS = 5     # (11-30부터 판정 문턱으로 쓰지 않음 — 문턱은 언급 수 MIN_MENTION 하나. 이름만 남김)
 TONE_MIN = 20            # 내 피부톤 묶음 리뷰가 이보다 적으면 묶음 숫자를 붙이지 않음
 TONE_GROUPS = {"쿨": ("B01", "B05"), "웜": ("B02", "B04", "B06"), "뉴트럴": ("B03",)}
 TONE_TO_GROUP = {"쿨톤": "쿨", "여름쿨": "쿨", "웜톤": "웜", "봄웜": "웜", "가을웜": "웜", "뉴트럴": "뉴트럴"}
@@ -233,7 +233,7 @@ def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
         batches = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
         with ThreadPoolExecutor(max_workers=WORKERS) as ex:
             results = list(ex.map(lambda b: _safe_batch(aspect, b), batches))
-        rows = [(rid, s) for res in results for rid, s in res]
+        rows = [(rid, s) for res in results for rid, s in res]   # 실패한 묶음은 [] → 저장 안 함, 다음 호출에서 다시 판별
         gmap = {r["id"]: r["goods_no"] for r in todo}
         conn = get_conn()
         try:
@@ -259,17 +259,20 @@ def judge(aspect: str, goods_nos: list[str], on_progress=None) -> dict:
             if grp:
                 p["tones"][grp]["mention"] += 1
                 p["tones"][grp]["pos"] += s == "positive"
-    return {"aspect": aspect, "per_goods": per, "judged_now": len(todo), "reviews": len(reviews),
+    failed = len(todo) - len(rows) if todo else 0
+    return {"aspect": aspect, "per_goods": per, "judged_now": len(todo) - failed, "failed": failed, "reviews": len(reviews),
             "seconds": round(time.time() - t0, 1), "words": words}
 
 
 def _safe_batch(aspect, batch):
+    """3번 실패하면 [] (11-30 고침: 전에는 묶음 20건을 전부 'none'으로 돌려주고 그게 저장돼 계속 재사용됐음.
+    data/relabel_v2.py처럼 실패한 묶음은 저장하지 않고, 다음 호출에서 그 리뷰만 다시 판별)"""
     for attempt in range(3):
         try:
             return _judge_batch(aspect, batch)
         except Exception:
             time.sleep(1 + attempt)
-    return [(r["id"], "none") for r in batch]
+    return []
 
 
 def smoothed(per_goods: dict) -> dict[str, dict]:
@@ -278,9 +281,9 @@ def smoothed(per_goods: dict) -> dict[str, dict]:
     rows = []
     for g, v in per_goods.items():
         m = v["mention"]
-        rows.append({"goods_no": g, "x_pos": (v["pos"] / m if m else None) if m >= 3 else None, "x_mention": m})
+        rows.append({"goods_no": g, "x_pos": (v["pos"] / m) if m >= MIN_MENTION else None, "x_mention": m})
     rates = smoothed_rates("x", rows)
-    return {g: r for g, r in rates.items() if per_goods[g]["word_reviews"] >= MIN_WORD_REVIEWS}
+    return {g: r for g, r in rates.items() if per_goods[g]["mention"] >= MIN_MENTION}
 
 
 def z_scores(per_goods: dict) -> dict[str, float]:
@@ -297,9 +300,9 @@ def z_scores(per_goods: dict) -> dict[str, float]:
 def metric_of(per_goods: dict, goods_no: str, label: str) -> dict:
     v = per_goods.get(goods_no, {"pos": 0, "mention": 0, "word_reviews": 0})
     m = v["mention"]
-    return {"need": label, "label": label, "pos": (v["pos"] / m) if m >= 3 else None,
-            "pct": pct(v["pos"] / m) if m >= 3 else None, "mention": m,
-            "few": m < 10, "instant": True, "rare": v["word_reviews"] < MIN_WORD_REVIEWS}
+    return {"need": label, "label": label, "pos": (v["pos"] / m) if m >= MIN_MENTION else None,
+            "pct": pct(v["pos"] / m) if m >= MIN_MENTION else None, "mention": m,
+            "few": m < 10, "instant": True, "rare": m < MIN_MENTION}
 
 
 def tone_metric(per_goods: dict, goods_no: str, skin_tone: str) -> dict | None:
@@ -338,31 +341,56 @@ def fetch_judged(goods_no: str, aspect: str, sentiment: str, skin_type_code: str
         conn.close()
 
 
-def judge_pair(per_goods: dict, goods_nos: list[str]) -> dict:
-    """비교용 판정 (4단계와 같은 3단계 · 같은 z 식). 단어가 든 리뷰가 5건 미만인 제품이 있으면 판정하지 않음"""
+def aspect_prior(aspect: str) -> dict:
+    """
+    즉석 판별 기준의 보정 평균 (11-30 고침) = 저장된 판별 결과가 있는 제품 전부의 긍정 합 ÷ 언급 합 (언급 수 가중)
+    전에는 judge_pair가 smoothed_rates("x", 비교하는 두 제품)를 불러 '두 제품 평균'으로 당겼음
+    (retriever.smoothed_rates 주석의 "30개 제품 평균"과 다름). 몇 개 제품으로 낸 평균인지 같이 돌려줌
+    → {"prior": 평균(없으면 None), "products": 언급이 있는 제품 수, "mention": 언급 합}
+    """
+    conn = get_conn()
+    try:
+        with conn.cursor() as cur:
+            cur.execute("""SELECT goods_no, count(*) FILTER (WHERE sentiment='positive'),
+                                  count(*) FILTER (WHERE sentiment IN ('positive','negative'))
+                           FROM review_aspects_extra WHERE aspect = %s GROUP BY goods_no""", (aspect,))
+            rows = [r for r in cur.fetchall() if r[2]]
+    finally:
+        conn.close()
+    pos, men = sum(r[1] for r in rows), sum(r[2] for r in rows)
+    return {"prior": (pos / men) if men else None, "products": len(rows), "mention": men}
+
+
+def judge_pair(per_goods: dict, goods_nos: list[str], aspect: str = "", min_mention: int = MIN_MENTION) -> dict:
+    """
+    비교용 판정 (4단계와 같은 3단계 · 같은 z 식)
+    - 문턱 하나 (11-30): 한 제품이라도 언급(칭찬 + 불만)이 min_mention(기본 5) 미만이면 판정하지 않음
+    - 보정 평균 (11-30): aspect_prior — 판별해 둔 제품 전부의 평균 (몇 개 제품인지 prior_products에 기록)
+      aspect를 안 주면(옛 호출) 비교하는 제품들의 평균
+    """
     import math
-    rows = []
-    for g in goods_nos:
-        v = per_goods[g]
-        rows.append({"goods_no": g, "x_pos": (v["pos"] / v["mention"]) if v["mention"] >= 3 else None, "x_mention": v["mention"]})
-    from rag.retriever import smoothed_rates
-    rates = smoothed_rates("x", rows)
     cells = {}
     for g in goods_nos:
         v = per_goods[g]
-        if v["word_reviews"] < MIN_WORD_REVIEWS or v["mention"] < 5:
-            cells[g] = "언급 거의 없음"
-        else:
-            cells[g] = f"{pct(v['pos'] / v['mention'])}% ({v['mention']}건)"
-    rare = [g for g in goods_nos if per_goods[g]["word_reviews"] < MIN_WORD_REVIEWS]
+        cells[g] = f"{pct(v['pos'] / v['mention'])}% ({v['mention']}건)" if v["mention"] >= MIN_MENTION else "언급 거의 없음"
+    pr = aspect_prior(aspect) if aspect else {"prior": None, "products": 0, "mention": 0}
+    if pr["prior"] is None:
+        men = sum(per_goods[g]["mention"] for g in goods_nos)
+        pr = {"prior": (sum(per_goods[g]["pos"] for g in goods_nos) / men) if men else 0.5,
+              "products": len(goods_nos), "mention": men, "fallback": "비교하는 제품 평균"}
+    rare = [g for g in goods_nos if per_goods[g]["mention"] < min_mention]
     if rare or len(goods_nos) < 2:
+        why = (f"언급이 {min_mention}건 미만인 제품이 있어 판정하지 않았어요" if min_mention != MIN_MENTION
+               else "리뷰에서 거의 언급되지 않는 기준이라 판정하지 않았어요")
         return {"basis": "즉석 판별", "verdict": "판정하지 않음", "winner": None, "z": 0.0, "cells": cells, "values": {},
-                "reason": "리뷰에서 거의 언급되지 않는 기준이라 판정하지 않았어요", "rare": True}
+                "reason": why, "rare": True, "prior": pr}
+    rates = {g: {"p": (per_goods[g]["pos"] + pr["prior"] * SMOOTHING_K) / (per_goods[g]["mention"] + SMOOTHING_K),
+                 "mention": per_goods[g]["mention"]} for g in goods_nos}
     order = sorted(goods_nos, key=lambda g: -rates[g]["p"])
     a, b = rates[order[0]], rates[order[1]]
     var = a["p"] * (1 - a["p"]) / (a["mention"] + SMOOTHING_K) + b["p"] * (1 - b["p"]) / (b["mention"] + SMOOTHING_K)
     z = (a["p"] - b["p"]) / math.sqrt(var) if var > 0 else 0.0
     from graph.tools import verdict_from_z
     v = verdict_from_z(z)
-    return {"basis": "즉석 판별", "verdict": v, "winner": None if v == "비슷" else order[0], "z": round(z, 2),
+    return {"basis": "즉석 판별", "verdict": v, "winner": None if v == "비슷" else order[0], "z": round(z, 2), "prior": pr,
             "cells": cells, "values": {g: {"pos": per_goods[g]["pos"], "mention": per_goods[g]["mention"]} for g in goods_nos}}

@@ -5,6 +5,7 @@ graph/nodes.py
 
 from graph.josa import josa
 from graph.fmt import pct
+from rag.retriever import MIN_MENTION  # noqa: E402  문턱 하나 (11-30)
 import json
 import re
 from collections import defaultdict
@@ -999,7 +1000,7 @@ def _inject_mention_stats(answer: str, review_insights: dict, priority_aspects: 
             for asp, kr in aspects_kr.items():
                 mention = s.get(asp + "_mention", 0) or 0
                 pos     = s.get(asp + "_pos")
-                if mention >= 5 and pos is not None:
+                if mention >= MIN_MENTION and pos is not None:
                     rank = priority_aspects.index(asp) if asp in priority_aspects else len(priority_aspects)
                     m_items.append((rank, -mention / total, mention, pos, kr))
             m_items.sort()  # 질문한 기준 먼저 → 그다음 언급 비율 높은 순
@@ -1114,7 +1115,7 @@ def _build_compare_table(judgments: list, product_summaries: list) -> str:
             if j.get("basis") == "DB 긍정률":
                 v = values.get(n) or {}
                 pos, mention = v.get("pos"), v.get("mention", 0)
-                cells.append(f"{pct(pos)}% ({mention}건)" if pos is not None and mention >= 5 else "언급 부족")
+                cells.append(f"{pct(pos)}% ({mention}건)" if pos is not None and mention >= MIN_MENTION else "언급 부족")
             elif j.get("basis") == "올리브영 공식":
                 score = (values.get(n) or {}).get("score")
                 cells.append(f"공식 {pct(score)}%" if score is not None else "점수 없음")
@@ -1253,7 +1254,7 @@ def _format_insights(insights: dict, skin_type: str = "", skin_tone: str = "") -
                 for asp, kr in _aspects_kr.items():
                     mention = _s.get(f"{asp}_mention", 0) or 0
                     pos     = _s.get(f"{asp}_pos")
-                    if mention >= 5 and pos is not None:
+                    if mention >= MIN_MENTION and pos is not None:
                         ratio = mention / _total
                         _mention_items.append((ratio, mention, pos, kr))
                 _mention_items.sort(reverse=True)
