@@ -1,0 +1,21 @@
+{
+ "name": "intake_v2_probe_workflow",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--only",
+  "S02,C03,A01",
+  "--out",
+  "eval/stage_logs/intake_v2_probe_workflow.json"
+ ],
+ "usd": 0.00663,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 41132,
+   "output": 761,
+   "usd": 0.00663
+  }
+ },
+ "error": null
+}

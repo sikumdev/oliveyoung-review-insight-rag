@@ -1,0 +1,21 @@
+{
+ "name": "intake_v2_probe_agent",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "agent",
+  "--only",
+  "S02,C03,A01",
+  "--out",
+  "eval/stage_logs/intake_v2_probe_agent.json"
+ ],
+ "usd": 0.01208,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 74547,
+   "output": 1499,
+   "usd": 0.01208
+  }
+ },
+ "error": null
+}
