@@ -1,0 +1,23 @@
+{
+ "name": "heldout_v2",
+ "script": "eval/criteria_cases.py",
+ "args": [
+  "eval/heldout_cases_v2.json",
+  "eval/stage_logs/heldout_v2_result.json",
+  "--once"
+ ],
+ "usd": 0.07758,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 110108,
+   "output": 2424,
+   "usd": 0.01797
+  },
+  "gpt-4o-2024-08-06": {
+   "input": 19042,
+   "output": 1200,
+   "usd": 0.0596
+  }
+ },
+ "error": null
+}

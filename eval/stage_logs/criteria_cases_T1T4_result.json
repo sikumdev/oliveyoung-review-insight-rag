@@ -1,0 +1,163 @@
+[
+ {
+  "id": "T1",
+  "q": "닥터지 커버 어때?",
+  "expect": "처음 → 기준 만들기 → 셈",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [],
+   "other_needs": [
+    "커버"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "커버력",
+     "pct": null,
+     "mention": 0,
+     "instant": true,
+     "ai": true,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "순함",
+     "pct": 99,
+     "mention": 89,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 79,
+     "mention": 70,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [
+    "커버력"
+   ],
+   "notices": [
+    "'커버력'은 이 제품 리뷰에서 언급이 0건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "닥터지 그린 마일드 업 선 플러스 리뷰를 정리해 봤어요.\n\n> ℹ️ '커버력'은 이 제품 리뷰에서 언급이 0건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요.\n\n## 📊 닥터지 그린 마일드 업 선 플러스 리뷰 요약\n> ⭐ 4.8 · 리뷰 25,188개  \n> 전체 사용자 리뷰 195건으로 요약했어요\n\n### **커버력** 리뷰에서 거의 언급되지 않아요\n> 다른 기준: **순함** 99% · 89건 · 평균 94% · **발림성** 79% · 70건 · 평균 94% · **백탁 없음** 65% · 65건 · 평균 84% · **보습** 70% · 27건 · 평균 90%\n> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 · 언급 수 (전체 사용자 기준). 7개 기준은 미리 센 숫자, 평균 = 30개 제품 평균"
+  },
+  "second_built": null
+ },
+ {
+  "id": "T4",
+  "q": "구달 용기 쓰기 편해?",
+  "expect": "처음 → 기준 만들기 → 셈",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "구달 용기 쓰기 편해?",
+     "fixes": 2,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e + langsmith:olyoung-criteria-fix:551a3d1e + langsmith:olyoung-criteria-fix:551a3d1e",
+     "status": "saved",
+     "name": "용기 쓰기",
+     "dropped": [
+      "들기쉬움",
+      "사용편리",
+      "사용어려움",
+      "잡기어려움",
+      "(제외) 구달"
+     ],
+     "resolved": {
+      "layer": "저장",
+      "raw": "용기 쓰기",
+      "label": "용기 쓰기",
+      "aspect": "ai:용기쓰기@v1",
+      "spec": {
+       "name": "용기 쓰기",
+       "words": [
+        "편리",
+        "불편"
+       ],
+       "allow_one": [],
+       "exclude": [],
+       "desc": "positive = 용기를 사용하기 편리하다고 볼 리뷰 / negative = 용기를 사용하기 불편하다고 볼 리뷰 / none = 용기 사용에 대해 말하지 않은 리뷰"
+      },
+      "source": "AI",
+      "def": {
+       "key": "용기쓰기",
+       "name": "용기 쓰기",
+       "aliases": [
+        "구달 용기 쓰기 편해?"
+       ],
+       "pos_words": [
+        "편리"
+       ],
+       "neg_words": [
+        "불편"
+       ],
+       "exclude": [],
+       "desc_pos": "용기를 사용하기 편리하다고 볼 리뷰",
+       "desc_neg": "용기를 사용하기 불편하다고 볼 리뷰",
+       "desc_none": "용기 사용에 대해 말하지 않은 리뷰",
+       "version": 1,
+       "fix_count": 2,
+       "dropped": [
+        "들기쉬움",
+        "사용편리",
+        "사용어려움",
+        "잡기어려움",
+        "(제외) 구달"
+       ],
+       "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e + langsmith:olyoung-criteria-fix:551a3d1e + langsmith:olyoung-criteria-fix:551a3d1e",
+       "model": "gpt-4o",
+       "created_at": "2026-11-30 15:57:39.323057"
+      }
+     }
+    }
+   ],
+   "other_needs": [
+    "구달 용기 쓰기 편해?"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "용기 쓰기",
+     "pct": null,
+     "mention": 1,
+     "instant": true,
+     "ai": true,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "보습",
+     "pct": 94,
+     "mention": 90,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "순함",
+     "pct": 97,
+     "mention": 76,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [
+    "용기 쓰기"
+   ],
+   "notices": [
+    "'용기 쓰기'는 이 제품 리뷰에서 언급이 1건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "구달 맑은 어성초 진정 수분 선크림 리뷰를 정리해 봤어요.\n\n> ℹ️ '용기 쓰기'는 이 제품 리뷰에서 언급이 1건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요.\n\n## 📊 구달 맑은 어성초 진정 수분 선크림 리뷰 요약\n> ⭐ 4.9 · 리뷰 34,300개  \n> 전체 사용자 리뷰 204건으로 요약했어요\n\n### **용기 쓰기** 리뷰에서 거의 언급되지 않아요\n  - · “민감성 피부라 그동안 썬크림 바르면 따갑고 눈도 시려서 불편했는데, 이 제품은 정말 순하고 촉촉해서 이제 정착했어요!” (건성 · 뉴트럴 · ⭐5)\n  - · “원래부터 구달 수분 선크림을 잘 써왔는데 이번에 기획세트가 맘에 들어서 또 구매했어용 진짜 수분 잘채워주고 화장도 잘먹고 원래 선크림 바르면 불편함?” (건성 · 뉴트럴 · ⭐5)\n  - 👍 “여행갈때 사용하기 편리할것같아요” (복합성 · 웜톤 · ⭐5)\n  - · “자극이 거의 없고, 따가움 같은 불편함” (복합"
+  },
+  "second_built": null
+ }
+]

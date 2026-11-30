@@ -1,0 +1,632 @@
+[
+ {
+  "id": "N1",
+  "q": "넘버즈인 1번 청초 물막선크림 바르면 피부결 매끈해 보여?",
+  "expect": "처음 보는 항목(피부결) → 기준 만들기 또는 안내 — 말없이 빠지지 않음",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "매끈해 보여",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "7개",
+      "raw": "발림성",
+      "label": "발림성",
+      "need": "발림성",
+      "aspect": "",
+      "spec": null,
+      "source": ""
+     },
+     "name": "발림성"
+    }
+   ],
+   "other_needs": [
+    "매끈해 보여"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "발림성",
+     "pct": 97,
+     "mention": 79,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "보습",
+     "pct": 96,
+     "mention": 100,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "화장 궁합",
+     "pct": 92,
+     "mention": 75,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [],
+   "notices": [
+    "'발림성'은 미리 센 숫자예요 (언급 리뷰 79건)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "넘버즈인 1번 청초 진정맑은 물막선크림 리뷰를 정리해 봤어요.\n\n> ℹ️ '발림성'은 미리 센 숫자예요 (언급 리뷰 79건).\n\n## 📊 넘버즈인 1번 청초 진정맑은 물막선크림 리뷰 요약\n> ⭐ 4.8 · 리뷰 7,489개  \n> 전체 사용자 리뷰 214건으로 요약했어요\n\n### **발림성** 97% · 79건 · 평균 94%\n  - 👍 “얼굴이 건조한데 촉촉하고 얇게 발려서 좋아요!” (⭐5)\n  - 👍 “자극없고 발림성 좋아서 누구나 잘 사용할 듯합니다” (⭐5)\n  - 👎 “🤍발림성 이번에 레5제2 선크림이랑 비슷해요” (건성 · 쿨톤 · ⭐5)\n> 다른 기준: **보습** 96% · 100건 · 평균 90% · **화장 궁합** 92% · 75건 · 평균 88% · **순함** 90% · 70건 · 평균 94% · **산뜻함** 97% · 65건 · 평균 95%\n> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 · 언급 수 (전체 사용자 기준). 7개 기준은 미리 센 숫자, "
+  },
+  "second_built": null
+ },
+ {
+  "id": "N2",
+  "q": "로벡틴 아쿠아 수딩 선크림 바르고 속건조 느껴져?",
+  "expect": "속건조: 7개 기준(보습)의 반대쪽 표현 — 보습으로 가면 방향이 맞는지, 새 기준이면 말없이 빠지지 않음",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "속건조 느껴져",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "7개",
+      "raw": "보습",
+      "label": "보습",
+      "need": "보습",
+      "aspect": "",
+      "spec": null,
+      "source": ""
+     },
+     "name": "보습"
+    }
+   ],
+   "other_needs": [
+    "속건조 느껴져"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "보습",
+     "pct": 85,
+     "mention": 82,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 94,
+     "mention": 98,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "백탁 없음",
+     "pct": 76,
+     "mention": 75,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [],
+   "notices": [
+    "'보습'은 미리 센 숫자예요 (언급 리뷰 82건)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "로벡틴 아쿠아 수딩 선크림 리뷰를 정리해 봤어요.\n\n> ℹ️ '보습'은 미리 센 숫자예요 (언급 리뷰 82건).\n\n## 📊 로벡틴 아쿠아 수딩 선크림 리뷰 요약\n> ⭐ 4.7 · 리뷰 1,201개  \n> 전체 사용자 리뷰 197건으로 요약했어요\n\n### **보습** 85% · 82건 · 평균 90%\n  - 👍 “스킨케어 살짝만 해도 충분히 촉촉해서 더 좋아요” (⭐5)\n  - 👍 “근데 너무 잘발리고 너무 촉촉해서 이게 ㄹㅇ 무기자차가 맞는지 의심스러울 정도임(N+p) 무기자차만 바르는데 발림성 촉촉함” (⭐5)\n  - 👎 “저한테는 좀 건조함이 느껴져요.” (민감성 · 가을웜 · ⭐5)\n> 다른 기준: **발림성** 94% · 98건 · 평균 94% · **백탁 없음** 76% · 75건 · 평균 84% · **순함** 100% · 58건 · 평균 94% · **화장 궁합** 83% · 24건 · 평균 88%\n> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 · 언급 수 (전체 사"
+  },
+  "second_built": null
+ },
+ {
+  "id": "N3",
+  "q": "코스알엑스 울트라 라이트 선세럼 잔여감 남아?",
+  "expect": "처음 보는 항목(잔여감) 또는 끈적임 없음과의 경계 — 말없이 빠지지 않음",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "코스알엑스 울트라 라이트 선세럼 잔여감 남아",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "저장",
+      "raw": "흡수",
+      "label": "흡수",
+      "aspect": "흡수",
+      "spec": null,
+      "source": "확인"
+     },
+     "name": "흡수"
+    }
+   ],
+   "other_needs": [
+    "코스알엑스 울트라 라이트 선세럼 잔여감 남아"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "흡수",
+     "pct": 93,
+     "mention": 68,
+     "instant": true,
+     "ai": false,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "보습",
+     "pct": 97,
+     "mention": 135,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 99,
+     "mention": 115,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [],
+   "notices": [
+    "'흡수'는 지금 판별한 숫자예요 (단어가 든 리뷰 72건 판별)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "코스알엑스 울트라 라이트 물막 수분 선세럼 리뷰를 정리해 봤어요.\n\n> ℹ️ '흡수'는 지금 판별한 숫자예요 (단어가 든 리뷰 72건 판별).\n\n## 📊 코스알엑스 울트라 라이트 물막 수분 선세럼 리뷰 요약\n> ⭐ 4.8 · 리뷰 3,045개  \n> 전체 사용자 리뷰 208건으로 요약했어요\n\n### **흡수** 93% · 68건 (지금 판별한 숫자)\n  - 👍 “근데 제형이 묽어서 흡수가 잘 돼가지구 불편하지는 않아요” (복합성 · 뉴트럴 · ⭐5)\n  - 👍 “적당히 촉촉하고 흡수가 빨라서 잘 사용하고 있습니다.” (⭐5)\n  - 👎 “흡수되기까지 시간이 조금 걸리는 편 건성 복합성 지성 피부타입 상관 없이 이 선크림 바르면 크림 단계는 건너 뛰어도 될 정도로 보습도 되” (중성 · 웜톤 · ⭐5)\n> 다른 기준: **보습** 97% · 135건 · 평균 90% · **발림성** 99% · 115건 · 평균 94% · **산뜻함** 96% · 108건 · 평균 95% · **백탁 "
+  },
+  "second_built": null
+ },
+ {
+  "id": "N4",
+  "q": "아비브 글루타치온좀 CC 선크림 바르면 얼굴이 회색빛으로 떠?",
+  "expect": "불만 쪽 표현(회색빛으로 뜸) — 백탁 없음 · 톤업 같은 기존 항목으로 가면 칭찬 쪽으로 뒤집지 않음",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [],
+   "other_needs": [],
+   "user_needs": [
+    "백탁없음"
+   ],
+   "stats": [
+    {
+     "label": "백탁 없음",
+     "pct": 78,
+     "mention": 9,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 87,
+     "mention": 61,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "보습",
+     "pct": 77,
+     "mention": 47,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [],
+   "notices": [
+    "'백탁 없음'은 미리 센 숫자예요 (언급 리뷰 9건)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "아비브 글루타치온좀 CC 선크림 토닝 튜브 리뷰를 정리해 봤어요.\n\n> ℹ️ '백탁 없음'은 미리 센 숫자예요 (언급 리뷰 9건).\n\n## 📊 아비브 글루타치온좀 CC 선크림 토닝 튜브 리뷰 요약\n> ⭐ 4.6 · 리뷰 1,036개  \n> 전체 사용자 리뷰 191건으로 요약했어요\n\n### **백탁 없음** 78% · 9건 · 평균 84% · 언급 적음\n  - 👍 “보기ㅠ좋게 하얘지고 백탁그런거업는거같얏요” (⭐5)\n  - 👍 “백탁이 없어서 좋았고 자연스럽게 톤업이 되어서 완전 추천합니다” (⭐5)\n  - 👎 “짤때는 하얀대 섞으면 옅은 살구색으로 바껴요.” (⭐5)\n> 다른 기준: **발림성** 87% · 61건 · 평균 94% · **보습** 77% · 47건 · 평균 90% · **산뜻함** 86% · 28건 · 평균 95% · **순함** 80% · 25건 · 평균 94%\n> 숫자 = 그 기준을 언급한 리뷰 중 긍정 비율 · 언급 수 (전체 사용자 기준). 7개 기준은 미리 "
+  },
+  "second_built": null
+ },
+ {
+  "id": "N5",
+  "q": "리얼베리어 세라 수분 장벽 선크림 물광 나?",
+  "expect": "바라는 쪽이 '번들거림 없음'과 반대 — 번들거림 없음을 그대로 재사용하지 않음",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "물광 나?",
+     "fixes": 2,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e + langsmith:olyoung-criteria-fix:551a3d1e + langsmith:olyoung-criteria-fix:551a3d1e",
+     "status": "saved",
+     "name": "물광",
+     "dropped": [
+      "광없",
+      "광부족",
+      "광안돌"
+     ],
+     "resolved": {
+      "layer": "저장",
+      "raw": "물광",
+      "label": "물광",
+      "aspect": "ai:물광@v1",
+      "spec": {
+       "name": "물광",
+       "words": [
+        "물광",
+        "광채",
+        "윤기",
+        "광택",
+        "물광피부",
+        "물광효과",
+        "매트"
+       ],
+       "allow_one": [],
+       "exclude": [],
+       "desc": "positive = 제품을 사용했을 때 피부에 물광이 나는 것으로 보입니다. / negative = 제품을 사용했을 때 피부가 매트하거나 건조해 보입니다. / none = 피부에 물광이 나는지에 대한 언급이 없습니다."
+      },
+      "source": "AI",
+      "def": {
+       "key": "물광",
+       "name": "물광",
+       "aliases": [
+        "물광 나?"
+       ],
+       "pos_words": [
+        "물광",
+        "광채",
+        "윤기",
+        "광택",
+        "물광피부",
+        "물광효과"
+       ],
+       "neg_words": [
+        "매트"
+       ],
+       "exclude": [],
+       "desc_pos": "제품을 사용했을 때 피부에 물광이 나는 것으로 보입니다.",
+       "desc_neg": "제품을 사용했을 때 피부가 매트하거나 건조해 보입니다.",
+       "desc_none": "피부에 물광이 나는지에 대한 언급이 없습니다.",
+       "version": 1,
+       "fix_count": 2,
+       "dropped": [
+        "광없",
+        "광부족",
+        "광안돌"
+       ],
+       "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e + langsmith:olyoung-criteria-fix:551a3d1e + langsmith:olyoung-criteria-fix:551a3d1e",
+       "model": "gpt-4o",
+       "created_at": "2026-11-30 15:55:22.474412"
+      }
+     }
+    }
+   ],
+   "other_needs": [
+    "물광 나?"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "물광",
+     "pct": null,
+     "mention": 3,
+     "instant": true,
+     "ai": true,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "보습",
+     "pct": 98,
+     "mention": 126,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 94,
+     "mention": 90,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [
+    "물광"
+   ],
+   "notices": [
+    "'물광'은 이 제품 리뷰에서 언급이 3건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "리얼베리어 세라 수분 장벽 선크림 리뷰를 정리해 봤어요.\n\n> ℹ️ '물광'은 이 제품 리뷰에서 언급이 3건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요.\n\n## 📊 리얼베리어 세라 수분 장벽 선크림 리뷰 요약\n> ⭐ 4.9 · 리뷰 1,846개  \n> 전체 사용자 리뷰 176건으로 요약했어요\n\n### **물광** 리뷰에서 거의 언급되지 않아요\n  - 👍 “( 이 다음에 매트한 베이스 올리면 최고 👍🏻 ) 여름에는 조오오오금 무거울 수 있어 잠시 넣어뒀다” (민감성 · 가을웜 · ⭐5)\n  - 👍 “수분장벽 이라는 이름답게 엄청 촉촉하고, 발림성도 좋은데 안끈적거려요(매우중요👍🏻) 매트한 파운데이션을 써서 선크림은 무조건 촉촉한 거를 좋아하는데 화장이 자꾸 밀려서 잘안쓰게 되…” (지성 · 뉴트럴 · ⭐5)\n  - 👎 “새미 매트 느낌이고 수부지 인데 속당김은 없었습니다!” (민감성 · 봄웜 · ⭐5)\n> 다른 기준: **보습** 98% ·"
+  },
+  "second_built": null
+ },
+ {
+  "id": "N6",
+  "q": "차앤박 애프터레이 톤업 프로텍션 선 펌핑 잘 돼?",
+  "expect": "처음 보는 항목(펌핑) → 기준 만들기 또는 안내 — 말없이 빠지지 않음",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "펌핑 잘 되는",
+     "fixes": 2,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e + langsmith:olyoung-criteria-fix:551a3d1e + langsmith:olyoung-criteria-fix:551a3d1e",
+     "status": "failed",
+     "name": "용기 사용성",
+     "dropped": [
+      "펌핑편리",
+      "펌핑위생",
+      "펌핑양조절",
+      "펌핑불편",
+      "펌핑어려움"
+     ]
+    },
+    {
+     "raw": "펌핑 잘 돼",
+     "fixes": 2,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e + langsmith:olyoung-criteria-fix:551a3d1e + langsmith:olyoung-criteria-fix:551a3d1e",
+     "status": "failed",
+     "name": "용기 사용성",
+     "dropped": [
+      "펌핑편리",
+      "펌핑위생",
+      "펌핑좋음",
+      "펌핑불편",
+      "펌핑어려움"
+     ]
+    }
+   ],
+   "other_needs": [
+    "펌핑 잘 되는",
+    "톤업",
+    "펌핑 잘 돼"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "톤업",
+     "pct": 92,
+     "mention": 124,
+     "instant": true,
+     "ai": false,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "산뜻함",
+     "pct": 98,
+     "mention": 57,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 88,
+     "mention": 50,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [],
+   "notices": [
+    "'펌핑 잘 되는'은 아직 세지 못하는 기준이에요. 리뷰에서 찾을 단어를 정하지 못했어요.",
+    "'펌핑 잘 돼'는 아직 세지 못하는 기준이에요. 리뷰에서 찾을 단어를 정하지 못했어요.",
+    "'톤업'은 지금 판별한 숫자예요 (단어가 든 리뷰 138건 판별)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "차앤박 애프터레이 톤업 프로텍션 선 리뷰를 정리해 봤어요.\n\n> ℹ️ '펌핑 잘 되는'은 아직 세지 못하는 기준이에요. 리뷰에서 찾을 단어를 정하지 못했어요.\n> ℹ️ '펌핑 잘 돼'는 아직 세지 못하는 기준이에요. 리뷰에서 찾을 단어를 정하지 못했어요.\n> ℹ️ '톤업'은 지금 판별한 숫자예요 (단어가 든 리뷰 138건 판별).\n\n## 📊 차앤박 애프터레이 톤업 프로텍션 선 리뷰 요약\n> ⭐ 4.8 · 리뷰 2,698개  \n> 전체 사용자 리뷰 209건으로 요약했어요\n\n### **톤업** 92% · 124건 (지금 판별한 숫자)\n  - 👍 “사용감도 좋고 바르면 안색도 확실히 나아짐 다른 톤업 보다도 핑크 톤업이 확실히 자연스러운 톤업 가넝” (복합건성 · 뉴트럴 · ⭐5)\n  - 👍 “저는 건성이지만 매트형태의 선제품을 선호하는 편인데 이제품은 번들거림도 전혀없고 톤업도 확실하고 밀착력이 높아서 진짜 좋아요.” (건성 · 가을웜 · ⭐5)\n  - 👎 “하얘지는편인데 핑크톤업위주라"
+  },
+  "second_built": null
+ },
+ {
+  "id": "N7",
+  "q": "셀퓨전씨 레이저 UV 썬스크린 바르고 운동해도 버텨?",
+  "expect": "지속력(7개)으로 감 — 숫자 표시",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "운동해도 괜찮은",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "저장",
+      "raw": "지속력",
+      "label": "지속력",
+      "aspect": "지속력",
+      "spec": null,
+      "source": "확인"
+     },
+     "name": "지속력"
+    },
+    {
+     "raw": "버텨",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "저장",
+      "raw": "지속력",
+      "label": "지속력",
+      "aspect": "지속력",
+      "spec": null,
+      "source": "확인"
+     },
+     "name": "지속력"
+    }
+   ],
+   "other_needs": [
+    "운동해도 괜찮은",
+    "버텨"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "지속력",
+     "pct": null,
+     "mention": 3,
+     "instant": true,
+     "ai": false,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 82,
+     "mention": 85,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    },
+    {
+     "label": "백탁 없음",
+     "pct": 53,
+     "mention": 66,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [
+    "지속력"
+   ],
+   "notices": [
+    "'지속력'은 이 제품 리뷰에서 언급이 3건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "셀퓨전씨 레이저 UV 썬스크린 리뷰를 정리해 봤어요.\n\n> ℹ️ '지속력'은 이 제품 리뷰에서 언급이 3건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요.\n\n## 📊 셀퓨전씨 레이저 UV 썬스크린 리뷰 요약\n> ⭐ 4.8 · 리뷰 7,477개  \n> 전체 사용자 리뷰 221건으로 요약했어요\n\n### **지속력** 리뷰에서 거의 언급되지 않아요\n  - · “수부지인데도 보송하지만 촉촉하게 오래 유지가 되고 화장이 잘먹어서 추천해요” (⭐5)\n  - · “😢 정말 너무너무 좋아요.” (⭐5)\n  - · “(기준 문장을 찾지 못한 리뷰)” (건성 · 봄웜 · ⭐5)\n  - 👍 “무너짐 이 덜 합니다.” (⭐4)\n  - 👍 “땀 나도 무너지기보단 자연스럽게 유지돼요.” (지성 · 쿨톤 · ⭐5)\n  - · “spf지수가 높아서 지속시간이 길어서 좋아요” (민감성 · 가을웜 · ⭐5)\n  - 👍 “(기준 문장을 찾지 못한 리뷰)” (지성 · 뉴트럴 · ⭐3)\n> 다른 기준: "
+  },
+  "second_built": null
+ },
+ {
+  "id": "N8",
+  "q": "유이크 톤업 선크림 보라 바르면 다크서클 가려져?",
+  "expect": "처음 보는 항목(다크서클 가림) 또는 톤업과의 경계 — 말없이 빠지지 않음",
+  "first": {
+   "query_type": "필터해석",
+   "ask": "",
+   "tool": "summarize",
+   "built": [
+    {
+     "raw": "다크서클 가려져",
+     "fixes": 0,
+     "prompt_ref": "langsmith:olyoung-criteria-draft:69fcde8e",
+     "status": "reused",
+     "resolved": {
+      "layer": "저장",
+      "raw": "커버력",
+      "label": "커버력",
+      "aspect": "ai:커버력@v1",
+      "spec": {
+       "name": "커버력",
+       "words": [
+        "커버력",
+        "커버되",
+        "가려짐",
+        "커버안되",
+        "안가려짐",
+        "커버력없"
+       ],
+       "allow_one": [],
+       "exclude": [],
+       "desc": "positive = 커버력이 좋다고 볼 리뷰입니다. / negative = 커버력이 부족하다고 볼 리뷰입니다. / none = 커버력에 대한 언급이 없는 리뷰입니다."
+      },
+      "source": "AI",
+      "def": {
+       "key": "커버력",
+       "name": "커버력",
+       "aliases": [
+        "커버력"
+       ],
+       "pos_words": [
+        "커버력",
+        "커버되",
+        "가려짐"
+       ],
+       "neg_words": [
+        "커버안되",
+        "안가려짐",
+        "커버력없"
+       ],
+       "exclude": [],
+       "desc_pos": "커버력이 좋다고 볼 리뷰입니다.",
+       "desc_neg": "커버력이 부족하다고 볼 리뷰입니다.",
+       "desc_none": "커버력에 대한 언급이 없는 리뷰입니다.",
+       "version": 1,
+       "fix_count": 0,
+       "dropped": [],
+       "prompt_ref": "langsmith:olyoung-criteria-draft:4dc6eb68",
+       "model": "gpt-4o",
+       "created_at": "2026-11-30 12:19:20.884157"
+      }
+     },
+     "name": "커버력"
+    }
+   ],
+   "other_needs": [
+    "다크서클 가려져",
+    "톤업"
+   ],
+   "user_needs": [],
+   "stats": [
+    {
+     "label": "커버력",
+     "pct": null,
+     "mention": 3,
+     "instant": true,
+     "ai": true,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "톤업",
+     "pct": 98,
+     "mention": 162,
+     "instant": true,
+     "ai": false,
+     "basis": "지금 판별한 숫자"
+    },
+    {
+     "label": "발림성",
+     "pct": 96,
+     "mention": 99,
+     "instant": null,
+     "ai": null,
+     "basis": "미리 센 숫자"
+    }
+   ],
+   "rare_rows": [
+    "커버력"
+   ],
+   "notices": [
+    "'커버력'은 이 제품 리뷰에서 언급이 3건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요.",
+    "'톤업'은 지금 판별한 숫자예요 (단어가 든 리뷰 170건 판별)."
+   ],
+   "ai_input_eq_screen": true,
+   "answer": "유이크 톤업 선크림 보라 리뷰를 정리해 봤어요.\n\n> ℹ️ '커버력'은 이 제품 리뷰에서 언급이 3건뿐이라 숫자를 내지 않았어요. 그 단어가 든 리뷰만 보여 드려요. AI가 정한 기준이에요.\n> ℹ️ '톤업'은 지금 판별한 숫자예요 (단어가 든 리뷰 170건 판별).\n\n## 📊 유이크 톤업 선크림 보라 리뷰 요약\n> ⭐ 4.9 · 리뷰 2,385개  \n> 전체 사용자 리뷰 197건으로 요약했어요\n\n### **커버력** 리뷰에서 거의 언급되지 않아요\n  - 👍 “그래서 어느정도 톤업도 되고 커버력 있는 톤업크림이나 선크림 애용하는 편인데 이거 넘 맘에 드네요” (⭐5)\n  - 👍 “톤 보정과 모공 커버력이 어느 정도 있어 파데프리로도 괜찮을 것 같아요.” (건성 · 봄웜 · ⭐5)\n  - 👍 “톤 보정과 모공 커버력이 어느 정도 있어 파데프리로도 괜찮을 것 같아요.” (건성 · 봄웜 · ⭐5)\n### **톤업** 98% · 162건 (지금 판별한 숫자)\n  - 👍 “톤보정은 진짜확실해"
+  },
+  "second_built": null
+ }
+]

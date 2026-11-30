@@ -1,0 +1,23 @@
+{
+ "name": "heldout_h78",
+ "script": "eval/criteria_cases.py",
+ "args": [
+  "/private/tmp/claude-501/-Users-kimsiyeon-portfolio-v2/19a15049-40d4-45c7-b45d-9ef1b1188ef7/scratchpad/h78.json",
+  "eval/stage_logs/heldout_h78_result.json",
+  "--once"
+ ],
+ "usd": 0.00846,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 29396,
+   "output": 595,
+   "usd": 0.00477
+  },
+  "gpt-4o-2024-08-06": {
+   "input": 1287,
+   "output": 48,
+   "usd": 0.0037
+  }
+ },
+ "error": null
+}
