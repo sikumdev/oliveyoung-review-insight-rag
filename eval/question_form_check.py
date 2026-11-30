@@ -129,7 +129,7 @@ def part5():
     seen = []
 
     class Fake:
-        def with_structured_output(self, schema):
+        def with_structured_output(self, schema, **kw):
             class I:
                 def invoke(self_, msgs):
                     users = [m.content for m in msgs if getattr(m, "type", "") == "human"]
@@ -174,7 +174,7 @@ def part6():
     plan = {}
 
     class Fake:
-        def with_structured_output(self, schema):
+        def with_structured_output(self, schema, **kw):
             seen["schema"] = schema
             class I:
                 def invoke(self_, msgs):
@@ -221,7 +221,54 @@ def part6():
           {**ok, "결과": [r1, r2, r3, r4], "사전 ② 낱말": other_word, "겹침": ov})
 
 
+def part7():
+    """12-01 v3 빈 칸 검토 후 (돈 0): 버전별 스키마 스냅샷 · strict 변환 · 원본 받기 · 형식 예 꼴"""
+    from openai.lib._pydantic import to_strict_json_schema
+    from langchain_core.messages import AIMessage
+    from graph import prompts as P
+    old = P.INTAKE_PROMPT_TAG
+    snap = {}
+    try:
+        for tag in ("v2", "v2.1", "v3", "v3.1"):
+            P.INTAKE_PROMPT_TAG = tag
+            M = P.intake_model()
+            sch = M.model_json_schema()
+            props = list(sch["properties"])
+            ask = "asked_items" if "asked_items" in props else "asked_terms"
+            try:
+                strict_ok = ask in to_strict_json_schema(M)["required"]
+            except Exception as e:
+                strict_ok = f"ERR {e}"
+            snap[tag] = {"칸": ask, "필수": ask in sch.get("required", []), "needs보다 앞": props.index(ask) < props.index("needs"),
+                         "other_needs보다 앞": props.index(ask) < props.index("other_needs"), "strict 변환": strict_ok,
+                         "strict로 부름": tag in P.INTAKE_STRICT_TAGS}
+    finally:
+        P.INTAKE_PROMPT_TAG = old
+    v31, v21 = P.INTAKE_PROMPT_VERSIONS["v3.1"], P.INTAKE_PROMPT_VERSIONS["v2.1"]
+    i = v31.find(P._V3_ASKED_HEAD)
+    under = v31[i:v31.find("- other_needs", i)]
+    # 원본 받기: include_raw dict → (파싱, 원본 글)
+    m = P.IntakeResult(query_type="기타", needs_skin_type=False, rewritten_question="x", asked_terms=["가"], other_needs=[])
+    pr, raw = P.unpack_structured({"raw": AIMessage(content='{"asked_terms": ["가"]}'), "parsed": m, "parsing_error": None})
+    try:
+        P.unpack_structured({"raw": AIMessage(content="{}"), "parsed": None, "parsing_error": "bad"})
+        perr = False
+    except ValueError:
+        perr = True
+    ok = {"모든 버전: 물은 표현 칸이 필수 · other_needs · needs 앞 · strict 변환 됨": all(
+              v["필수"] and v["needs보다 앞"] and v["other_needs보다 앞"] and v["strict 변환"] is True for v in snap.values()),
+          "v3 · v3.1 = asked_items, v2 · v2.1 = asked_terms": [snap[t]["칸"] for t in ("v2", "v2.1", "v3", "v3.1")]
+          == ["asked_terms", "asked_terms", "asked_items", "asked_items"],
+          "strict는 v3.1만": [t for t, v in snap.items() if v["strict로 부름"]] == ["v3.1"],
+          "v3.1: asked_items 안내 아래 형식 예가 객체 꼴 (글자 목록 꼴 없음)": P._V31_ASKED_EX in under and P._V2_ASKED_EX not in v31,
+          "v2.1 = v2 + v3 규칙 글 (asked_terms 안내 그대로)": v21 == P.INTAKE_SYSTEM_V2.replace(P.INTAKE_NEG_RULE, P.INTAKE_NEG_RULE + "\n" + P.INTAKE_V3_RULES)
+          and P._V2_ASKED_HEAD in v21 and "asked_items" not in v21,
+          "원본 받기: 파싱 결과 · 원본 글 · 파싱 실패는 오류": pr is m and raw == '{"asked_terms": ["가"]}' and perr}
+    check("질문 해석 v3.1 · v2.1 스키마 스냅샷 · strict · 원본 기록 (6경우)", all(ok.values()), {**ok, "스냅샷": snap})
+
+
 if __name__ == "__main__":
+    part7()
     part6()
     part5()
     part4()

@@ -1,6 +1,52 @@
 {
  "results": [
   {
+   "name": "질문 해석 v3.1 · v2.1 스키마 스냅샷 · strict · 원본 기록 (6경우)",
+   "ok": true,
+   "detail": {
+    "모든 버전: 물은 표현 칸이 필수 · other_needs · needs 앞 · strict 변환 됨": true,
+    "v3 · v3.1 = asked_items, v2 · v2.1 = asked_terms": true,
+    "strict는 v3.1만": true,
+    "v3.1: asked_items 안내 아래 형식 예가 객체 꼴 (글자 목록 꼴 없음)": true,
+    "v2.1 = v2 + v3 규칙 글 (asked_terms 안내 그대로)": true,
+    "원본 받기: 파싱 결과 · 원본 글 · 파싱 실패는 오류": true,
+    "스냅샷": {
+     "v2": {
+      "칸": "asked_terms",
+      "필수": true,
+      "needs보다 앞": true,
+      "other_needs보다 앞": true,
+      "strict 변환": true,
+      "strict로 부름": false
+     },
+     "v2.1": {
+      "칸": "asked_terms",
+      "필수": true,
+      "needs보다 앞": true,
+      "other_needs보다 앞": true,
+      "strict 변환": true,
+      "strict로 부름": false
+     },
+     "v3": {
+      "칸": "asked_items",
+      "필수": true,
+      "needs보다 앞": true,
+      "other_needs보다 앞": true,
+      "strict 변환": true,
+      "strict로 부름": false
+     },
+     "v3.1": {
+      "칸": "asked_items",
+      "필수": true,
+      "needs보다 앞": true,
+      "other_needs보다 앞": true,
+      "strict 변환": true,
+      "strict로 부름": true
+     }
+    }
+   }
+  },
+  {
    "name": "질문 해석 v3 — 물은 표현마다 기준 고르기 (9경우, 가짜 LLM)",
    "ok": true,
    "detail": {

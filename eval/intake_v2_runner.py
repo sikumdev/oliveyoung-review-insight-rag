@@ -20,6 +20,15 @@ from langgraph.checkpoint.memory import MemorySaver  # noqa: E402
 from eval.graph_runner import run_turns  # noqa: E402
 
 CASES = "eval/intake_cases_v2.json"
+FILL: list = []          # 12-01 조기 중단용: 물은 항목이 있는 문항에서 asked 칸이 채워졌는지
+from graph.prompts import INTAKE_PROMPT_TAG as INTAKE_TAG  # noqa: E402
+
+
+def rec_ok(v: dict) -> bool:
+    """12-01 기록 칸 누락 검사: 질문 해석을 부른 턴이면 asked_choices · intake_raw가 None이 아니어야 함 (v2 꼴은 asked_choices = [])"""
+    if v.get("query_type") == "기억":
+        return True
+    return v.get("asked_choices") is not None and v.get("intake_raw") is not None
 BUILD_SKIPPED: list = []     # --no-build로 막은 기준 만들기 (문항별로 기록)     # --cases로 바꿀 수 있음 (heldout_phrasing.json · heldout_agent_compare.json)
 
 
@@ -157,6 +166,7 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default="")
     ap.add_argument("--cases", default=CASES)
+    ap.add_argument("--no-early-stop", action="store_true")
     ap.add_argument("--no-build", action="store_true", help="기준 만들기를 막음 (운영 DB 저장 · LLM 없음, 그 문항은 건너뜀으로 기록)")
     args = ap.parse_args()
     if args.no_build:      # 11-30 사용자: 확인 실행에서 기준 만들기가 생기면 저장하지 않고 건너뜀
@@ -180,6 +190,7 @@ def main():
         from graph.main_graph import build_graph as build
     g = build(MemorySaver())
     out, l4 = [], []
+    early = ""
     t0 = time.time()
     for c in cases:
         n_skip = len(BUILD_SKIPPED)
@@ -188,16 +199,32 @@ def main():
         out.append({"id": c["id"], "group": c["group"], "split": c["split"], "turns": c["turns"], "answer_key": c["answer"],
                     **s, "user_needs": t["values"].get("user_needs"), "other_needs": t["values"].get("other_needs"),
                     "asked_terms": t["values"].get("asked_terms"),      # 11-30: AI가 뽑은 물은 표현 그대로
-                    "asked_choices": t["values"].get("asked_choices"),   # 12-01 v3: 표현마다 고른 기준 (워크플로)
+                    "asked_choices": t["values"].get("asked_choices"),   # 12-01 v3: 표현마다 고른 기준 (워크플로 · 에이전트)
+                    "intake_raw": t["values"].get("intake_raw"),         # 12-01: 파싱 전 원본
+                    "prompt_tag": INTAKE_TAG,
+                    "record_ok": rec_ok(t["values"]),
                     "build_skipped": BUILD_SKIPPED[n_skip:],
                     "skin": [t["values"].get("skin_type"), t["values"].get("skin_tone")], "ask": t.get("ask", ""),
                     "notices": (t["values"].get("tool_result") or {}).get("notices", []), "answer": (t.get("answer") or "")[:800]})
         if s["ending"] in ("summary", "compare") and len(l4) < 10:
             l4.append({"id": c["id"], "turns": c["turns"], "answer": t.get("answer") or ""})
+        # 12-01 조기 중단: 물은 항목이 있는 문항(정답 needs · other가 있음) 처음 5개의 채움률이 80% 미만이면 멈춤
+        if c["answer"].get("needs") or c["answer"].get("other"):
+            FILL.append(bool(t["values"].get("asked_terms")))
+        if not args.no_early_stop and len(FILL) == 5 and sum(FILL) / 5 < 0.8:
+            early = f"처음 5문항 채움률 {sum(FILL)}/5 < 80% → 멈춤"
+            print(early, flush=True)
+            break
         p = s["pass"]
         print(f"{c['id']:4s} {c['group']:6s} 끝 {s['ending']:12s} L1 {'O' if p['L1'] else 'X'} L2 {'O' if p['L2'] else 'X'} "
               f"L3 {'-' if p['L3'] is None else ('O' if p['L3'] else 'X')}", flush=True)
     summ = {k: f"{sum(1 for r in out if r['pass'][k])}/{sum(1 for r in out if r['pass'][k] is not None)}" for k in ("L1", "L2", "L3")}
+    asked_cases = [r for r in out if r["answer_key"].get("needs") or r["answer_key"].get("other")]
+    summ["채움률"] = f"{sum(1 for r in asked_cases if r.get('asked_terms'))}/{len(asked_cases)}"
+    summ["기록 칸 누락"] = sum(1 for r in out if not r["record_ok"])
+    summ["prompt_tag"] = INTAKE_TAG
+    if early:
+        summ["조기 중단"] = early
     dst = args.out or f"eval/stage_logs/intake_v2_{args.graph}_{args.split if not args.only else 'only'}.json"
     if args.cases != CASES and not args.out:
         dst = f"eval/stage_logs/{args.cases.split('/')[-1].replace('.json', '')}_{args.graph}.json"

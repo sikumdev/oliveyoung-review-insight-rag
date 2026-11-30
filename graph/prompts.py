@@ -105,8 +105,28 @@ IntakeResultV3 = _intake_v3_model()
 
 
 def intake_model():
-    """지금 질문 해석 버전의 구조화 출력 모델 (v3부터 asked_items)"""
-    return IntakeResultV3 if INTAKE_PROMPT_TAG == "v3" else IntakeResult
+    """지금 질문 해석 버전의 구조화 출력 모델 (v3 · v3.1은 asked_items, 그 밖은 asked_terms)"""
+    return IntakeResultV3 if INTAKE_PROMPT_TAG in ("v3", "v3.1") else IntakeResult
+
+
+def intake_structured(llm):
+    """질문 해석 구조화 출력 (12-01): 원본도 받음(include_raw) — 파싱 전 AI가 낸 글을 기록, v3.1은 strict"""
+    kw = {"strict": True} if INTAKE_PROMPT_TAG in INTAKE_STRICT_TAGS else {}
+    return llm.with_structured_output(intake_model(), include_raw=True, **kw)
+
+
+def unpack_structured(out):
+    """→ (파싱된 결과, 원본 글). include_raw dict가 아니면(가짜 LLM) 그대로"""
+    if isinstance(out, dict) and "parsed" in out:
+        if out.get("parsing_error") or out.get("parsed") is None:
+            raise ValueError(f"질문 해석 파싱 실패: {out.get('parsing_error')}")
+        raw = out.get("raw")
+        txt = getattr(raw, "content", "") or ""
+        if not txt:
+            tcs = getattr(raw, "tool_calls", None) or (getattr(raw, "additional_kwargs", {}) or {}).get("tool_calls") or []
+            txt = str(tcs[0].get("args") or tcs[0].get("function", {}).get("arguments")) if tcs else ""
+        return out["parsed"], txt
+    return out, None
 
 
 def asked_of(r) -> tuple[list[str], list[tuple[str, str]]]:
@@ -295,10 +315,24 @@ _V3_ASKED_HEAD = ("- asked_items (반드시 채움, 없으면 []): 이번 사용
                   "    표현마다 criterion을 7개 중 하나 또는 '7개 밖'에서 고릅니다. needs · other_needs는 이 고름과 같게 채웁니다")
 INTAKE_SYSTEM_V3 = INTAKE_SYSTEM_V2.replace(INTAKE_NEG_RULE, INTAKE_NEG_RULE + "\n" + INTAKE_V3_RULES).replace(_V2_ASKED_HEAD, _V3_ASKED_HEAD)
 assert INTAKE_V3_RULES in INTAKE_SYSTEM_V3 and _V3_ASKED_HEAD in INTAKE_SYSTEM_V3
-INTAKE_PROMPT_VERSIONS = {"v1": INTAKE_SYSTEM_V1, "v2": INTAKE_SYSTEM_V2, "v3": INTAKE_SYSTEM_V3}
+# 12-01 v3 빈 칸 (시니어 2명 검토 · 사용자 결정): v3는 asked_items를 66문항 중 65번 []로 냄 → 두 안을 작은 시험으로
+#   v3.1 (안 ①) = v3 + asked_items 아래 형식 예를 객체 꼴로 + strict(json_schema) 구조화 출력
+#   v2.1 (안 ②) = v2 스키마(평평한 asked_terms) + v3 규칙 글만 (고르기 칸 없음)
+_V2_ASKED_EX = '형식 예: "지성인데 OO 없고 XX 좋은 거" → ["OO 없고", "XX 좋은"], "A 바르고 등산하면 OO 돼?" → ["등산하면 OO 돼"]'
+_V31_ASKED_EX = ('형식 예: "지성인데 OO 없고 XX 좋은 거" → [{"term": "OO 없고", "criterion": (OO에 맞는 기준)}, {"term": "XX 좋은", "criterion": (XX에 맞는 기준)}], '
+                 '"A 바르고 등산하면 OO 돼?" → [{"term": "등산하면 OO 돼", "criterion": (OO에 맞는 기준)}]')
+assert INTAKE_SYSTEM_V3.count(_V2_ASKED_EX) == 1
+INTAKE_SYSTEM_V31 = INTAKE_SYSTEM_V3.replace(_V2_ASKED_EX, _V31_ASKED_EX)
+INTAKE_SYSTEM_V21 = INTAKE_SYSTEM_V2.replace(INTAKE_NEG_RULE, INTAKE_NEG_RULE + "\n" + INTAKE_V3_RULES)
+assert INTAKE_V3_RULES in INTAKE_SYSTEM_V21 and _V2_ASKED_HEAD in INTAKE_SYSTEM_V21
+INTAKE_STRICT_TAGS = {"v3.1"}          # strict json_schema로 부르는 버전
+INTAKE_PROMPT_VERSIONS = {"v1": INTAKE_SYSTEM_V1, "v2": INTAKE_SYSTEM_V2, "v3": INTAKE_SYSTEM_V3,
+                          "v3.1": INTAKE_SYSTEM_V31, "v2.1": INTAKE_SYSTEM_V21}
 INTAKE_PROMPT_NOTES = {"v1": "11-30까지 운영 글",
                        "v2": "v1 + 불만 쪽을 물어도 그 기준(형식 예 2) · 불만 쪽 표현 가족 · 끼워 맞추기 주의는 7개 밖 범주와 헷갈릴 때만 (11-30)",
-                       "v3": "v2 + 구어 · 활용 꼴 = 같은 기준 · 바른 뒤 피부 결과까지 · 산뜻함 / 번들거림 경계 · 물은 표현마다 기준 고르기(asked_items) (운영 기본, 12-01)"}
+                       "v3": "v2 + 구어 · 활용 꼴 = 같은 기준 · 바른 뒤 피부 결과까지 · 산뜻함 / 번들거림 경계 · 물은 표현마다 기준 고르기(asked_items) (12-01, 실패: asked_items를 거의 늘 []로 냄)",
+                       "v3.1": "v3 + asked_items 형식 예를 객체 꼴로 + strict json_schema (12-01 안 ①)",
+                       "v2.1": "v2 스키마(asked_terms) + v3 규칙 글 (12-01 안 ②)"}
 INTAKE_PROMPT_TAG = os.environ.get("INTAKE_PROMPT_TAG", "v3")
 INTAKE_SYSTEM = INTAKE_PROMPT_VERSIONS[INTAKE_PROMPT_TAG]
 

@@ -17,6 +17,8 @@ from graph.state import GraphState
 from graph.prompts import (
     IntakeResult,
     intake_model,
+    intake_structured,
+    unpack_structured,
     asked_of,
     ProductsExtractResult,
     BatchInsightResult,
@@ -61,7 +63,7 @@ def intake_node(state: GraphState) -> dict:
                 "needs_carried": False, "products_mentioned": [], "turn": state.get("turn", 0) + 1,
                 "last_query_type": state.get("query_type", "")}
     llm            = get_llm()
-    structured_llm = llm.with_structured_output(intake_model())      # 12-01: v3부터 asked_items
+    structured_llm = intake_structured(llm)      # 12-01: 버전별 칸(asked_items / asked_terms) · 원본도 받음 · v3.1은 strict
     rec_last       = (state.get("last_results") or {}).get("recommend") or {}
     # 기억 범위(MEMORY_TURNS) 안의 추천만 문맥으로 넘김 — 오래된 결과를 LLM이 채워 넣지 않게
     fresh          = state.get("turn", 0) + 1 - rec_last.get("turn", -99) <= MEMORY_TURNS
@@ -81,6 +83,7 @@ def intake_node(state: GraphState) -> dict:
         SystemMessage(content=context_msg),  # 컨텍스트 주입
         *history,                            # 대화 이력 그대로 언패킹 (최근 5턴)
     ])
+    result, intake_raw = unpack_structured(result)      # 12-01: 파싱 전 AI 원본 글 (실행 기록)
 
 
     # 피부타입·피부톤은 대화가 끝날 때까지 기억 (질문 유형과 무관)
@@ -167,6 +170,7 @@ def intake_node(state: GraphState) -> dict:
         **needs_state,
         "asked_terms":        asked_of(result)[0],                # 11-30 실행 기록용
         "asked_choices":      [list(x) for x in asked_of(result)[1]],   # 12-01 v3: 표현마다 고른 기준 (실행 기록용)
+        "intake_raw":         intake_raw,                        # 12-01: 파싱 전 원본 (실행 기록용)
         "query_type":         query_type,
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,

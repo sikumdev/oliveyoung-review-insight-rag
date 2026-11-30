@@ -73,6 +73,8 @@ class AgentGraphState(AgentState):
     need_quotes: NotRequired[Annotated[list[str], _last]]
     other_needs: NotRequired[Annotated[list[str], _last]]
     asked_terms: NotRequired[Annotated[list[str], _last]]      # 11-30 실행 기록용
+    asked_choices: NotRequired[Annotated[list, _last]]      # 12-01 실행 기록용 (표현마다 고른 기준)
+    intake_raw: NotRequired[Annotated[str | None, _last]]   # 12-01 실행 기록용 (파싱 전 원본)
     needs_carried: NotRequired[Annotated[bool, _last]]
     asked: NotRequired[Annotated[list[str], _union]]
     pending_ask: NotRequired[Annotated[str, _last]]
