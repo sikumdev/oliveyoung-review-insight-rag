@@ -594,6 +594,14 @@ def judge_official(goods_nos: list[str], column: str = "spreadability_score") ->
     }
 
 
+def _q_counts(aspect: str, goods_no: str) -> tuple[int, int]:
+    """저장된 판별 라벨의 (칭찬 수, 불만 수)"""
+    from graph.evidence import _q
+    r = _q("""SELECT count(*) FILTER (WHERE x.sentiment='positive') AS p, count(*) FILTER (WHERE x.sentiment='negative') AS n
+              FROM review_aspects_extra x WHERE x.aspect = %s AND x.goods_no = %s""", (aspect, goods_no))[0]
+    return int(r["p"] or 0), int(r["n"] or 0)
+
+
 def compare_axes(needs: list[str], other_needs: list[str]) -> tuple[list[tuple[str, str]], bool]:
     """
     비교 기준 (COMPARE_AXIS LLM 호출 없이 intake 결과로)
@@ -630,7 +638,7 @@ def compare(
     - extra_judgments: 7개 밖 기준을 즉석 판별한 판정 {기준: judge 결과} (10단계)
     - LLM: 한 줄 결론 + 제품별 "이런 분께" (+ 7개 밖 기준 리뷰 판정) — 1번
     """
-    from rag.retriever import fetch_reviews, vec_str
+    # 비교는 임베딩 · 유사도 검색을 쓰지 않음 (11-30 근거 리뷰를 evidence.pick_compare로)
     from graph.needs_lexicon import NEEDS_BY_KEY, NEEDS
     from graph.prompts import CompareWriteResult, COMPARE_WRITE_SYSTEM, COMPARE_WRITE_HUMAN
     from graph.llm import get_llm
@@ -671,6 +679,7 @@ def compare(
             j = judge_pair(res["per_goods"], goods_nos, aspect=v["aspect"] or cat,
                            min_mention=AI_COMPARE_MIN if ai else MIN_MENTION)
             j["label"] = cat
+            j["aspect"], j["spec"], j["words"] = v["aspect"] or cat, v["spec"], list(res.get("words") or [])
             if ai:
                 j["basis"] = "AI가 정한 기준"
                 if j["verdict"] == "판정하지 않음":
@@ -726,33 +735,40 @@ def compare(
 
     done(sid, "⚖️", f"{pair} 판정 완료 ({len(rows)}개 기준)")
     sid = start("✍️", "결론을 정리하는 중…")
-    # 예시 리뷰 (내 피부타입 → 넓힘): 기준마다 긍정 2 + 부정 2
+    # 근거 리뷰 (11-30 — 요약과 같은 원칙, graph/evidence.pick_compare): 표에 나오는 줄만 · 줄마다 제품마다 4개를
+    #   그 제품 그 기준의 실제 칭찬 : 불만 비율로, 임베딩 없이. AI 입력 = 화면 리뷰(보이는 것 + 더 보기)
+    from graph import evidence
+    from rag.retriever import count_reviews
+    from graph.review_text import excerpt
     ladder = review_ladder(skin_type, skin_tone)
-    qv = vec_str(question or "선크림 비교")
-    from graph.review_text import words_for, excerpt
-    cmp_words = words_for([ax for _, ax, _ in rows])
-    review_txt, all_docs = [], []
+    ev_rows = []
+    for k, ax, j in rows:
+        er = {"axis": NEEDS_BY_KEY[ax].label if k == "stat" else ax, "kind": k, "key": ax,
+              "verdict": j.get("verdict") if j else "", "winner": j.get("winner") if j else None, "counts": {}, "skip": {}}
+        if k == "stat":
+            er["col"] = NEEDS_BY_KEY[ax].stat
+            for g in goods_nos:
+                c = count_reviews(g, aspect=er["col"])
+                er["counts"][g] = (c["positive"], c["negative"])
+        elif k == "instant":
+            er.update(aspect=j.get("aspect") or ax, spec=j.get("spec"), words=j.get("words") or [])
+            for g in goods_nos:
+                if j["cells"].get(g) == "톤업 제품 아님":
+                    er["skip"][g] = "톤업 제품 아님"
+                vv = (j.get("values") or {}).get(g) or {}
+                er["counts"][g] = (vv.get("pos", 0), vv.get("mention", 0) - vv.get("pos", 0))
+            if not j.get("values"):    # 판정하지 않은 줄(언급 부족 · 톤업 아님)은 values가 비어 있음 → 저장된 라벨로 셈
+                for g in goods_nos:
+                    got = _q_counts(er["aspect"], g)
+                    er["counts"][g] = got
+        ev_rows.append(er)
+    ev = evidence.pick_compare(goods_nos, ev_rows, ladder)
+    all_docs = evidence.compare_docs(ev)
+    review_txt = []
     for g in goods_nos:
-        docs, label = [], ladder[-1][2]
-        for st, tn, lab in ladder:
-            got, seen = [], set()
-            for kind, ax, _ in rows:
-                if kind == "stat":
-                    for sent in ("positive", "negative"):
-                        for d in fetch_reviews(g, st, tn, aspect=NEEDS_BY_KEY[ax].stat, sentiment=sent,
-                                               query_vec=qv, k=2, exclude_ids=tuple(seen)):
-                            seen.add(d.metadata["id"]); got.append(d)
-                else:
-                    axv = vec_str(ax)
-                    for d in fetch_reviews(g, st, tn, query_vec=axv, k=3, exclude_ids=tuple(seen)):
-                        seen.add(d.metadata["id"]); got.append(d)
-            if got:
-                docs, label = got, lab
-                break
-        all_docs.extend(docs)
-        # 리뷰 전체 (길면 비교 기준을 말한 부분 앞뒤)
-        review_txt.append(f"[{g}] {metas[g]['name']} ({label} 리뷰)\n" + "\n".join(
-            f"  - [{d.metadata.get('aspect_label') or '리뷰'}] {excerpt(d.page_content, cmp_words)}" for d in docs[:12]))
+        mine = [(axis, it) for gg, axis, it in evidence.compare_items(ev) if gg == g]
+        review_txt.append(f"[{g}] {metas[g]['name']}\n" + "\n".join(
+            f"  - [{axis} {evidence.SENT_WORD.get(it['sentiment'], '언급')}] {excerpt(it['_content'], ())}" for axis, it in mine))
 
     def row_label(kind, ax):
         return NEEDS_BY_KEY[ax].label if kind == "stat" else ax
@@ -810,8 +826,8 @@ def compare(
             vtext = f"{metas[j['winner']]['name']} 우세"
         if j["basis"] == "리뷰 요약(LLM)":
             vtext += " (집계 데이터 없음 · 리뷰 요약 기준)"
-        if j["basis"] == "즉석 판별":
-            vtext += " (방금 센 값)"
+        if j["basis"] in ("즉석 판별", "AI가 정한 기준"):
+            vtext += " (지금 판별한 숫자" + (" · AI가 정한 기준" if j["basis"] == "AI가 정한 기준" else "") + ")"
         lines.append(f"| {label} | " + " | ".join(j["cells"][g] for g in goods_nos) + f" | {vtext} |")
         data_rows.append({"axis": label, "kind": k, "basis": j["basis"], "verdict": j["verdict"],
                           "winner": j.get("winner"), "winner_name": metas[j["winner"]]["name"] if j.get("winner") else "",
@@ -833,10 +849,15 @@ def compare(
     lines += [f"- **{metas[g]['name']}**: {best_for.get(g, '리뷰에서 뚜렷한 차이를 찾기 어려워요')}" for g in goods_nos]
     if conclusion:
         lines += ["", f"> 💡 {conclusion}"]
+    ev_md = evidence.compare_markdown(ev, {g: metas[g]["name"] for g in goods_nos})
+    if ev_md:
+        lines += ["", "### 🧾 근거 리뷰"] + ev_md
 
     notices = []
     if skin_type_note:
         notices.append(skin_type_note)
+    if ev["widened"] and len(ladder) > 1:
+        notices.append(f"{ladder[0][2]} 리뷰가 모자란 칸은 더 넓은 조건의 리뷰로 채웠어요 (리뷰마다 쓴 사람의 피부타입을 붙였어요).")
     notices += extra_notices or []
     notices += [n for n in instant_notes if n not in notices]
     notices += other_need_notices([o for o in other_needs if o not in extra_judgments and o not in handled
@@ -850,7 +871,8 @@ def compare(
             "tool": "compare", "products": [{"goods_no": g, "name": metas[g]["name"]} for g in goods_nos],
             "pending_criteria": pending_criteria, "criteria_built": oc["built"],
             "rows": data_rows, "auto_axes": auto, "note": note, "best_for": best_for, "conclusion": conclusion,
-            "suggest": suggest, "docs": all_docs, "memo": {"goods_nos": goods_nos, "names": names},
+            "suggest": suggest, "docs": all_docs, "evidence": evidence.compare_public(ev),
+            "memo": {"goods_nos": goods_nos, "names": names},
             "say": f"{' vs '.join(names)}, 전체 사용자 리뷰 숫자로 비교해 봤어요.",
         },
         "markdown": "\n".join(lines).strip(),

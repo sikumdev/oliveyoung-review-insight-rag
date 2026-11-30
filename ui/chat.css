@@ -106,7 +106,9 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .stat { background: var(--soft); border-radius: 14px; padding: 12px; }
 .stat b { display: block; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 12px; color: var(--muted); }
-/* 요약 근거 리뷰 (11-30) */
+/* 요약 · 비교 근거 리뷰 (11-30) */
+.cmpev { margin-top: 10px; }
+.cmpev h4 { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--body); }
 .srows { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .srow { display: grid; grid-template-columns: 112px 1fr; gap: 10px; align-items: start; }
 .srow .stat { padding: 10px 12px; }

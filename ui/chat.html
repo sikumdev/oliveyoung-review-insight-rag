@@ -153,9 +153,20 @@ function cmpCard(d) {
     cells += `<div><span class="verdict ${cls}">${label}</span></div>`;
   }
   const note = (d.note || []).map(x => esc(x.replace(/^>\s*/, ''))).join('<br>');
+  // 근거 리뷰 (11-30): 줄마다 제품별 1개 (판정을 설명하는 쪽) + 나머지는 "리뷰 더 보기"
+  const ev = d.evidence || { rows: [] };
+  const nameOf = Object.fromEntries(d.products.map(p => [p.goods_no, p.name]));
+  const evRows = ev.rows.filter(r => Object.keys(r.by_goods || {}).length).map(r => {
+    const items = Object.entries(r.by_goods).map(([g, c]) => c.skip
+      ? `<li class="ev"><span class="evm none">${esc(c.skip)}</span><span class="evq"><b>${esc(nameOf[g])}</b></span></li>`
+      : (c.visible[0] ? evLine(c.visible[0], nameOf[g]) : '')).join('');
+    return items ? `<div class="cmpev"><h4>${esc(r.axis)}</h4><ul class="evs">${items}</ul></div>` : '';
+  }).join('');
+  const evMore = ev.rows.flatMap(r => Object.entries(r.by_goods || {}).flatMap(([g, c]) => c.more.map(it => [`${r.axis} · ${nameOf[g]}`, it])));
+  const evMoreHtml = evMore.length ? `<details class="evmore"><summary>리뷰 더 보기 (${evMore.length}개)</summary><ul class="evs">${evMore.map(([l, it]) => evLine(it, l)).join('')}</ul></details>` : '';
   return `<div class="bhead"><h2>${esc(d.products.map(p => p.name).join(' vs '))}</h2><span class="tooltag">도구 · 비교</span></div>
     <p class="sub">전체 리뷰 기준 · 리뷰 수까지 감안해 판정했어요</p>
-    <div class="cmp" style="${cols}">${cells}</div><p class="note">${note}</p>`;
+    <div class="cmp" style="${cols}">${cells}</div><p class="note">${note}</p>${evRows}${evMoreHtml}`;
 }
 // 요약 근거 리뷰 (11-30): 성적표 줄마다 그 칸을 만든 리뷰 한 줄, 별점 낮은 리뷰는 아래 따로, 나머지는 "리뷰 더 보기"로 접음
 // 인용은 서버가 원문 검사(check_quote)를 통과한 문장만 줌 — 없으면 "(기준 문장을 찾지 못한 리뷰)"

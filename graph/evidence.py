@@ -306,3 +306,107 @@ def markdown_tail(ev: dict, labels: dict) -> list[str]:
         lines += [f"- {_line(it, f'{lab} · ')}" for lab, it in more]
         lines.append("\n</details>")
     return lines
+
+
+# ── 비교의 근거 리뷰 (11-30 사용자 결정 — 요약과 같은 원칙) ────────────────────────
+CMP_PER = 4      # 줄마다 · 제품마다 (보이는 1 + 더 보기)
+
+
+def pick_compare(goods_nos: list[str], rows: list[dict], rungs: list) -> dict:
+    """
+    비교 표의 줄마다 · 제품마다 근거 리뷰 CMP_PER개 — 임베딩 없음 (요약 evidence.pick과 같은 순서 · 사다리)
+    rows: 표에 나오는 줄만 [{"axis", "kind": "stat"|"instant"|..., "key", "col"(stat) | "aspect" · "spec" · "words"(instant),
+           "verdict", "winner", "counts": {goods_no: (칭찬 수, 불만 수)}, "skip": {goods_no: 이유}}]
+      칭찬 : 불만 = 그 제품 그 기준의 실제 비율. 언급 5건 미만(instant)이면 필터에 걸린 리뷰를 그대로 (rare)
+      보이는 1개 = 판정을 설명하는 쪽: 이긴 쪽은 칭찬, 진 쪽은 불만(있으면) / 비슷 · 판정하지 않음이면 각 제품의 많은 쪽
+    → {"rows": [{"axis", "kind", "by_goods": {g: {"visible", "more", "rare", "skip"}}}], "widened": bool}
+    """
+    from rag.retriever import MIN_MENTION
+    seen: set = set()
+    out, widened = [], False
+    for r in rows:
+        row = {"axis": r["axis"], "kind": r["kind"], "by_goods": {}}
+        if r["kind"] not in ("stat", "instant"):
+            out.append(row)
+            continue
+        words = tuple(r.get("words") or ()) if r.get("spec") else words_for([r["key"]])
+        for g in goods_nos:
+            cell = {"visible": [], "more": [], "rare": False, "skip": r.get("skip", {}).get(g, "")}
+            if cell["skip"]:
+                row["by_goods"][g] = cell
+                continue
+            pos, neg = r["counts"].get(g, (0, 0))
+            if r["kind"] == "instant" and pos + neg < MIN_MENTION:
+                # 언급 5건 미만: 숫자 · 판정 없이 필터에 걸린 리뷰를 그대로 (요약과 같음)
+                from rag.instant import matching_reviews
+                ids = [x["id"] for x in matching_reviews(r["aspect"], [g], spec=r.get("spec"))]
+                got = _q(f"""SELECT {_BASE}, x.sentiment FROM reviews r LEFT JOIN review_aspects_extra x
+                             ON x.review_id = r.id::text AND x.aspect = %s WHERE r.id::text = ANY(%s)
+                             ORDER BY r.created_at DESC""", (r["aspect"], ids)) if ids else []
+                items = []
+                for x in got:
+                    if x["id"] in seen:
+                        continue
+                    seen.add(x["id"])
+                    s = x["sentiment"] if x.get("sentiment") in SENT_WORD else None
+                    items.append(_ev(x, r["key"], s, best_quote(x["content"], words), "필터에 걸린 리뷰 전부"))
+                cell.update(visible=items[:1], more=items[1:], rare=True)
+                row["by_goods"][g] = cell
+                continue
+            if r["kind"] == "stat":
+                fetch = lambda s, col=r["col"], gg=g: (lambda st, tn, ex: _stat_rows(gg, col, s, st, tn, ex))
+            else:
+                fetch = lambda s, asp=r["aspect"], gg=g: (lambda st, tn, ex: _instant_rows(gg, asp, s, st, tn, ex, aspect=asp))
+            n_pos, n_neg = _split_counts(CMP_PER, pos, neg)
+            got = {"positive": _fill(fetch("positive"), n_pos, words, rungs, seen, r["key"], "positive"),
+                   "negative": _fill(fetch("negative"), n_neg, words, rungs, seen, r["key"], "negative")}
+            # 보이는 1개: 판정을 설명하는 쪽
+            if r.get("winner") and r["verdict"] not in ("비슷", "판정하지 않음"):
+                want = "positive" if g == r["winner"] else "negative"
+            else:
+                want = "positive" if pos >= neg else "negative"
+            first = got[want][:1] or got["positive" if want == "negative" else "negative"][:1]
+            rest = [x for x in got["positive"] + got["negative"] if x not in first]
+            cell.update(visible=first, more=rest)
+            widened = widened or any(x["level"] != rungs[0][2] for x in first + rest)
+            row["by_goods"][g] = cell
+        out.append(row)
+    return {"rows": out, "widened": widened}
+
+
+def compare_items(ev: dict) -> list[tuple[str, str, dict]]:
+    """(goods_no, 줄 이름, 리뷰) — 화면에 있는 리뷰 전부 (보이는 것 + 더 보기) = LLM에 줄 리뷰"""
+    return [(g, row["axis"], it) for row in ev["rows"] for g, cell in row["by_goods"].items()
+            for it in cell["visible"] + cell["more"]]
+
+
+def compare_docs(ev: dict) -> list:
+    from langchain_core.documents import Document
+    return [Document(page_content=it["_content"], metadata={
+        "id": it["id"], "goods_no": g, "score": it["score"], "created_at": it["_created"],
+        "aspect_label": f"{axis} {SENT_WORD.get(it['sentiment'], '언급')}"}) for g, axis, it in compare_items(ev)]
+
+
+def compare_public(ev: dict) -> dict:
+    strip = lambda xs: [{k: v for k, v in x.items() if not k.startswith("_")} for x in xs]
+    return {"widened": ev["widened"], "rows": [
+        {"axis": r["axis"], "kind": r["kind"], "by_goods": {g: {**c, "visible": strip(c["visible"]), "more": strip(c["more"])}
+                                                        for g, c in r["by_goods"].items()}} for r in ev["rows"]]}
+
+
+def compare_markdown(ev: dict, names: dict) -> list[str]:
+    """줄마다 제품별 보이는 1개 + 나머지는 <details>로 접음"""
+    lines, more = [], []
+    for r in ev["rows"]:
+        parts = []
+        for g, c in r["by_goods"].items():
+            if c["skip"]:
+                parts.append(f"{names[g]}: {c['skip']}")
+            elif c["visible"]:
+                parts.append(f"{names[g]} {_line(c['visible'][0])}")
+            more += [f"- {r['axis']} · {names[g]} · {_line(it)}" for it in c["more"]]
+        if parts:
+            lines.append(f"- **{r['axis']}** — " + " / ".join(parts))
+    if more:
+        lines += [f"\n<details><summary>리뷰 더 보기 ({len(more)}개)</summary>\n"] + more + ["\n</details>"]
+    return lines
