@@ -239,7 +239,10 @@ def main():
           == "가나는 대부분 칭찬해요. 다라는 불만이 더 많아요."}
     out_ld = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
     want = lead_sentence([tools.metric(g, "백탁없음")])
-    ld["요약 data.lead · 마크다운에 첫 문장 (AI 실패여도)"] = out_ld["data"]["lead"] == want and (not want or f"> {want}" in out_ld["markdown"])
+    _mdl = out_ld["markdown"]
+    # 12-01: 판정 문장은 그 기준 숫자 바로 위(맨 위) — 첫 '### ' 줄보다 먼저
+    ld["요약 data.lead · 마크다운 맨 위 · 숫자 바로 위 (AI 실패여도)"] = out_ld["data"]["lead"] == want and (
+        not want or (f"**{want}**" in _mdl and _mdl.find(f"**{want}**") < _mdl.find("### ")))
     check("총평 첫 문장: 경계 · 말 · 요약에 들어감 (10경우)", all(ld.values()), {**ld, "예": want})
 
     # 5-e. (11-30 (가)) 요약 글 프롬프트 v2: 숫자를 같이 주고 반대 말 금지 · 불만 30% 이상은 아쉬운 점에
@@ -295,15 +298,56 @@ def main():
                    or _r4[k:k + 6] in _src20})
     _lead_now = lead_sentence([tools.metric(g, "백탁없음")]) or "(판정 없음 — 언급이 적음)"
     sch = seen3.get("schema")
-    v4 = {"운영 기본 v4": SP.DEFAULT_TAG == "v4",
-          "보내는 글에 v4 규칙 · 숫자 칸 · 코드 판정": SP.V4_RULES in _sys3 and "기준별 칭찬 · 불만" in _hum3 and f"판정 (코드, 이미 화면에 나감" in _hum3
-          and _lead_now in _hum3,
-          "v3 형식 예 없음": "아쉽다는 리뷰가 더 많고" not in _sys3,
-          "구조화 칸 focus · pros · cons 설명 = v4": sch is not None and sch.model_fields["focus"].description == SP.FOCUS_DESC_V4
-          and sch.model_fields["pros"].description == SP.PROS_DESC_V4 and sch.model_fields["cons"].description == SP.CONS_DESC_V4,
+    _s4, _h4 = SP.texts("v4")
+    _m4 = SP.result_model("v4")
+    v4 = {"v4 보관": "v4" in SP.VERSION_NOTES,
+          "v4 글에 v4 규칙 · 숫자 칸 · 코드 판정 칸": SP.V4_RULES in _s4 and "기준별 칭찬 · 불만" in _h4 and "{lead}" in _h4,
+          "v3 형식 예 없음": "아쉽다는 리뷰가 더 많고" not in _s4,
+          "구조화 칸 focus · pros · cons 설명 = v4": _m4.model_fields["focus"].description == SP.FOCUS_DESC_V4
+          and _m4.model_fields["pros"].description == SP.PROS_DESC_V4 and _m4.model_fields["cons"].description == SP.CONS_DESC_V4,
           "v1 · v2 · v3 구조화 칸은 그대로": SP.result_model("v3").model_fields["focus"].description == SP.FOCUS_DESC_V3,
           "v4 글이 시험 문항 · 확인 문항과 6글자 겹침 없음": not _ov4}
-    check("요약 글 프롬프트 v4 — 판정은 코드, AI는 이유만 (6경우, 가짜 LLM)", all(v4.values()), {**v4, "겹침": _ov4})
+    check("요약 글 프롬프트 v4 보관 (6경우)", all(v4.values()), {**v4, "겹침": _ov4})
+    # 5-h. (12-01) v5 운영: 칭찬한 이유 · 불만인 이유 두 칸, 숫자 · 판정 대신 코드가 고른 두 목록, pros = {criterion, reason}
+    _m5 = SP.result_model("v5")
+    _ok5, _must5 = SP.criteria_lists([tools.metric(g, "백탁없음")] + [tools.metric(g, k) for k in ("보습", "발림성")])
+    _r5 = (SP.V5_SYSTEM + __import__("re").sub(r"\{\w+\}", "", SP.V5_HUMAN) + SP.PRAISE_DESC_V5 + SP.COMPLAINT_DESC_V5 + SP.PRO_CRIT_DESC_V5 + SP.PRO_REASON_DESC_V5
+           + SP.PROS_DESC_V5 + SP.CONS_DESC_V5).replace(" ", "")
+    _ov5 = sorted({_r5[k:k + 6] for k in range(len(_r5) - 5) if any(_r5[k:k + 6] in q for q in _qs2) or _r5[k:k + 6] in _src5
+                   or _r5[k:k + 6] in _src20})
+    # 가짜 LLM이 v5 꼴로 답하면 코드가 두 칸을 잇고 pros 글 목록 · pros_items를 남기는지
+    _w5 = _m5(praise_reasons=["가나 라서"], complaint_reasons=[], pros=[{"criterion": "보습", "reason": "다라 할 때"}],
+              cons=["마바 라서"], overall="사아")
+
+    class _Fake5:
+        def with_structured_output(self, schema):
+            seen3["schema5"] = schema
+
+            class _I:
+                def invoke(self_, msgs):
+                    seen3["msgs5"] = msgs
+                    return _w5
+            return _I()
+    _L.get_llm = lambda *a, **k: _Fake5()
+    try:
+        _o5 = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")
+    finally:
+        _L.get_llm = _old_get
+    _d5 = _o5["data"]
+    _sys5, _hum5 = seen3["msgs5"][0].content, seen3["msgs5"][-1].content
+    _md5 = _o5.get("answer") or _o5.get("markdown") or ""
+    v5 = {"운영 기본 v5": SP.DEFAULT_TAG == "v5" and seen3.get("schema5") is not None
+          and "praise_reasons" in seen3["schema5"].model_fields,
+          "보내는 글 = v5 글 하나 (v1 덧붙인 규칙 · 숫자 칸 · 판정 줄 없음)": _sys5 == SP.V5_SYSTEM and "긍정·부정으로 섞여" not in _sys5
+          and "기준별 칭찬 · 불만" not in _hum5 and "판정 (코드" not in _hum5 and not __import__("re").search(r"(칭찬|불만) \d+%", _hum5),
+          "두 목록이 입력에 (불만 30% 기준)": f"좋은 점에 쓸 수 있는 기준 (코드가 고름): " in _hum5 and "아쉬운 점에 꼭 넣을 기준" in _hum5,
+          "목록 계산: 불만 30% 이상은 아쉬운 쪽": all(((tools.metric(g, k)["neg_pct"] or 0) >= 30) == (tools.metric(g, k)["label"] in _must5)
+                                            for k in ("백탁없음", "보습", "발림성") if tools.metric(g, k)["pct"] is not None),
+          "두 칸을 코드가 이음 · 빈 칸 숨김": _d5["focus_line"] == "칭찬한 이유: 가나 라서" and "불만인 이유" not in _d5["focus_line"],
+          "pros 글 목록(화면용) + pros_items": _d5["pros"] == ["다라 할 때"] and _d5["pros_items"] == [{"criterion": "보습", "reason": "다라 할 때"}],
+          "pros 칸 = {criterion, reason}": list(_m5.model_fields["pros"].annotation.__args__[0].model_fields) == ["criterion", "reason"],
+          "v5 글이 시험 문항 · 확인 문항과 6글자 겹침 없음": not _ov5}
+    check("요약 글 프롬프트 v5 — 이유 두 칸 · 코드가 고른 목록 (8경우, 가짜 LLM)", all(v5.values()), {**v5, "겹침": _ov5, "목록": [_ok5, _must5]})
 
     # 6. 표시 2종 + AI 기준 (언급 5건 미만 → 숫자 없이 필터에 걸린 리뷰만, 요약 LLM 안 부름)
     out = tools.summarize(g, needs=["백탁없음"], question="유이크 백탁 어때?")

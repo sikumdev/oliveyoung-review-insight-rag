@@ -1140,6 +1140,7 @@ def summarize(
     skip_llm = bool(instant) and not focus_needs and all(
         v["res"]["per_goods"][goods_no]["mention"] < MIN_MENTION for v in instant.values())
     summary_prompt_ref = ""
+    praise_reasons, complaint_reasons, pros_items = [], [], []
     try:
         if skip_llm:
             raise _SkipSummary
@@ -1152,9 +1153,18 @@ def summarize(
               # v4 (12-01): 코드 판정 첫 문장을 입력에 — AI 글이 판정과 어긋나지 않게 (아래 lead와 같은 함수 · 같은 입력)
               "lead": lead_sentence(focus_metrics if asked_now and focus_metrics else [m for m in rest if m["pos"] is not None][:1])
               or "(판정 없음 — 언급이 적음)"}
+        # v5 (12-01): 숫자 대신 코드가 고른 두 목록 (불만 30% 미만 / 이상)
+        sv["allowed_pros"], sv["must_cons"] = SP.criteria_lists(focus_metrics + rest[:4])
         w: SummaryWriteResult = get_llm().with_structured_output(SP.result_model(SP.current_tag())).invoke(
             sp.format_messages(**{k: v for k, v in sv.items() if k in sp.input_variables}))
-        focus_line, pros, cons, others, overall = w.focus, w.pros, w.cons, w.others, w.overall
+        if hasattr(w, "praise_reasons"):      # v5: 두 칸을 코드가 이음 · pros는 {criterion, reason}
+            praise_reasons, complaint_reasons = list(w.praise_reasons), list(w.complaint_reasons)
+            focus_line = SP.join_focus(praise_reasons, complaint_reasons)
+            pros_items = [i.model_dump() for i in w.pros]
+            pros = [i.reason for i in w.pros]            # 화면(확정 디자인)은 글 목록을 씀
+            cons, others, overall = w.cons, w.others, w.overall
+        else:
+            focus_line, pros, cons, others, overall = w.focus, w.pros, w.cons, w.others, w.overall
         summary_status = "ok"
     except _SkipSummary:
         focus_line, pros, cons, others, overall = "", [], [], "", ""
@@ -1215,6 +1225,8 @@ def summarize(
     if meta["recent_note"]:
         head_meta.append(f"⚠️ {meta['recent_note']}")
     lines = [f"## 📊 {meta['name']} 리뷰 요약", f"> {' · '.join(head_meta)}  \n> {condition}", ""]
+    if lead:      # 12-01: 코드 판정 문장은 그 기준 숫자 바로 위(맨 위) — AI 글보다 먼저
+        lines += [f"**{lead}**", ""]
     if focus_metrics and (asked_now or instant):
         for m in focus_metrics:
             lines.append(f"### {metric_text(m)}")
@@ -1239,11 +1251,7 @@ def summarize(
         lines += [f"- {c}" for c in cons] or ["- 눈에 띄는 단점은 적어요"]
         if others and focus_txt != "없음":
             lines.append(f"\n그 밖에: {others}")
-        if lead:
-            lines.append(f"\n> {lead}")
-        lines.append(f"{'' if lead else chr(10)}> 💬 {overall} · AI 작성")
-    if summary_status != "ok" and lead:      # AI 글이 없어도 코드 첫 문장은 냄
-        lines.append(f"\n> {lead}")
+        lines.append(f"\n> 💬 {overall} · AI 작성")
     tail = evidence.markdown_tail(ev, ev_labels)
     if tail:
         lines += ["", "### 🧾 근거 리뷰"] + tail
@@ -1263,6 +1271,7 @@ def summarize(
             "instant": {raw: {"cat": v["cat"], "reviews": v["res"]["reviews"], "judged_now": v["res"]["judged_now"],
                               "seconds": v["res"]["seconds"]} for raw, v in instant.items()},
             "focus_line": focus_line, "pros": pros, "cons": cons, "others": others, "overall": overall,
+            "praise_reasons": praise_reasons, "complaint_reasons": complaint_reasons, "pros_items": pros_items,   # v5 (12-01)
             "summary_status": summary_status,
             "lead": lead,      # 총평 첫 문장 (코드, AI 글 아님)
             "summary_prompt_ref": summary_prompt_ref,

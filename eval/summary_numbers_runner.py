@@ -187,12 +187,12 @@ def main():
             m = next((x for x in d.get("stats", []) if x.get("label") == c["crit"]), {})
             neg = m.get("neg_pct")
             fails, unsure = score(c, {**d, "pros": [pro_text(x)[1] for x in d.get("pros") or []]}, neg)   # 옛 채점 (기록용)
-            f2, w2, u2 = score_v2(c, d, neg)                                                                   # 채점 v2 (12-01 기준)
+            f2, w2, u2 = score_v2(c, {**d, "pros": d.get("pros_items") or d.get("pros")}, neg)                                                                   # 채점 v2 (12-01 기준)
             out.append({"id": c["id"], "band": c["band"], "run": k + 1, "칭찬%": m.get("pct"), "불만%": neg, "lead": d.get("lead"),
                         "focus": d.get("focus_line"), "pros": d.get("pros"), "cons": d.get("cons"), "overall": d.get("overall"),
                         "status": d.get("summary_status"), "prompt_ref": d.get("summary_prompt_ref"), "prompt_local": d.get("summary_prompt_local"), "fails": fails, "unsure": unsure,
                         "fails_v2": f2, "warns_v2": w2, "unsure_v2": u2,
-                        "praise_reasons": d.get("praise_reasons"), "complaint_reasons": d.get("complaint_reasons")})
+                        "pros_items": d.get("pros_items"), "praise_reasons": d.get("praise_reasons"), "complaint_reasons": d.get("complaint_reasons")})
             print(c["id"], k + 1, c["band"], "실패" if f2 else "통과", [f["규칙"][:1] + ":" + f["말"] for f in f2], flush=True)
     summ = {"runs": len(out), "fail_runs": sum(1 for o in out if o["fails"]),
             "qty": sum(1 for o in out for f in o["fails"] if f["규칙"] == "양 · 비교 표현"),

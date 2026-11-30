@@ -12,7 +12,7 @@ import os
 from langchain_core.prompts import ChatPromptTemplate
 
 NAME = "olyoung-summary-write"
-DEFAULT_TAG = "v4"
+DEFAULT_TAG = "v5"
 NEG_MUST = 30          # 불만이 이 % 이상인 기준은 아쉬운 점에 반드시 (설계 값)
 
 NUMBER_RULES = f"""- 아래 '기준별 칭찬 · 불만'은 코드가 센 숫자입니다. 이 숫자와 반대되는 말은 쓰지 않습니다
@@ -49,6 +49,60 @@ PROS_DESC_V4 = f"좋은 점 2~3개 (각 1문장, 리뷰에 나온 이유 · 상�
 CONS_DESC_V4 = "아쉬운 점 1~2개 (각 1문장, 리뷰에 나온 이유 · 상황). 양 · 비교 표현이나 줄여 말하기(약간 · 조금) 없이. 리뷰에 없으면 '눈에 띄는 단점은 적어요'"
 
 
+# v5 (12-01 사용자 결정 · 시니어 3명 안, 마지막 한 번): 하나로 정리한 글 (v1 덧붙인 규칙 · 금지 단어 목록 없음)
+#   - focus를 두 칸(praise_reasons · complaint_reasons)으로, 코드가 머리말을 붙여 잇고 빈 칸은 숨김
+#   - 숫자 · 판정(lead)은 입력에서 뺌: v4에서 숫자 · 판정 줄을 받으면 그걸 다시 '많아요 · 일부'로 옮겨 씀 (dev 34번)
+#     대신 코드가 숫자로 정한 두 목록만 줌 — 좋은 점에 쓸 수 있는 기준(불만 30% 미만) · 아쉬운 점에 꼭 넣을 기준(30% 이상)
+#   - pros는 {criterion, reason}, criterion은 첫 목록 안에서 (스키마 설명). 목록 밖 criterion은 채점으로만 봄
+V5_SYSTEM = """당신은 올리브영 실구매 리뷰로 선크림 한 제품을 정리하는 도우미입니다.
+판정(어느 쪽 리뷰가 더 많은지)과 숫자는 코드가 화면에 따로 씁니다. 당신은 리뷰에 적힌 이유와 상황만 옮깁니다.
+- 주어진 리뷰에 있는 내용만 씁니다. 리뷰에 없는 내용은 추측하지 않습니다
+- 모든 칸은 왜 그렇게 느꼈는지, 어떤 때 그랬는지를 씁니다 (~라서, ~할 때, ~한 피부에서)
+- 리뷰가 몇 개인지, 어느 쪽 리뷰가 더 많은지는 어느 칸에도 쓰지 않습니다
+- praise_reasons · complaint_reasons: 물은 기준에 대해서만. 그 기준을 칭찬한 리뷰가 든 이유, 불만인 리뷰가 든 이유를 각각 짧은 구로. 그쪽 리뷰가 없으면 빈 목록
+- pros: '좋은 점에 쓸 수 있는 기준'에 있는 기준만 고르고, 그 기준을 칭찬한 리뷰에 적힌 이유를 씁니다
+- cons: '아쉬운 점에 꼭 넣을 기준'은 모두 넣고, 그 기준의 불만 리뷰에 적힌 이유를 씁니다
+- 물은 기준이 "없음"이면 praise_reasons · complaint_reasons · others는 비웁니다
+- 친근한 존댓말 (~요 체)"""
+V5_HUMAN = """제품: {name}
+질문: {question}
+물은 기준: {focus}
+리뷰 조건: {condition}
+좋은 점에 쓸 수 있는 기준 (코드가 고름): {allowed_pros}
+아쉬운 점에 꼭 넣을 기준 (코드가 고름): {must_cons}
+
+리뷰:
+{reviews}"""
+PRAISE_DESC_V5 = "물은 기준을 칭찬한 리뷰에 적힌 이유 · 상황, 짧은 구 1~3개. 그쪽 리뷰가 없거나 물은 기준이 없으면 []"
+COMPLAINT_DESC_V5 = "물은 기준에 불만인 리뷰에 적힌 이유 · 상황, 짧은 구 1~3개. 그쪽 리뷰가 없거나 물은 기준이 없으면 []"
+PRO_CRIT_DESC_V5 = "'좋은 점에 쓸 수 있는 기준'에 있는 이름 하나를 그대로"
+PRO_REASON_DESC_V5 = "그 기준을 칭찬한 리뷰에 적힌 이유 · 상황 1문장"
+PROS_DESC_V5 = "좋은 점 2~3개. 기준은 '좋은 점에 쓸 수 있는 기준' 안에서만. 그 목록이 비었으면 []"
+CONS_DESC_V5 = "아쉬운 점 1~2개 (각 1문장, 불만 리뷰에 적힌 이유 · 상황). '아쉬운 점에 꼭 넣을 기준'은 모두 포함. 불만 리뷰가 없으면 '눈에 띄는 단점은 적어요'"
+
+
+def criteria_lists(metrics: list[dict]) -> tuple[str, str]:
+    """요약에 보이는 기준 → (좋은 점에 쓸 수 있는 기준, 아쉬운 점에 꼭 넣을 기준) 글 — 숫자 있는 기준만, 기준 NEG_MUST %"""
+    ok, must = [], []
+    for m in metrics:
+        if m.get("pct") is None:
+            continue
+        neg = m.get("neg_pct") if m.get("neg_pct") is not None else 100 - m["pct"]
+        (must if neg >= NEG_MUST else ok).append(m["label"])
+    ok, must = list(dict.fromkeys(ok)), list(dict.fromkeys(must))
+    return ", ".join(ok) or "(없음)", ", ".join(must) or "(없음)"
+
+
+def join_focus(praise: list[str], complaint: list[str]) -> str:
+    """두 칸 → 화면 · 답 글의 focus 줄 (코드가 머리말만 붙임, 빈 칸은 숨김)"""
+    parts = []
+    if [x for x in praise or [] if x.strip()]:
+        parts.append("칭찬한 이유: " + " · ".join(x.strip() for x in praise if x.strip()))
+    if [x for x in complaint or [] if x.strip()]:
+        parts.append("불만인 이유: " + " · ".join(x.strip() for x in complaint if x.strip()))
+    return " / ".join(parts)
+
+
 def result_model(version: str):
     """버전마다 구조화 출력 모델 (v3부터 focus 칸 설명이 다름 — v1 · v2는 graph/prompts.SummaryWriteResult 그대로)"""
     from pydantic import Field
@@ -60,6 +114,22 @@ def result_model(version: str):
         class SummaryWriteResultV3(SummaryWriteResult):
             focus: str = Field(default="", description=FOCUS_DESC_V3)
         return SummaryWriteResultV3
+
+    if version == "v5":
+        from pydantic import BaseModel
+
+        class ProItemV5(BaseModel):
+            criterion: str = Field(description=PRO_CRIT_DESC_V5)
+            reason: str = Field(description=PRO_REASON_DESC_V5)
+
+        class SummaryWriteResultV5(BaseModel):
+            praise_reasons: list[str] = Field(default_factory=list, description=PRAISE_DESC_V5)
+            complaint_reasons: list[str] = Field(default_factory=list, description=COMPLAINT_DESC_V5)
+            pros: list[ProItemV5] = Field(description=PROS_DESC_V5)
+            cons: list[str] = Field(description=CONS_DESC_V5)
+            others: str = Field(default="", description=SummaryWriteResult.model_fields["others"].description)
+            overall: str = Field(description="총평 1문장: 리뷰로 보아 어떤 피부 · 상황의 분께 맞는지")
+        return SummaryWriteResultV5
 
     class SummaryWriteResultV4(SummaryWriteResult):
         focus: str = Field(default="", description=FOCUS_DESC_V4)
@@ -78,13 +148,16 @@ def texts(version: str) -> tuple[str, str]:
         return SUMMARY_WRITE_SYSTEM + "\n" + NUMBER_RULES + "\n" + FOCUS_RULE, SUMMARY_WRITE_HUMAN + NUMBERS_HUMAN
     if version == "v4":
         return SUMMARY_WRITE_SYSTEM + "\n" + NUMBER_RULES + "\n" + V4_RULES, SUMMARY_WRITE_HUMAN + NUMBERS_HUMAN + LEAD_HUMAN
+    if version == "v5":
+        return V5_SYSTEM, V5_HUMAN
     raise KeyError(version)
 
 
 VERSION_NOTES = {"v1": "11-30까지 운영 글 (숫자 없음)",
                  "v2": "v1 + 기준별 칭찬 · 불만 숫자, 숫자와 반대되는 말 금지, 불만 30% 이상 기준은 아쉬운 점에 반드시 (11-30)",
                  "v3": "v2 + focus(물은 기준 문장)도 숫자와 같은 방향 · 불만 30% 이상이면 불만 먼저 · 반대 · 줄여 말하기 금지, focus 칸 설명도 (11-30)",
-                 "v4": "v2 + 판정(양 · 비교)은 코드 lead만, AI는 이유 · 상황만 (focus · pros · cons 양 표현 · 줄여 말하기 금지, 불만 30% 이상 기준은 좋은 점에 X), 코드 판정을 입력에, v3 형식 예 없음 (운영 기본, 12-01)"}
+                 "v4": "v2 + 판정(양 · 비교)은 코드 lead만, AI는 이유 · 상황만 (focus · pros · cons 양 표현 · 줄여 말하기 금지, 불만 30% 이상 기준은 좋은 점에 X), 코드 판정을 입력에, v3 형식 예 없음 (12-01)",
+                 "v5": "하나로 정리한 글: focus를 칭찬한 이유 · 불만인 이유 두 칸(코드가 이음), 숫자 · 판정은 입력에서 빼고 코드가 고른 두 목록(좋은 점에 쓸 수 있는 기준 · 아쉬운 점에 꼭 넣을 기준), pros = {criterion, reason}, 금지 단어 목록 대신 쓸 것(~라서 · ~할 때) (운영 기본, 12-01)"}
 
 
 def local(version: str) -> ChatPromptTemplate:
