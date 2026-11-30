@@ -27,6 +27,7 @@ class GraphState(MessagesState):
     need_quotes: NotRequired[list[str]]  # user_needs와 같은 순서의 근거 문구 (사용자 말 그대로)
     needs_carried: NotRequired[bool]  # 이번 질문에 기준이 없어 앞 기준을 이어 썼음 → 답변에서 밝힘
     other_needs: NotRequired[list[str]]
+    asked_terms: NotRequired[list[str]]     # 11-30: 이번 말에서 AI가 뽑은 물은 표현 그대로 (실행 기록용)
     last_results: NotRequired[dict]  # 가장 최근 결과 종류별 1개 {"recommend": {goods_nos, names, needs}, "compare": {...}, "summarize": {...}}
     turn: NotRequired[int]  # 사용자 질문 번호 (last_results의 기억 범위 판단)
     asked: NotRequired[list[str]]  # 이미 한 되묻기 종류 ("skin_type" | "ambiguous" | "compare_products") — 대화에서 종류별 1번

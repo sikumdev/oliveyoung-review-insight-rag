@@ -167,6 +167,7 @@ def main():
         s = score(c, t)
         out.append({"id": c["id"], "group": c["group"], "split": c["split"], "turns": c["turns"], "answer_key": c["answer"],
                     **s, "user_needs": t["values"].get("user_needs"), "other_needs": t["values"].get("other_needs"),
+                    "asked_terms": t["values"].get("asked_terms"),      # 11-30: AI가 뽑은 물은 표현 그대로
                     "skin": [t["values"].get("skin_type"), t["values"].get("skin_tone")], "ask": t.get("ask", ""),
                     "notices": (t["values"].get("tool_result") or {}).get("notices", []), "answer": (t.get("answer") or "")[:800]})
         if s["ending"] in ("summary", "compare") and len(l4) < 10:

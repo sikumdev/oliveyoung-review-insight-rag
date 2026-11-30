@@ -3,6 +3,7 @@ graph/prompts.py
 모든 LLM 프롬프트 템플릿 + Pydantic BaseModel 스키마
 """
 
+import os
 from typing import Literal
 from pydantic import BaseModel, Field
 
@@ -168,7 +169,7 @@ class StructuredCompareResult(BaseModel):
 
 # ── intake_node 프롬프트 ──────────────────────────────────────────────────────
 
-INTAKE_SYSTEM = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드바이저 챗봇입니다.
+INTAKE_SYSTEM_TEMPLATE = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드바이저 챗봇입니다.
 유저의 질문을 분석해서 아래 규칙에 따라 응답하세요.
 
 규칙:
@@ -226,7 +227,26 @@ INTAKE_SYSTEM = """당신은 올리브영 선크림 리뷰 기반 뷰티 어드�
     형식 예: "OO 없는 선크림" → ["OO 없는"], "XX 잘 되는 거 있어?" → ["XX 잘 되는"] (OO · XX는 7개 기준이 아닌 사용자 말 그대로)
     "선크림", 피부타입, 피부톤, 제품명은 기준이 아니므로 넣지 마세요
     없으면 빈 리스트 []
-""".replace("{synonyms}", prompt_synonyms())
+"""
+INTAKE_SYSTEM_V1 = INTAKE_SYSTEM_TEMPLATE.replace("{synonyms}", prompt_synonyms())
+
+# v2 (11-30 시험 문제 3 · 사용자 결정): 기준의 반대쪽(불만)을 물어도 그 기준 + 불만 쪽 표현 가족(리뷰 라벨에서 뽑음),
+#   '끼워 맞추지 마세요'는 7개 밖 범주와 헷갈릴 때만으로 좁힘 (넓게 막아 불만 쪽 질문까지 7개 밖으로 보내던 것)
+INTAKE_NEG_RULE = """    그 기준의 반대쪽(불만 쪽)을 물어도 그 기준입니다 (requested=true, quote는 그 말 그대로)
+      형식 예: "OO 바르면 얼굴이 버석해?" → 보습, "OO 쓰면 볼이 발그레해져?" → 자극없음"""
+INTAKE_NARROW = """    주의: 7개 밖 범주(향 · 톤업 · 눈시림 · 지속력 · 흡수 등)와 헷갈릴 때만 조심하세요. 그런 말을 7개에 끼워 맞추지 마세요."""
+_V1_REQ_LINE = "    애매하거나 언급 없으면 requested=false"
+_V1_STRICT_LINE = "    주의: 7개 중 하나에 명확히 해당할 때만 requested=true. 비슷해 보인다고 끼워 맞추지 마세요."
+INTAKE_SYSTEM_V2 = (INTAKE_SYSTEM_TEMPLATE
+                    .replace(_V1_REQ_LINE, _V1_REQ_LINE + "\n" + INTAKE_NEG_RULE)
+                    .replace(_V1_STRICT_LINE, INTAKE_NARROW)
+                    .replace("{synonyms}", prompt_synonyms(neg=True)))
+assert INTAKE_NEG_RULE in INTAKE_SYSTEM_V2 and INTAKE_NARROW in INTAKE_SYSTEM_V2
+INTAKE_PROMPT_VERSIONS = {"v1": INTAKE_SYSTEM_V1, "v2": INTAKE_SYSTEM_V2}
+INTAKE_PROMPT_NOTES = {"v1": "11-30까지 운영 글",
+                       "v2": "v1 + 불만 쪽을 물어도 그 기준(형식 예 2) · 불만 쪽 표현 가족 · 끼워 맞추기 주의는 7개 밖 범주와 헷갈릴 때만 (운영 기본, 11-30)"}
+INTAKE_PROMPT_TAG = os.environ.get("INTAKE_PROMPT_TAG", "v2")
+INTAKE_SYSTEM = INTAKE_PROMPT_VERSIONS[INTAKE_PROMPT_TAG]
 
 # 대화 이력은 메시지 객체로 직접 언패킹(*state["messages"][-6:])해서 전달
 # → 이 템플릿은 컨텍스트 정보(추천 제품, 선택 제품, 직전 유형)만 담당

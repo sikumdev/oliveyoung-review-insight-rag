@@ -35,6 +35,8 @@ class NeedDef:
     # 11-30 화면 결정: 칭찬 줄 · 불만 줄 이름표 (자연스러운 말, 설명과 같은 뜻)
     label_pos: str = ""
     label_neg: str = ""
+    # 11-30 시험 문제 3: 불만 쪽 표현 가족 — 리뷰 라벨에서 뽑음 (eval/mine_negative_words.py → stage_logs/negative_words.json)
+    neg_examples: str = ""
 
 
 # 기준 7개 (11-28 사용자 결정, _planning/sunscreen/10_기준-정의.md 2절) — 정의는 리뷰 쪽 판별 설명(data/relabel_v2.py DESC)과 같은 뜻
@@ -49,6 +51,7 @@ NEEDS: list[NeedDef] = [
         (r"촉촉", r"수분감", r"보습", r"안당기", r"당기지(도)?않", r"건조하지(도)?않", r"속당김(이)?없", r"(보습력?|촉촉함|수분감)" + _Q),
         button="보습 비교해줘",
         label_pos="촉촉해요", label_neg="건조해요",
+        neg_examples="건조해/건조함",
         bad=(("건조", r"건조"), ("당기", r"당기|당겨")),            # 설명 "건조하거나 당기지 않음"
     ),
     NeedDef(
@@ -59,6 +62,7 @@ NEEDS: list[NeedDef] = [
          r"(발림성|발림)" + _Q),
         button="발림성 비교해줘",
         label_pos="부드럽게 잘 발려요", label_neg="뻑뻑해요",
+        neg_examples="뻑뻑해",
         bad=(("뻑뻑", r"뻑뻑"), ("펴", r"안펴(지|져)|잘안펴")),       # 예시 "뻑뻑하지 않은", 설명 "잘 펴지는지"
     ),
     NeedDef(
@@ -70,6 +74,7 @@ NEEDS: list[NeedDef] = [
          r"여드름(이|도)?(안|없)", r"여드름(이)?나지(도)?않", r"(자극|순함)" + _Q),
         button="순함 비교해줘",
         label_pos="자극 없이 순해요", label_neg="자극이 있어요",
+        neg_examples="따가워/따끔/뒤집어져/트러블",
         bad=(("자극", r"자극"), ("따갑", r"따갑|따가"), ("트러블", r"트러블"), ("여드름", r"여드름")),   # 설명 "자극·따가움·트러블", 예시 "여드름 안 나는"
     ),
     NeedDef(
@@ -81,6 +86,7 @@ NEEDS: list[NeedDef] = [
          r"(쩍쩍|달라)붙지(도)?않", r"안달라붙", r"안쩍쩍", r"(산뜻함|끈적임|끈적거림)" + _Q),
         button="산뜻함 비교해줘",
         label_pos="가볍고 산뜻해요", label_neg="끈적이고 무거워요",
+        neg_examples="끈적/무거워",
         bad=(("끈적", r"끈적"), ("답답", r"답답")),                 # 설명 "끈적이지 않는", 예시 "답답하지 않은"
     ),
     NeedDef(
@@ -91,6 +97,7 @@ NEEDS: list[NeedDef] = [
          r"하얗게(도)?안뜨", r"(백탁)" + _Q),
         button="백탁 비교해줘",
         label_pos="백탁 없어요", label_neg="하얗게 떠요",
+        neg_examples="하얘져/하얗게 떠/백탁 있어",
         bad=(("백탁", r"백탁"), ("하얗게", r"하얗게(뜨|떠)")),       # 예시 "백탁 없는", 설명 "하얗게 뜨지 않음"
     ),
     NeedDef(
@@ -103,6 +110,7 @@ NEEDS: list[NeedDef] = [
          r"(밀림|화장밀림|화장궁합|들뜸)" + _Q),
         button="화장 궁합 비교해줘",
         label_pos="화장이 잘 먹어요", label_neg="밀리거나 들떠요",
+        neg_examples="밀려/뭉쳐/때처럼/끼임",
         bad=(("밀리", r"밀리|밀려"), ("뭉치", r"뭉치|뭉쳐"), ("들뜨", r"들뜨|들떠"), ("끼", r"끼어|끼여|껴")),   # 설명 "밀리거나 뭉치지 않고, 들뜨거나 끼지 않고"
     ),
     NeedDef(
@@ -114,6 +122,7 @@ NEEDS: list[NeedDef] = [
          r"(번들거림|유분)" + _Q),
         button="번들거림 비교해줘",
         label_pos="번들거리지 않아요", label_neg="번들거려요",
+        neg_examples="유분감/기름져/기름종이",
         bad=(("번들", r"번들"), ("유분", r"유분"), ("기름지", r"기름지|기름져")),   # 설명 "유분·피지로 번들거리지 않음", 예시 "기름지지 않은"
     ),
 ]
@@ -160,14 +169,16 @@ OTHER_BY_KEY = {o.key: o for o in OTHER}
 
 # ── 프롬프트용 문자열 ─────────────────────────────────────────────────────────
 
-def prompt_synonyms() -> str:
-    """INTAKE_SYSTEM의 동의어 예시 줄 (사전 ①과 같은 출처)"""
-    return "\n".join(f"      {n.examples} → {n.key}" for n in NEEDS)
+def prompt_synonyms(neg: bool = False) -> str:
+    """INTAKE_SYSTEM의 동의어 예시 줄 (사전 ①과 같은 출처). neg=True면 불만 쪽 표현도 (질문 해석 프롬프트 v2, 11-30)"""
+    return "\n".join(f"      {n.examples}" + (f" · 불만 쪽: {n.neg_examples}" if neg and n.neg_examples else "") + f" → {n.key}"
+                     for n in NEEDS)
 
 
 def prompt_field_description(key: str) -> str:
     n = NEEDS_BY_KEY[key]
-    return f"{n.description} (예: {n.examples.replace('/', ', ')})"
+    neg = f" · 불만 쪽 예: {n.neg_examples.replace('/', ', ')}" if n.neg_examples else ""     # 11-30: 불만 쪽을 물어도 이 기준
+    return f"{n.description} (예: {n.examples.replace('/', ', ')}{neg})"
 
 
 # ── 질문에서 표현 찾기 ────────────────────────────────────────────────────────

@@ -163,6 +163,7 @@ def intake_node(state: GraphState) -> dict:
     done(sid, "🧭", "추천 · 요약 · 비교에 해당하지 않아요" if query_type == "기타" else "조건 확인 · " + (" · ".join(cond) or "조건 없음"))
     return {
         **needs_state,
+        "asked_terms":        list(result.asked_terms or []),     # 11-30 실행 기록용
         "query_type":         query_type,
         "needs_skin_type":    needs_skin_type,
         "skin_type":          skin_type,

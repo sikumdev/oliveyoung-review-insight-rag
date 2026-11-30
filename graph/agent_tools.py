@@ -213,11 +213,15 @@ def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone
     # 11-30: 사용자 원문 구간으로 되돌린 뒤 같은 항목 두 번 → 하나 (워크플로 refine_needs와 같은 규칙)
     others = merge_same_items(restore_items(list(others) + moved, cur, names_now), cur)
     needs_state = carry_needs(state, cur, needs, quotes, others, "")
+    _msgs = [m for m in state.get("messages", []) if getattr(m, "type", "") == "human"]
+    _k = (getattr(_msgs[-1], "id", None) or _msgs[-1].content) if _msgs else ""
+    needs_state = {**needs_state, "asked_terms": _V1_ASKED.get(_k, [])}     # 11-30 실행 기록용
     return {"skin_type": skin_type, "skin_tone": skin_tone, "skin_type_note": note,
             "needs_state": needs_state, "rejected": rejected}
 
 
 _V1_CACHE: dict = {}
+_V1_ASKED: dict = {}
 
 
 def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
@@ -253,6 +257,7 @@ def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
     _V1_SKIN[key] = (_valid_skin_type(r.skin_type) or _match_skin_type(cur),
                      r.skin_tone if r.skin_tone in SKIN_TONE_MAP and _match_skin_tone(cur) else _match_skin_tone(cur))
     _V1_CACHE[key] = out
+    _V1_ASKED[key] = list(r.asked_terms or [])      # 11-30 실행 기록용
     return out
 
 

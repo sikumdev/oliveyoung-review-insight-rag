@@ -1,0 +1,391 @@
+{
+ "source": "reviews 표 7개 기준 라벨 열, SELECT content, {기준 열} FROM reviews",
+ "rule": "불만 리뷰 5건 이상 · lift 3 이상, lift × 건수 순",
+ "criteria": {
+  "보습": {
+   "label": "보습",
+   "neg_reviews_total": 216,
+   "all_reviews": 5999,
+   "top": [
+    {
+     "stem": "건조",
+     "neg_reviews": 170,
+     "all_reviews": 682,
+     "lift": 6.9
+    },
+    {
+     "stem": "건조해",
+     "neg_reviews": 55,
+     "all_reviews": 167,
+     "lift": 9.1
+    },
+    {
+     "stem": "건조하",
+     "neg_reviews": 60,
+     "all_reviews": 244,
+     "lift": 6.8
+    },
+    {
+     "stem": "건성",
+     "neg_reviews": 77,
+     "all_reviews": 480,
+     "lift": 4.5
+    },
+    {
+     "stem": "건조함",
+     "neg_reviews": 31,
+     "all_reviews": 134,
+     "lift": 6.4
+    },
+    {
+     "stem": "건조한",
+     "neg_reviews": 36,
+     "all_reviews": 182,
+     "lift": 5.5
+    },
+    {
+     "stem": "겨울",
+     "neg_reviews": 38,
+     "all_reviews": 203,
+     "lift": 5.2
+    },
+    {
+     "stem": "조금",
+     "neg_reviews": 43,
+     "all_reviews": 300,
+     "lift": 4.0
+    }
+   ]
+  },
+  "발림성": {
+   "label": "발림성",
+   "neg_reviews_total": 145,
+   "all_reviews": 5999,
+   "top": [
+    {
+     "stem": "뻑뻑",
+     "neg_reviews": 63,
+     "all_reviews": 269,
+     "lift": 9.7
+    },
+    {
+     "stem": "발리진",
+     "neg_reviews": 9,
+     "all_reviews": 9,
+     "lift": 41.4
+    },
+    {
+     "stem": "뻑뻑해",
+     "neg_reviews": 14,
+     "all_reviews": 24,
+     "lift": 24.1
+    },
+    {
+     "stem": "저렴했",
+     "neg_reviews": 8,
+     "all_reviews": 9,
+     "lift": 36.8
+    },
+    {
+     "stem": "눈안아",
+     "neg_reviews": 7,
+     "all_reviews": 7,
+     "lift": 41.4
+    },
+    {
+     "stem": "안아픈",
+     "neg_reviews": 7,
+     "all_reviews": 7,
+     "lift": 41.4
+    },
+    {
+     "stem": "썬기",
+     "neg_reviews": 7,
+     "all_reviews": 7,
+     "lift": 41.4
+    },
+    {
+     "stem": "썬기능",
+     "neg_reviews": 7,
+     "all_reviews": 7,
+     "lift": 41.4
+    }
+   ]
+  },
+  "자극없음": {
+   "label": "순함",
+   "neg_reviews_total": 91,
+   "all_reviews": 5999,
+   "top": [
+    {
+     "stem": "따가",
+     "neg_reviews": 20,
+     "all_reviews": 78,
+     "lift": 16.9
+    },
+    {
+     "stem": "뒤집",
+     "neg_reviews": 13,
+     "all_reviews": 60,
+     "lift": 14.3
+    },
+    {
+     "stem": "뒤집어",
+     "neg_reviews": 12,
+     "all_reviews": 54,
+     "lift": 14.6
+    },
+    {
+     "stem": "따가워",
+     "neg_reviews": 6,
+     "all_reviews": 16,
+     "lift": 24.7
+    },
+    {
+     "stem": "트러",
+     "neg_reviews": 28,
+     "all_reviews": 360,
+     "lift": 5.1
+    },
+    {
+     "stem": "트러블",
+     "neg_reviews": 28,
+     "all_reviews": 360,
+     "lift": 5.1
+    },
+    {
+     "stem": "따끔",
+     "neg_reviews": 6,
+     "all_reviews": 17,
+     "lift": 23.3
+    },
+    {
+     "stem": "민감",
+     "neg_reviews": 25,
+     "all_reviews": 440,
+     "lift": 3.7
+    }
+   ]
+  },
+  "산뜻함": {
+   "label": "산뜻함",
+   "neg_reviews_total": 65,
+   "all_reviews": 5999,
+   "top": [
+    {
+     "stem": "끈적",
+     "neg_reviews": 27,
+     "all_reviews": 597,
+     "lift": 4.2
+    },
+    {
+     "stem": "조금",
+     "neg_reviews": 16,
+     "all_reviews": 300,
+     "lift": 4.9
+    },
+    {
+     "stem": "무거",
+     "neg_reviews": 7,
+     "all_reviews": 65,
+     "lift": 9.9
+    },
+    {
+     "stem": "살짝",
+     "neg_reviews": 16,
+     "all_reviews": 354,
+     "lift": 4.2
+    },
+    {
+     "stem": "파우더",
+     "neg_reviews": 7,
+     "all_reviews": 88,
+     "lift": 7.3
+    },
+    {
+     "stem": "무겁",
+     "neg_reviews": 8,
+     "all_reviews": 130,
+     "lift": 5.7
+    },
+    {
+     "stem": "단독",
+     "neg_reviews": 6,
+     "all_reviews": 74,
+     "lift": 7.5
+    },
+    {
+     "stem": "그렇",
+     "neg_reviews": 9,
+     "all_reviews": 165,
+     "lift": 5.0
+    }
+   ]
+  },
+  "백탁없음": {
+   "label": "백탁 없음",
+   "neg_reviews_total": 181,
+   "all_reviews": 5999,
+   "top": [
+    {
+     "stem": "백탁",
+     "neg_reviews": 144,
+     "all_reviews": 1078,
+     "lift": 4.4
+    },
+    {
+     "stem": "무기",
+     "neg_reviews": 72,
+     "all_reviews": 572,
+     "lift": 4.2
+    },
+    {
+     "stem": "무기자",
+     "neg_reviews": 71,
+     "all_reviews": 560,
+     "lift": 4.2
+    },
+    {
+     "stem": "하얘",
+     "neg_reviews": 24,
+     "all_reviews": 77,
+     "lift": 10.3
+    },
+    {
+     "stem": "하얗게",
+     "neg_reviews": 28,
+     "all_reviews": 126,
+     "lift": 7.4
+    },
+    {
+     "stem": "하얘지",
+     "neg_reviews": 19,
+     "all_reviews": 61,
+     "lift": 10.3
+    },
+    {
+     "stem": "백탁있",
+     "neg_reviews": 10,
+     "all_reviews": 17,
+     "lift": 19.5
+    },
+    {
+     "stem": "하얗",
+     "neg_reviews": 28,
+     "all_reviews": 134,
+     "lift": 6.9
+    }
+   ]
+  },
+  "밀림없음": {
+   "label": "화장 궁합",
+   "neg_reviews_total": 138,
+   "all_reviews": 5999,
+   "top": [
+    {
+     "stem": "밀려",
+     "neg_reviews": 30,
+     "all_reviews": 55,
+     "lift": 23.7
+    },
+    {
+     "stem": "뭉치",
+     "neg_reviews": 25,
+     "all_reviews": 62,
+     "lift": 17.5
+    },
+    {
+     "stem": "때처",
+     "neg_reviews": 19,
+     "all_reviews": 38,
+     "lift": 21.7
+    },
+    {
+     "stem": "때처럼",
+     "neg_reviews": 18,
+     "all_reviews": 37,
+     "lift": 21.1
+    },
+    {
+     "stem": "뭉쳐",
+     "neg_reviews": 10,
+     "all_reviews": 13,
+     "lift": 33.4
+    },
+    {
+     "stem": "밀어",
+     "neg_reviews": 9,
+     "all_reviews": 12,
+     "lift": 32.6
+    },
+    {
+     "stem": "끼임",
+     "neg_reviews": 13,
+     "all_reviews": 35,
+     "lift": 16.1
+    },
+    {
+     "stem": "밀리",
+     "neg_reviews": 34,
+     "all_reviews": 335,
+     "lift": 4.4
+    }
+   ]
+  },
+  "번들거림없음": {
+   "label": "번들거림 없음",
+   "neg_reviews_total": 194,
+   "all_reviews": 5999,
+   "top": [
+    {
+     "stem": "유분",
+     "neg_reviews": 105,
+     "all_reviews": 385,
+     "lift": 8.4
+    },
+    {
+     "stem": "기름",
+     "neg_reviews": 82,
+     "all_reviews": 261,
+     "lift": 9.7
+    },
+    {
+     "stem": "기름져",
+     "neg_reviews": 18,
+     "all_reviews": 22,
+     "lift": 25.3
+    },
+    {
+     "stem": "기름종",
+     "neg_reviews": 15,
+     "all_reviews": 18,
+     "lift": 25.8
+    },
+    {
+     "stem": "유분감",
+     "neg_reviews": 35,
+     "all_reviews": 110,
+     "lift": 9.8
+    },
+    {
+     "stem": "지성",
+     "neg_reviews": 58,
+     "all_reviews": 331,
+     "lift": 5.4
+    },
+    {
+     "stem": "파우더",
+     "neg_reviews": 28,
+     "all_reviews": 88,
+     "lift": 9.8
+    },
+    {
+     "stem": "올라",
+     "neg_reviews": 52,
+     "all_reviews": 331,
+     "lift": 4.9
+    }
+   ]
+  }
+ }
+}
