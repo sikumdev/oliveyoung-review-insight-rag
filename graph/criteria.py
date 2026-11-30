@@ -81,12 +81,12 @@ def auto_exclude(words: list[str], name: str, exclude: list[str], raw: str = "")
 
 
 def check_labels(pos: str, neg: str) -> tuple[str, str]:
-    """AI가 만든 칭찬 줄 · 불만 줄 이름표 검사 (11-30): 한국어 · 12자 이하 · 숫자 없음 · 서로 다름. 하나라도 어기면 ('', '')
+    """AI가 만든 칭찬 줄 · 불만 줄 이름표 검사 (11-30): 한국어 · 12자 이하 · 숫자 · 영어 없음 · '요'로 끝남 · 서로 다름. 하나라도 어기면 ('', '')
     → 화면은 기준 이름에서 만드는 일반 규칙으로"""
     def ok(x: str) -> bool:
         x = (x or "").strip()
         return bool(x) and len(x) <= 12 and not re.search(r"\d", x) and bool(re.search(r"[가-힣]", x)) \
-            and not re.search(r"[A-Za-z]", x)
+            and not re.search(r"[A-Za-z]", x) and x.endswith("요")      # 11-30 사용자 결정: 해요체('…요'로 끝남)
     pos, neg = (pos or "").strip(), (neg or "").strip()
     return (pos, neg) if ok(pos) and ok(neg) and pos != neg else ("", "")
 

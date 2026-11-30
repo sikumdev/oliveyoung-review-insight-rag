@@ -1,0 +1,16 @@
+{
+ "name": "fill_ai_labels_refill",
+ "script": "eval/fill_ai_labels.py",
+ "args": [
+  "--failing"
+ ],
+ "usd": 0.00582,
+ "per_model": {
+  "gpt-4o-2024-08-06": {
+   "input": 1941,
+   "output": 97,
+   "usd": 0.00582
+  }
+ },
+ "error": null
+}

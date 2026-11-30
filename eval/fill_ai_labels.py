@@ -40,6 +40,10 @@ def main():
     C.ensure_table()
     before = snap()
     rows = C.load_all()
+    # --failing: 지금 이름표가 검사(check_labels)를 통과하지 못하는 행만 다시 채움 (11-30 해요체 검사 추가 뒤)
+    refill = "--failing" in sys.argv
+    if refill:
+        rows = [d for d in rows if (d.get("label_pos") or d.get("label_neg")) and C.check_labels(d["label_pos"], d["label_neg"]) == ("", "")]
     out = []
     for d in rows:
         msg = [{"role": "system", "content": "선크림 리뷰 챗봇 화면의 칭찬 줄 · 불만 줄 이름표를 만드세요. 기준 정의를 보고, 칭찬 쪽은 사용자가 바라는 쪽입니다."},
@@ -50,7 +54,7 @@ def main():
         conn = C._conn()
         try:
             with conn.cursor() as cur:
-                if lp:
+                if lp or refill:      # 다시 채울 때 검사에 떨어지면 빈 값 → 화면은 일반 규칙 (옛 이름표를 남기지 않음)
                     cur.execute(f"UPDATE {C.TABLE} SET label_pos=%s, label_neg=%s WHERE key=%s AND NOT retired", (lp, ln, d["key"]))
             conn.commit()
         finally:
@@ -61,7 +65,7 @@ def main():
     changed = [(b, a) for b, a in zip(before, after) if b != a]
     other_cols_same = all(b["version"] == a["version"] and b["retired"] == a["retired"] and b["name"] == a["name"] for b, a in zip(before, after))
     json.dump({"rows": out, "before": before, "after": after, "changed_rows": len(changed), "version_retired_name_same": other_cols_same},
-              open("eval/stage_logs/fill_ai_labels.json", "w"), ensure_ascii=False, indent=1, default=str)
+              open("eval/stage_logs/fill_ai_labels" + ("_refill" if refill else "") + ".json", "w"), ensure_ascii=False, indent=1, default=str)
     print("바뀐 행", len(changed), "· 버전 · 지움 · 이름 그대로", other_cols_same)
 
 
