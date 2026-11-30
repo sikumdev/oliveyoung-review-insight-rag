@@ -81,6 +81,43 @@ def _log_rejected(rejected: list[dict]):
         _LOG.info("rejected %s", json.dumps(r, ensure_ascii=False))
 
 
+FIT_TAILS = ("비교해줘", "비교", "어때요", "어때", "있어요", "있어", "좋아", "돼요", "돼", "는", "은", "이", "가", "을", "를", "도")
+
+
+def other_candidate(n: dict, cur: str) -> str:
+    """
+    에이전트가 needs로 넘긴 {기준, 근거} 하나 → 7개 밖 기준 후보 (사용자 표현) 또는 ""
+      - 기준이 7개가 아니면: 그 기준 이름이 사용자 말에 있으면 그 이름, 아니면 근거 문구의 핵심어
+      - 기준이 7개인데 근거 문구에 그 기준의 사전 ① 표현이 하나도 없으면(끼워 맞추기, 예: 밀림없음 ← "커버력 비교"):
+        근거 문구의 핵심어
+      핵심어가 사용자 말에 없거나, 사전 ① · ②로 이미 다뤄지는 말이면 ""
+    """
+    from graph.needs_lexicon import find_hits, NEEDS_BY_KEY
+    said = compact(cur)
+    need, quote = n.get("기준") or "", n.get("근거") or ""
+    if need in NEEDS_BY_KEY:
+        if any(h.kind == "need" and h.key == need for h in find_hits(quote)):
+            return ""          # 근거에 그 기준 표현이 있음 → 끼워 맞추기 아님 (v1이 다르게 본 것뿐)
+        src = quote
+    else:
+        src = need if compact(need) and compact(need) in said else quote
+    toks = [t for t in src.split() if compact(t)]
+    if not toks:
+        return ""
+    core = toks[0]
+    for t in FIT_TAILS:
+        if compact(core).endswith(t) and len(compact(core)) > len(t):
+            core = compact(core)[: -len(t)]
+            break
+    core = compact(core)
+    if len(core) < 1 or core not in said or any(h.kind == "need" for h in find_hits(core)):
+        return ""
+    from graph.criteria import _seven_words
+    if any(core == w or core in w or (len(w) >= 2 and w in core) for w in _seven_words()):
+        return ""          # 7개 기준의 검색 단어와 겹침 (예: '백탁') → 새 기준으로 옮기지 않음
+    return core
+
+
 def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone_arg) -> dict:
     """
     쓰기 전 검사 ① — 반환: {skin_type, skin_tone, skin_type_note, needs_state, rejected}
@@ -139,10 +176,18 @@ def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone
         rejected = [r for r in rejected if not (r["필드"] == "skin_type" and r.get("값") == st1)]
     if tn1 and (not skin_tone_arg or any(r["필드"] == "skin_tone" for r in rejected)):
         skin_tone = tn1
+    moved = []
     for n in (needs_arg or []):
         if n.get("기준") not in needs:
-            rejected.append({"필드": "needs", "기준": n.get("기준"), "근거": n.get("근거"),
-                             "이유": "질문에서 확인되지 않은 기준 (v1 판별 기준)"})
+            why = "질문에서 확인되지 않은 기준 (v1 판별 기준)"
+            cand = other_candidate(n, cur)
+            if cand and cand not in others and cand not in moved:
+                # 11-30: 에이전트가 7개가 아닌 기준을 needs로 넘겼거나, 7개 기준에 끼워 맞췄음(근거에 그 기준의 사전 ① 표현이 없음)
+                #   → 근거가 사용자 말에 있으면 7개 밖 기준(other_needs)으로 옮김 (버려져 기본 요약으로 가던 것 — 5단계 확인)
+                moved.append(cand)
+                why += f" → 7개 밖 기준 '{cand}'로 옮김"
+            rejected.append({"필드": "needs", "기준": n.get("기준"), "근거": n.get("근거"), "이유": why})
+    others = list(others) + moved
     needs_state = carry_needs(state, cur, needs, quotes, others, "")
     return {"skin_type": skin_type, "skin_tone": skin_tone, "skin_type_note": note,
             "needs_state": needs_state, "rejected": rejected}

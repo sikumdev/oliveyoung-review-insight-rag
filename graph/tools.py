@@ -654,7 +654,7 @@ def compare(
         extra_judgments = {}
         oc = outside_criteria(other_needs, goods_nos, question, build_unknown)
         instant_notes += oc["notices"]
-        instant_notes += [f"{josa(o, '은/는', True)} 처음 보는 기준이라 이번에는 세지 않았어요." for o in oc["pending"]]
+        instant_notes += [f"{josa(o, '은/는', True)} 아직 세지 못했어요 (처음 보는 기준이에요)." for o in oc["pending"]]
         needs = needs + [n for n in oc["to_needs"] if n not in needs]
         pending_criteria = oc["pending"]
         for raw, v in oc["items"].items():
@@ -1061,7 +1061,7 @@ def summarize(
         if not m.get("instant") and asked_now:
             notices.append(f"{josa(m['label'], '은/는', True)} 미리 센 숫자예요 (언급 리뷰 {m['mention']:,}건).")
     notices += oc["notices"]
-    notices += [f"{josa(o, '은/는', True)} 처음 보는 기준이라 이번에는 세지 않았어요." for o in oc["pending"]]
+    notices += [f"{josa(o, '은/는', True)} 아직 세지 못했어요 (처음 보는 기준이에요)." for o in oc["pending"]]
     if skin_type_note:
         notices.append(skin_type_note)
     if needs and not asked_now:

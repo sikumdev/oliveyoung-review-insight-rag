@@ -216,6 +216,21 @@ def main():
           st and st[0]["pos"] is not None and st[0]["ai"] and any("지금 판별한 숫자" in n and "AI가 정한 기준" in n for n in out["notices"]),
           {"stat": {k: st[0][k] for k in ("label", "pct", "mention")} if st else None, "notice": out["notices"][:1]})
 
+    # 6-b. 물은 기준이 아무 말 없이 빠지지 않음: 처음 보는 기준을 만들지 않고 계산하면 "아직 세지 못했어요"
+    out = tools.summarize(g, other_needs=["완전처음시험"], question="유이크 완전처음시험 어때?", build_unknown=False)
+    check("처음 보는 기준을 못 세면 안내: '아직 세지 못했어요'", any("아직 세지 못했어요" in n for n in out["notices"]), out["notices"][:2])
+
+    # 7-a. 에이전트 needs 인자: 7개가 아닌 기준 · 끼워 맞추기 → 7개 밖 기준 후보로 옮김 (11-30, 5단계 확인)
+    from graph.agent_tools import other_candidate
+    oc_cases = {("커버력", "커버력이 좋다", "체이싱래빗 커버력 어때?"): "커버력",
+                ("밀림없음", "커버력 비교", "넘버즈인 3번이랑 체이싱래빗 커버력 비교해줘"): "커버력",   # 끼워 맞추기
+                ("백탁없음", "백탁", "닥터지 백탁 어때"): "",                                          # 7개 검색 단어 → 옮기지 않음
+                ("산뜻함", "가볍게", "가볍게 발리는 거"): "",                                          # 근거에 그 기준 표현 있음
+                ("다크닝", "다크닝", "유이크 어때?"): ""}                                              # 사용자 말에 없음
+    got = {k: other_candidate({"기준": k[0], "근거": k[1]}, k[2]) for k in oc_cases}
+    check("에이전트 needs → 7개 밖 후보 옮기기 · 끼워 맞추기 막기 (5경우)", all(got[k] == v for k, v in oc_cases.items()),
+          {f"{k[0]}←{k[1]}": v for k, v in got.items()})
+
     # 7. 에이전트: 처음 보는 기준이면 계산 전에 알림 (한 턴에 한 번)
     from graph import agent_tools as A
     cond = {"needs_state": {"other_needs": ["완전처음시험", "향"], "needs_carried": False}}
