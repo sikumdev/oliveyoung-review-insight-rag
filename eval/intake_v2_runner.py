@@ -19,7 +19,8 @@ sys.path.insert(0, ".")
 from langgraph.checkpoint.memory import MemorySaver  # noqa: E402
 from eval.graph_runner import run_turns  # noqa: E402
 
-CASES = "eval/intake_cases_v2.json"     # --cases로 바꿀 수 있음 (heldout_phrasing.json · heldout_agent_compare.json)
+CASES = "eval/intake_cases_v2.json"
+BUILD_SKIPPED: list = []     # --no-build로 막은 기준 만들기 (문항별로 기록)     # --cases로 바꿀 수 있음 (heldout_phrasing.json · heldout_agent_compare.json)
 
 
 def ending_of(t: dict) -> str:
@@ -156,7 +157,14 @@ def main():
     ap.add_argument("--only", default="")
     ap.add_argument("--out", default="")
     ap.add_argument("--cases", default=CASES)
+    ap.add_argument("--no-build", action="store_true", help="기준 만들기를 막음 (운영 DB 저장 · LLM 없음, 그 문항은 건너뜀으로 기록)")
     args = ap.parse_args()
+    if args.no_build:      # 11-30 사용자: 확인 실행에서 기준 만들기가 생기면 저장하지 않고 건너뜀
+        from graph import criteria_builder as _B
+        def _stub(raw, question="", products=None):
+            BUILD_SKIPPED.append(raw)
+            return {"status": "failed", "raw": raw, "name": raw, "skipped_by_test": True}
+        _B.build = _stub
     cases = json.load(open(args.cases))["cases"]
     for c in cases:                      # 한 턴 문항(q)도 같은 꼴로
         c.setdefault("turns", [c["q"]] if "q" in c else [])
@@ -174,11 +182,13 @@ def main():
     out, l4 = [], []
     t0 = time.time()
     for c in cases:
+        n_skip = len(BUILD_SKIPPED)
         t = run_turns(g, c["turns"])[-1]
         s = score(c, t)
         out.append({"id": c["id"], "group": c["group"], "split": c["split"], "turns": c["turns"], "answer_key": c["answer"],
                     **s, "user_needs": t["values"].get("user_needs"), "other_needs": t["values"].get("other_needs"),
                     "asked_terms": t["values"].get("asked_terms"),      # 11-30: AI가 뽑은 물은 표현 그대로
+                    "build_skipped": BUILD_SKIPPED[n_skip:],
                     "skin": [t["values"].get("skin_type"), t["values"].get("skin_tone")], "ask": t.get("ask", ""),
                     "notices": (t["values"].get("tool_result") or {}).get("notices", []), "answer": (t.get("answer") or "")[:800]})
         if s["ending"] in ("summary", "compare") and len(l4) < 10:

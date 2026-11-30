@@ -1,0 +1,20 @@
+{
+ "name": "chk_B2",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "agent",
+  "--cases",
+  "eval/heldout_phrasing.json",
+  "--no-build"
+ ],
+ "usd": 0.08523,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 527402,
+   "output": 10203,
+   "usd": 0.08523
+  }
+ },
+ "error": null
+}

@@ -1,0 +1,14 @@
+{
+ "name": "chk_C",
+ "script": "eval/check_summary_vs_numbers.py",
+ "args": [],
+ "usd": 0.00198,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 10361,
+   "output": 710,
+   "usd": 0.00198
+  }
+ },
+ "error": null
+}

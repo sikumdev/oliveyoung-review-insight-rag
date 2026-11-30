@@ -1,0 +1,22 @@
+{
+ "name": "chk_B3_workflow",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "workflow",
+  "--only",
+  "S04,S07,T05,C07",
+  "--no-build",
+  "--out",
+  "eval/stage_logs/chk_B3_workflow.json"
+ ],
+ "usd": 0.01279,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 79720,
+   "output": 1379,
+   "usd": 0.01279
+  }
+ },
+ "error": null
+}

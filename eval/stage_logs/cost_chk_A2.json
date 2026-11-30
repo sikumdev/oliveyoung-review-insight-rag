@@ -1,0 +1,22 @@
+{
+ "name": "chk_A2",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "agent",
+  "--only",
+  "C01,C02,C04,C05,C07,C08,C10,C11,C13,C14,C15,C03,A01,A02,A04,A05,T02",
+  "--no-build",
+  "--out",
+  "eval/stage_logs/chk_A2_agent.json"
+ ],
+ "usd": 0.07001,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 436311,
+   "output": 7611,
+   "usd": 0.07001
+  }
+ },
+ "error": null
+}
