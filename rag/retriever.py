@@ -152,7 +152,7 @@ _SKIN_WEIGHTS_DEFAULT = {
 
 def load_skin_type_weights() -> dict:
     """
-    DB skin_type_weights 테이블 로드 후 캐싱 (한 행 = 피부타입 1개, 기준 8개 컬럼)
+    DB skin_type_weights 테이블 로드 후 캐싱 (한 행 = 피부타입 1개, 예전 기준 8개 컬럼 — 추천을 뺀 11-28 뒤로 쓰지 않음)
     반환: {피부타입: {"{기준}_pos": 가중치}}
     수집한 5개 피부타입 + "전체"(리뷰 전체, 피부타입 없을 때 내부 대체값)
     복합건성·복합지성은 calculate_weights가 복합성으로 대체
@@ -418,9 +418,9 @@ def rank_products(
 
     - 가중치: 원하는 기준 0.85 + 기본 가중치 0.15 (calculate_weights)
       기본 가중치는 "전체" 사용자 행을 쓴다 → 순위는 피부타입과 무관 (고정 규칙: 순위는 전체 사용자 기준)
-      원하는 기준이 없으면 "전체" 기본 가중치만 = 8개 기준 전체 점수
+      원하는 기준이 없으면 "전체" 기본 가중치만 = 기준 전체 점수 (추천 — 11-28에 뺌, 기준은 7개)
     - 값: 보정 긍정률의 기준별 z (_aspect_scores)
-    - extra_z: 8개 밖 기준을 즉석 판별한 z ({기준: {goods_no: z}}, 10단계). 원하는 기준과 같은 비중으로 더함
+    - extra_z: 7개 밖 기준을 즉석 판별한 z ({기준: {goods_no: z}}, 10단계). 원하는 기준과 같은 비중으로 더함
     - 정렬: 기준 점수 내림차순. 차이가 TIE_GAP 미만일 때만 평점·리뷰 수(trust)로
     빼는 것 (근거 없는 보정): 주 사용 피부타입 +0.05, 피부톤 리뷰 수 0.4 블렌딩, 이미 추천한 제품 ×0.5
     """
@@ -431,7 +431,7 @@ def rank_products(
     extra_z = extra_z or {}
     n_explicit = len(user_needs) + len(extra_z)
     if n_explicit:
-        # 원하는 기준(8개 안 + 8개 밖)을 같은 비중으로 0.85, 전체 기본 가중치 0.15
+        # 원하는 기준(7개 안 + 7개 밖)을 같은 비중으로 0.85, 전체 기본 가중치 0.15
         base = calculate_weights([], "", load_skin_type_weights())
         weights = {k: v * 0.15 for k, v in base.items()}
         each = 0.85 / n_explicit

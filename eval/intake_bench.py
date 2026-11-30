@@ -9,7 +9,7 @@ intake 전용 eval: 질문 → user_needs(기준 7개) · other_needs(7개 밖) 
     python eval/intake_bench.py --path agent    # 에이전트 경로 (7단계): state에 최종 저장된 조건
 
 정답 파일: eval/intake_cases.json
-    group: out(8개 밖) · mix(섞인 질문) · para(돌려 말한 표현) · rec/edge(run_eval 추천 문항)
+    group: out(7개 밖) · mix(섞인 질문) · para(돌려 말한 표현) · rec/edge(run_eval 추천 문항)
            · scope(범위 밖 질문) · carry(앞 기준을 이어 쓰는 2턴 질문)
     user_needs: 정답 기준 집합 / other: 7개 밖 기준이 있어야 하는지 (null = 채점 안 함)
     query_type: 정답 질문 유형 (null = 채점 안 함)

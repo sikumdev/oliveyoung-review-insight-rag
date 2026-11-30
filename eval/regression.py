@@ -13,7 +13,7 @@ eval/regression.py
   비교: 판정 단어가 3단계 중 하나 / 2번 실행해 기준 줄 · 판정 동일
   요약: retrieved_docs의 goods_no가 1종류 / 조건 안내
   되묻기: 같은 종류를 두 번 묻지 않음
-  모호한 이름 → 되묻기 / 없는 제품 → 안내 / 8개 밖 기준 → 안내
+  모호한 이름 → 되묻기 / 없는 제품 → 안내 / 7개 밖 기준 → 안내
   범위 밖 4개 → 안내 문구 · 검색 0회 / 범위 안 질문이 기타로 새지 않음
   멀티턴: 피부타입 유지 · 직전 기준 유지 · 이미 추천한 것 제외 · 최근 추천 지칭 · 이어 쓴 기준 밝힘 · 기준 비움 · 오래된 지칭은 되물음
 """
@@ -79,7 +79,7 @@ def chk_recommend(turns, *, twice=None, skin=None, notice=None):
         ok = False; why.append(f"답변 순서≠도구 순서 ({len(titles)}개)")
     from rag.retriever import rank_products, load_product_stats
     extra = None
-    if d.get("instant"):   # 8개 밖 기준을 즉석 판별해 점수에 넣은 경우 (10단계): 같은 z로 코드 순위를 다시 계산
+    if d.get("instant"):   # 7개 밖 기준을 즉석 판별해 점수에 넣은 경우 (10단계): 같은 z로 코드 순위를 다시 계산
         from rag.instant import judge, z_scores
         extra = {raw: z_scores(judge(v["cat"], list(load_product_stats()))["per_goods"]) for raw, v in d["instant"].items()}
     code_rank = [g for g, _ in rank_products(d.get("needs", []), extra_z=extra)]
@@ -167,7 +167,7 @@ CASES = [
     ("R06", "추천 질문 → '지성'", ["촉촉한 선크림 추천해줘", "지성"], "norec", {}),
     ("R07", "추천 질문 → '몰라요' → 다른 거 추천", ["촉촉한 선크림 추천해줘", "몰라요", "다른 거 추천해줘"], "norec", {}),
     ("R08", "추천 질문 → 묘사형 답", ["촉촉한 선크림 추천해줘", "건조하고 잘 당겨요"], "norec", {}),
-    ("R09", "추천 질문(8개 밖 기준 '향 없는') → 안내", ["지성인데 향 없는 선크림 추천해줘"], "norec", {}),
+    ("R09", "추천 질문(7개 밖 기준 '향 없는') → 안내", ["지성인데 향 없는 선크림 추천해줘"], "norec", {}),
     ("R10", "비교 · 백탁", ["닥터지랑 라운드랩 자작나무 수분 선크림 백탁 비교해줘"], "cmp2", {"need_row": "백탁 없음"}),
     ("R11", "비교 · 기준 없음", ["구달이랑 닥터지 비교해줘"], "cmp2", {}),
     # 11-28 기준 7개: 발림성은 리뷰 판별 기준이 됨 (공식 점수 판정 경로를 뺌) → 발림성 줄이 리뷰 집계로 나오는지

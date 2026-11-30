@@ -87,7 +87,7 @@ intake ──(LLM, structured output: query_type · 제품 · 피부타입 · �
 ```
 crawling.py ──► oliveyoung_sunscreen_reviews.json   (선크림 30종 × 최대 250건 수집 → 중복 제거 후 5,999건)
       │
-analyze_aspects.py ──(LLM 분류)──► review_aspects.json      리뷰별 8개 속성 positive/negative/none
+analyze_aspects.py ──(LLM 분류)──► review_aspects.json      리뷰별 8개 속성 positive/negative/none (예전 파이프라인 — 11-28부터 기준 7개, data/relabel_v2.py · switch_labels_v2.py)
                                  ► product_stats.json       제품별 속성 집계
                                  ► skin_type_weights.json   피부타입별 속성 가중치
       │

@@ -1,6 +1,6 @@
 """
 rag/instant.py
-8개 밖 기준 즉석 판별 (10단계)
+7개 밖 기준 즉석 판별 (10단계 · 11-28부터 기준 7개 · 11-30부터 AI가 만든 기준도 같은 길)
 
 대상: other_needs 중 리뷰로 판별할 수 있는 기준 (표현 사전 ②의 judgeable: 흡수 · 피지/유분 · 향 · 톤업)
       가격 · 자차 종류처럼 제품 정보인 조건은 판별하지 않음 ("지원하지 않는 조건")
@@ -303,7 +303,7 @@ def smoothed(per_goods: dict) -> dict[str, dict]:
 
 
 def z_scores(per_goods: dict) -> dict[str, float]:
-    """추천 점수에 더할 기준별 z (8개 기준과 같은 방식). 판정하지 않는 제품은 0 (평균)"""
+    """추천 점수에 더할 기준별 z (기준 7개와 같은 방식, 추천은 11-28에 뺌). 판정하지 않는 제품은 0 (평균)"""
     import statistics
     rates = smoothed(per_goods)
     if len(rates) < 2:
