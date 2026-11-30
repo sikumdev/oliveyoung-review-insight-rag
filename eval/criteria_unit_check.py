@@ -300,9 +300,18 @@ def main():
     # 6-f. (11-30) 재사용 규칙: v8 만들기 프롬프트 = 뜻 · 방향이 모두 같을 때만 same_as
     from graph import criteria_prompts as CP
     v8 = CP.texts("v8")[CP.DRAFT_NAME][0]
-    check("v8 만들기 프롬프트: 반대 방향이면 재사용하지 않는 규칙 · 운영 기본 v8",
-          CP.SAME_AS_V8 in v8 and CP.SAME_AS_OLD not in v8 and CP.DEFAULT_TAG == "v8"
-          and CP.texts("v8")[CP.FIX_NAME] == CP.texts("v6")[CP.FIX_NAME])
+    v9 = CP.texts("v9")[CP.DRAFT_NAME][0]
+    check("v8 · v9 만들기 프롬프트: 반대 방향(v8) · 대상과 느끼는 때가 다르면(v9) 재사용하지 않는 규칙 · 운영 기본 v9",
+          CP.SAME_AS_V8 in v8 and CP.SAME_AS_OLD not in v8 and CP.SAME_AS_V9 in v9 and CP.DEFAULT_TAG == "v9"
+          and CP.texts("v8")[CP.FIX_NAME] == CP.texts("v6")[CP.FIX_NAME] == CP.texts("v9")[CP.FIX_NAME])
+    # v9 규칙 예시가 시험 질문과 6글자 이상 겹치지 않음 (아래 ov6과 같은 기준을 여기서 따로)
+    _qs = [t for c in json.load(open("eval/intake_cases.json")) for t in c["turns"]]
+    for f in ("eval/criteria_cases.json", "eval/heldout_cases.json", "eval/heldout_cases_v2.json", "eval/heldout_cases_v3_moisture.json"):
+        _qs += [c["q"] for c in json.load(open(f))["cases"]]
+    _qs = [q.replace(" ", "") for q in _qs]
+    _r = CP.SAME_AS_V9.replace(CP.SAME_AS_V8, "").replace(" ", "")
+    _ov = sorted({_r[k:k + 6] for k in range(len(_r) - 5) if any(_r[k:k + 6] in q for q in _qs)})
+    check("v9 규칙 글이 시험 질문과 6글자 이상 겹치지 않음", not _ov, _ov)
 
     # 6-g. (11-30) 질문 해석 프롬프트의 예시 표현이 시험 문항과 같지 않음 (따옴표 안 예시 · 공백 무시)
     import re as _re
