@@ -29,7 +29,7 @@ from langgraph.types import Command
 from pydantic import BaseModel, Field
 
 from graph import tools as T
-from graph.memory import MEMORY_TURNS, recent_turns, resolve_references, user_texts
+from graph.memory import is_system_note, user_key, MEMORY_TURNS, recent_turns, resolve_references, user_texts
 from graph.needs import carry_needs, check_need_claims, refine_needs, compact
 from graph.needs_lexicon import NEEDS_BY_KEY
 
@@ -59,8 +59,7 @@ def _texts(state: dict) -> list[str]:
 def _current_text(state: dict) -> str:
     """이번 사용자 말 (시스템 되돌림 메시지는 건너뜀)"""
     for m in reversed(state.get("messages", [])):
-        if getattr(m, "type", "") == "human" and getattr(m, "id", "") != "nudge" \
-                and not str(m.content).startswith("(시스템)"):
+        if getattr(m, "type", "") == "human" and not is_system_note(m):
             return m.content if isinstance(m.content, str) else str(m.content)
     return ""
 
@@ -213,9 +212,7 @@ def check_conditions(state: dict, needs_arg, other_arg, skin_type_arg, skin_tone
     # 11-30: 사용자 원문 구간으로 되돌린 뒤 같은 항목 두 번 → 하나 (워크플로 refine_needs와 같은 규칙)
     others = merge_same_items(restore_items(list(others) + moved, cur, names_now), cur)
     needs_state = carry_needs(state, cur, needs, quotes, others, "")
-    _msgs = [m for m in state.get("messages", []) if getattr(m, "type", "") == "human"]
-    _k = (getattr(_msgs[-1], "id", None) or _msgs[-1].content) if _msgs else ""
-    needs_state = {**needs_state, "asked_terms": _V1_ASKED.get(_k, [])}     # 11-30 실행 기록용
+    needs_state = {**needs_state, "asked_terms": _V1_ASKED.get(user_key(state.get("messages", [])), [])}   # 실행 기록용 (12-01: 실제 사용자 메시지 열쇠)
     return {"skin_type": skin_type, "skin_tone": skin_tone, "skin_type_note": note,
             "needs_state": needs_state, "rejected": rejected}
 
@@ -234,10 +231,10 @@ def extract_needs_v1(state: dict) -> tuple[list[str], list[str], list[str]]:
     from graph.prompts import IntakeResult, INTAKE_SYSTEM, INTAKE_HUMAN_CONTEXT
     from graph.memory import is_reference_name
     from langchain_core.messages import SystemMessage
+    # 12-01: 코드가 끼워 넣은 nudge · '(시스템)' 글은 사용자 말이 아님 → 질문 해석 LLM에 넘기지 않고, 캐시 열쇠도 실제 사용자 메시지로
     msgs = [m for m in recent_turns(state.get("messages", [])) if getattr(m, "type", "") in ("human", "ai")
-            and not getattr(m, "tool_calls", None)]
-    last = next((m for m in reversed(msgs) if m.type == "human"), None)
-    key = getattr(last, "id", None) or (last.content if last else "")
+            and not getattr(m, "tool_calls", None) and not is_system_note(m)]
+    key = user_key(msgs)
     if key in _V1_CACHE:
         return _V1_CACHE[key]
     rec = (state.get("last_results") or {}).get("recommend") or {}
@@ -265,9 +262,7 @@ _V1_SKIN: dict = {}
 
 
 def v1_skin(state: dict) -> tuple[str, str]:
-    msgs = [m for m in recent_turns(state.get("messages", [])) if getattr(m, "type", "") == "human"]
-    key = getattr(msgs[-1], "id", None) or msgs[-1].content if msgs else ""
-    return _V1_SKIN.get(key, ("", ""))
+    return _V1_SKIN.get(user_key(recent_turns(state.get("messages", []))), ("", ""))   # 12-01: 실제 사용자 메시지 열쇠
 
 
 def _block_id(runtime: ToolRuntime) -> int:
@@ -498,7 +493,7 @@ def _this_turn_statuses(st) -> list[str]:
     """이번 사용자 말 뒤에 나온 도구 결과의 status 목록"""
     out = []
     for m in reversed(st.get("messages", [])):
-        if getattr(m, "type", "") == "human" and getattr(m, "id", "") != "nudge" and not str(m.content).startswith("(시스템)"):
+        if getattr(m, "type", "") == "human" and not is_system_note(m):
             break
         if getattr(m, "type", "") == "tool":
             try:

@@ -16,6 +16,7 @@ graph/agent_graph.py
 """
 
 import os
+import uuid
 import json
 import re
 from typing import Annotated, Any, NotRequired
@@ -35,7 +36,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langchain_openai import ChatOpenAI
 
 from graph.agent_tools import AGENT_TOOLS
-from graph.memory import MEMORY_TURNS, recent_turns
+from graph.memory import is_system_note, MEMORY_TURNS, recent_turns
 
 MAX_TOOL_CALLS = 6
 OUT_MARK = "[범위 밖]"
@@ -253,7 +254,7 @@ class ToolGuardMiddleware(AgentMiddleware):
         if any((c["name"], json.dumps(c.get("args", {}), sort_keys=True, ensure_ascii=False)) == sig for c in earlier):
             return _tool_msg(call, {"status": "duplicate", "지시": "같은 도구를 같은 인자로 이미 불렀어요. 앞 결과의 블록을 쓰세요."})
         user = next((m.content for m in reversed(state.get("messages", []))
-                     if getattr(m, "type", "") == "human" and getattr(m, "id", "") != "nudge"), "")
+                     if getattr(m, "type", "") == "human" and not is_system_note(m)), "")
         is_cmp_q = re.search(r"비교|vs|VS|뭐가 (더 )?나아|중에 뭐", str(user))
         asks_summary = re.search(r"어때|어떤지|요약|리뷰", str(user))
         cmp_called = any(c["name"] == "compare_products" for c in _tool_calls_this_turn(state))
@@ -356,7 +357,7 @@ class ScopeGuardMiddleware(AgentMiddleware):
                 "messages": [RemoveMessage(id=last.id),
                              HumanMessage(content="(시스템) 범위 안 질문입니다. 답하거나 되묻기 전에 알맞은 도구를 먼저 부르세요. "
                                                   "되묻기가 필요한지는 도구가 정합니다. 범위 밖이면 [범위 밖]만 출력하세요.",
-                                          id="nudge")],
+                                          id=f"nudge-{uuid.uuid4().hex[:12]}")],      # 12-01: 고유 id (캐시 키 겹침 막음)
                 "nudged": True, "jump_to": "model",
             }
         return None
@@ -444,7 +445,7 @@ def _non_sunscreen(text: str) -> bool:
 
 def _user_now(msgs) -> str:
     return next((m.content for m in reversed(msgs) if getattr(m, "type", "") == "human"
-                 and getattr(m, "id", "") != "nudge"), "")
+                 and not is_system_note(m)), "")
 
 
 class AssembleMiddleware(AgentMiddleware):
@@ -459,7 +460,7 @@ class AssembleMiddleware(AgentMiddleware):
             return None
         # 시스템 되돌림 메시지는 대화 기록에서 지움
         from langchain_core.messages import RemoveMessage
-        removes = [RemoveMessage(id=m.id) for m in msgs if getattr(m, "id", None) == "nudge"]
+        removes = [RemoveMessage(id=m.id) for m in msgs if str(getattr(m, "id", "") or "").startswith("nudge")]
         text = last.content if isinstance(last.content, str) else str(last.content)
         turn = state.get("turn", 0)
         blocks = sorted([b for b in state.get("blocks", []) if b.get("turn") == turn], key=lambda b: b["id"])
@@ -511,7 +512,7 @@ class AssembleMiddleware(AgentMiddleware):
                 used.add(n)
                 return "\n\n" + b["markdown"] + "\n\n"
             user_now = next((m.content for m in reversed(msgs) if getattr(m, "type", "") == "human"
-                             and getattr(m, "id", "") != "nudge"), "")
+                             and not is_system_note(m)), "")
             text = _linking_only(_only_sentences(text.replace(OUT_MARK, "")), str(user_now))
             body = re.sub(r"\[\[\s*블록\s*:\s*(\d+)\s*\]\]", sub, text)
             missing = [b for b in blocks if b["id"] not in used]

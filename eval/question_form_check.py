@@ -118,7 +118,51 @@ def part4():
     check("에이전트 도구 고르기 v2 (6경우)", all(ok.values()), {**ok, "겹침": ov})
 
 
+def part5():
+    """12-01 캐시 버그 재현: nudge가 붙은 질문 두 개를 이어서 보내도 질문 해석이 섞이지 않음 (가짜 LLM, 돈 0)
+    전: nudge id가 늘 'nudge' → 질문 해석 캐시 열쇠가 겹쳐 둘째 질문이 첫 질문 결과를 받음, nudge 글이 LLM에 사용자 말로 들어감"""
+    from langchain_core.messages import HumanMessage, AIMessage
+    import graph.llm as L
+    from graph import agent_tools as A
+    from graph.prompts import IntakeResult
+    from graph.memory import is_system_note
+    seen = []
+
+    class Fake:
+        def with_structured_output(self, schema):
+            class I:
+                def invoke(self_, msgs):
+                    users = [m.content for m in msgs if getattr(m, "type", "") == "human"]
+                    seen.append(users)
+                    last = users[-1] if users else ""
+                    return IntakeResult(query_type="필터해석", needs_skin_type=False, rewritten_question=last,
+                                        asked_terms=[last.split()[-1]] if last else [], other_needs=[])
+            return I()
+    old = L.get_llm
+    L.get_llm = lambda *a, **k: Fake()
+    A._V1_CACHE.clear(); A._V1_ASKED.clear()
+    nudge = "(시스템) 범위 안 질문입니다. 답하거나 되묻기 전에 알맞은 도구를 먼저 부르세요."
+    try:
+        outs = []
+        for i, q in enumerate(["가나 첫질문말", "다라 둘째질문말"]):
+            st = {"messages": [HumanMessage(content=q, id=f"u{i}"), AIMessage(content=""), HumanMessage(content=nudge, id="nudge")]}
+            A.extract_needs_v1(st)
+            outs.append({"asked_기록": A._V1_ASKED.get("u%d" % i), "user_key": A.user_key(st["messages"]),
+                         "skin": A.v1_skin(st)})
+    finally:
+        L.get_llm = old
+    ok = {"질문마다 해석이 따로 (캐시 섞임 없음)": outs[0]["asked_기록"] == ["첫질문말"] and outs[1]["asked_기록"] == ["둘째질문말"],
+          "LLM은 두 번 불림 (둘째가 첫째 캐시를 받지 않음)": len(seen) == 2,
+          "nudge 글은 LLM에 사용자 말로 안 들어감": all(nudge not in u for us in seen for u in us),
+          "열쇠 = 실제 사용자 메시지 id": [o["user_key"] for o in outs] == ["u0", "u1"],
+          "nudge 판별 (옛 id 'nudge' · 새 'nudge-…' · '(시스템)' 글)": is_system_note(HumanMessage(content="x", id="nudge"))
+          and is_system_note(HumanMessage(content="x", id="nudge-ab12")) and is_system_note(HumanMessage(content="(시스템) y", id="z"))
+          and not is_system_note(HumanMessage(content="닥터지 어때?", id="u9"))}
+    check("캐시 버그 재현: nudge가 붙은 두 질문이 섞이지 않음 (5경우, 가짜 LLM)", all(ok.values()), {**ok, "LLM이 받은 사용자 말": seen})
+
+
 if __name__ == "__main__":
+    part5()
     part4()
     part3()
     part1()

@@ -13,12 +13,25 @@ import re
 MEMORY_TURNS = 5
 
 
+def is_system_note(m) -> bool:
+    """코드가 끼워 넣은 사람 메시지 (되돌림 nudge · '(시스템)' 안내) — 사용자 말이 아님 (12-01: nudge id가 늘 'nudge'로 같아
+    질문 해석 캐시 키가 다른 질문끼리 겹쳤고, 질문 해석 LLM이 이 글을 사용자 말로 받았음)"""
+    return getattr(m, "type", "") == "human" and (str(getattr(m, "id", "") or "").startswith("nudge")
+                                                   or str(getattr(m, "content", "")).startswith("(시스템)"))
+
+
+def user_key(messages: list) -> str:
+    """마지막 실제 사용자 메시지의 열쇠 (id, 없으면 글) — 질문 해석 캐시 · asked_terms 기록이 같이 씀"""
+    last = next((m for m in reversed(messages or []) if getattr(m, "type", "") == "human" and not is_system_note(m)), None)
+    return (getattr(last, "id", None) or (last.content if last else "")) if last else ""
+
+
 def recent_turns(messages: list, turns: int = MEMORY_TURNS) -> list:
     """
     최근 turns턴만 (턴 = 사용자 메시지 1개 + 그 뒤의 답·도구 메시지들)
     사용자 메시지에서 시작하므로 도구 호출 메시지와 그 결과가 갈라지지 않는다
     """
-    starts = [i for i, m in enumerate(messages) if getattr(m, "type", "") == "human"]
+    starts = [i for i, m in enumerate(messages) if getattr(m, "type", "") == "human" and not is_system_note(m)]
     if len(starts) <= turns:
         return list(messages[starts[0]:]) if starts else list(messages)
     return list(messages[starts[-turns]:])
@@ -28,7 +41,7 @@ def user_texts(messages: list, turns: int = MEMORY_TURNS) -> list[str]:
     """기억 범위 안의 사용자 메시지 (근거 문구 검사 대상)"""
     return [
         m.content for m in recent_turns(messages, turns)
-        if getattr(m, "type", "") == "human" and isinstance(m.content, str)
+        if getattr(m, "type", "") == "human" and isinstance(m.content, str) and not is_system_note(m)
     ]
 
 
