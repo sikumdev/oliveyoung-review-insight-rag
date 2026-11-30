@@ -131,6 +131,9 @@ def refine_needs(
     """
     pairs = list(zip(user_needs, quotes))
     others = [o for o in (other_needs or []) if compact(o.replace("선크림", ""))]
+    # 제품 이름은 코드가 찾은 부분만 지움 (11-30): AI의 products_mentioned는 "닥터지 커버"처럼 항목까지 붙여 오거나
+    #   비워 올 때가 있어("달바 퍼플 톤업"의 '톤업'이 기준으로 잡힘) — 30개 제품 이름과 맞춘 부분(names_in_text)만 씀
+    products = code_product_names(current_text)
 
     # ① 사전 ② 표현을 근거로 쓴 기준 → 버리고 그 표현을 기타로
     kept = []
@@ -209,13 +212,16 @@ def refine_needs(
     return [n for n, _ in pairs], [q for _, q in pairs], final_others
 
 
+def code_product_names(text: str) -> list[str]:
+    """질문에서 코드가 30개 제품 이름과 맞춘 부분 (graph/agent_tools.names_in_text)"""
+    from graph.agent_tools import names_in_text
+    return [x["query"] for x in names_in_text(text or "")]
+
+
 def _is_product_name(t: str, products: list[str] | None) -> bool:
-    """질문에서 언급한 제품 이름 · 30개 제품 이름이면 항목이 아님"""
+    """코드가 찾은 제품 이름(의 일부)이면 항목이 아님"""
     c = compact(t)
-    if any(c and (c in compact(p) or compact(p) in c) for p in products or []):
-        return True
-    from rag.products import resolve_product
-    return resolve_product(t)["status"] in ("ok", "ambiguous")
+    return any(c and c in compact(p) for p in products or [])
 
 
 CLEAR_WORDS = ("상관없", "기준없이", "기준없는", "전체적으로", "아무거나", "조건없이")
