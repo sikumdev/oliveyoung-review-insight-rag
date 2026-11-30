@@ -85,6 +85,39 @@
 .oy .v3row .cp .nm { font-weight:700; color:var(--body); } .oy .v3row .cp b { font-weight:800; } .oy .v3row .cp .sl { color:var(--faint); }
 .oy .v3row .cp .b { font-weight:700; font-size:12px; }
 .oy .oyh .pr { display:flex; align-items:center; gap:8px; } .oy .oyh .pr svg { flex:none; } .oy .oyh .pn { margin:0; }
+/* 비교 = D′ (11-30 확정: 줄 선 + 맞춘 두 칸 + 5번 리뷰 카드), 제품 3~4개면 머리 가로 스크롤 · 칸 2 × 2 */
+.oy .cms { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; padding:16px 16px 14px; border-bottom:8px solid var(--gray); position:relative; }
+.oy .cms::after { content:""; position:absolute; left:50%; top:16px; bottom:14px; border-left:1px solid var(--line); }
+.oy .cms .vsd { position:absolute; left:50%; top:39px; transform:translate(-50%,-50%); font-size:11px; font-weight:800; color:var(--faint); background:#fff; padding:2px 4px; z-index:1; }
+.oy .cms.many { display:flex; overflow-x:auto; gap:10px; scrollbar-width:none; }
+.oy .cms.many::-webkit-scrollbar { display:none; } .oy .cms.many::after { display:none; } .oy .cms.many .hc { flex:none; width:132px; }
+.oy .cms .hc { text-align:center; display:flex; flex-direction:column; align-items:center; }
+.oy .cms .tb2 { width:46px; height:46px; border-radius:12px; background:var(--gray); display:grid; place-items:center; margin-bottom:7px; }
+.oy .cms .pn { font-size:13.5px; font-weight:700; line-height:1.38; margin:0; word-break:keep-all; text-wrap:balance; padding:0 6px; }
+.oy .cms .st { display:flex; align-items:center; gap:3px; margin-top:8px; }
+.oy .cms .st span { color:var(--star); font-size:20px; line-height:1; } .oy .cms .st b { font-size:23px; font-weight:800; line-height:1; }
+.oy .cms small { display:block; font-size:11.5px; color:var(--muted); margin:4px 0 4px; }
+.oy .colh2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; font-size:12px; font-weight:700; color:var(--muted); margin:8px 0 6px; padding-bottom:6px; border-bottom:1px solid var(--line); }
+.oy .colh2 span { padding-left:10px; }
+.oy .rd { padding:10px 0 12px; } .oy .rd + .rd { border-top:1px solid var(--line); }
+.oy .td { display:flex; align-items:center; gap:7px; margin-bottom:7px; }
+.oy .td .vc.gray { margin-left:auto; color:var(--body); background:var(--gray); }
+.oy .php { font-size:12.5px; font-weight:600; color:var(--body); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.oy .vc { display:inline-block; font-size:10.5px; font-weight:700; border-radius:4px; padding:1px 6px; white-space:nowrap; color:var(--oy-deep); background:#fff; }
+.oy .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.oy .tl { background:#f9fafb; border-radius:10px; padding:7px 10px; }
+.oy .tl .pl { display:flex; align-items:center; gap:6px; }
+.oy .tl b { font-size:21px; font-weight:800; line-height:1.1; color:var(--body); } .oy .tl b.nb { font-size:13px; font-weight:700; }
+.oy .tl small { display:block; font-size:11px; color:var(--muted); margin-top:1px; }
+.oy .tl .who { display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:2px; }
+.oy .tl.w { background:#eef8f0; } .oy .tl.w b { color:var(--good); }
+.oy .note { font-size:11.5px; color:var(--muted); margin:10px 0 0; line-height:1.5; word-break:keep-all; }
+.oy .rvp { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.oy .rvp .rv { border-top:none; background:#f9fafb; border-radius:12px; padding:10px; margin-top:8px; }
+.oy .rvp .rv .h { flex-wrap:wrap; row-gap:3px; } .oy .rvp .rv .m { flex-basis:100%; order:3; } .oy .rvp .rv p { font-size:13px; }
+.oy .rv .pn2 { font-size:12px; font-weight:700; color:var(--ink); }
+.oy .fit { margin:6px 0 0; padding:0; list-style:none; font-size:13px; line-height:1.55; color:var(--body); word-break:keep-all; }
+.oy .fit li { padding:3px 0; } .oy .fit li b { color:var(--ink); margin-right:5px; } .oy .aiul .sub0 { margin-top:4px; }
 .oy [hidden] { display:none !important; }
 </style>
 </head>
@@ -207,7 +240,56 @@ function recCard(d) {
   return `<div class="bhead"><h2>${esc(d.title)}</h2><span class="tooltag">도구 · 추천</span></div>
     <p class="sub">${esc(d.subtitle)}</p><ol class="recs">${items}</ol>`;
 }
+/* 비교 D′ (11-30 확정) — 두 제품: 좌우 두 칸 · 줄 선 · 맞춘 두 칸 / 3~4개: 머리 가로 스크롤 · 칸 2 × 2 */
+const shortNames = (ps) => {
+  const one = ps.map(p => p.name.split(' ')[0]);
+  return ps.map((p, i) => one.filter(x => x === one[i]).length > 1 ? p.name.split(' ').slice(0, 2).join(' ') : one[i]);
+};
+function cmpCardD(d) {
+  const ps = d.products, n = ps.length, many = n > 2, sn = shortNames(ps);
+  const head = `<div class="cms${many ? ' many' : ''}">${ps.map(p => `<div class="hc"><div class="tb2">${TUBE}</div><p class="pn">${esc(p.name)}</p>${p.rating != null
+    ? `<div class="st"><span>★</span><b>${esc(p.rating)}</b></div><small>리뷰 ${(p.review_count || 0).toLocaleString()}개</small><span class="src">올영 전체</span>` : ''}</div>`).join('')}${many ? '' : '<div class="vsd">VS</div>'}</div>`;
+  const colh = many ? '' : `<div class="colh2">${sn.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
+  const rows = (d.rows || []).map(r => {
+    const items = r.items || ps.map(p => ({ goods_no: p.goods_no }));
+    const grayChip = (r.verdict === '비슷' || r.verdict === '판정하지 않음') ? `<span class="vc gray">${esc(r.verdict)}</span>` : '';
+    const cells = items.map((it, i) => {
+      const win = r.winner && it.goods_no === r.winner;
+      const chip = win ? `<span class="vc">${esc(r.verdict)}</span>` : '';
+      const who = many ? `<span class="who">${esc(sn[i])}</span>` : '';
+      if (it.official !== undefined) return `<div class="tl${win ? ' w' : ''}">${who}<div class="pl"><b>${it.official != null ? `공식 ${it.official}%` : '–'}</b>${chip}</div><small>올영 공식 점수</small></div>`;
+      if (it.pct != null) return `<div class="tl${win ? ' w' : ''}">${who}<div class="pl"><b>${it.pct}%</b>${chip}</div><small>${it.mention}건 중</small></div>`;
+      const txt = it.mention != null ? `언급 ${it.mention}건뿐` : esc(r.cells[i] || '—');
+      return `<div class="tl">${who}<div class="pl"><b class="nb">${txt}</b></div></div>`;
+    }).join('');
+    return `<div class="rd"><div class="td"><span class="lb">${esc(r.axis)}</span>${r.label_pos ? `<span class="php">${esc(r.label_pos)}</span>` : ''}${grayChip}</div><div class="two">${cells}</div></div>`;
+  }).join('');
+  const note = (d.note || []).filter(x => /물은 기준이 없어서|⚠️/.test(x)).map(x => esc(x.replace(/^>\s*/, ''))).join('<br>');
+  const aiOk = (d.compare_status || (d.conclusion ? 'ok' : '')) === 'ok';
+  const ai = aiOk && d.conclusion ? `<div class="aib"><div class="t"><span class="badge">AI</span><span>💡 ${esc(d.conclusion)}</span></div><div class="sub"><span class="src ai">AI 작성</span></div></div>` : '';
+  // 근거 리뷰: 기준마다 제품별 카드 (왼쪽부터 제품 순서). 접힘 = 첫 기준의 한 쌍, 펼침 = 전부
+  const ev = d.evidence || { rows: [] };
+  const evCard = (g, it) => it ? rvItem(it, '').replace('<span class="m">', `<span class="pn2">${esc(sn[ps.findIndex(p => p.goods_no === g)])}</span><span class="m">`)
+    : '';
+  const pairOf = (r, all) => {
+    const cols = ps.map(p => { const c = (r.by_goods || {})[p.goods_no]; if (!c) return []; if (c.skip) return [{ skip: c.skip }]; return all ? [...c.visible, ...c.more] : c.visible.slice(0, 1); });
+    const depth = Math.max(0, ...cols.map(c => c.length));
+    let html = '';
+    for (let k = 0; k < depth; k++) html += `<div class="rvp">${ps.map((p, i) => { const it = cols[i][k]; if (!it) return '<div></div>';
+      return it.skip ? `<div class="rv"><div class="h"><span class="lb">${esc(it.skip)}</span><span class="pn2">${esc(sn[i])}</span></div></div>` : evCard(p.goods_no, it); }).join('')}</div>`;
+    return html ? `<div class="grp"><span class="lb">${esc(r.axis)}</span></div>${html}` : '';
+  };
+  const evRows = (ev.rows || []).filter(r => Object.keys(r.by_goods || {}).length);
+  const firstPair = evRows.length ? `<div class="sec ln">근거 리뷰</div><div class="short-c">${pairOf(evRows[0], false)}</div>` : '';
+  const allPairs = evRows.map(r => pairOf(r, true)).join('');
+  const nAll = evRows.reduce((t, r) => t + Object.values(r.by_goods || {}).reduce((u, c) => u + (c.skip ? 0 : c.visible.length + c.more.length), 0), 0);
+  const fit = aiOk && d.best_for && Object.keys(d.best_for).length
+    ? `<div class="sec"><span class="no">1</span>AI 이런 분께</div><div class="aiul"><ul class="fit">${ps.map((p, i) => d.best_for[p.goods_no] ? `<li><b>${esc(sn[i])}</b>${esc(d.best_for[p.goods_no])}</li>` : '').join('')}</ul><div class="sub0"><span class="src ai">AI 작성</span></div></div>` : '';
+  const detail = `<div class="detail" hidden>${fit}${allPairs ? `<div class="sec"><span class="no">${fit ? 2 : 1}</span>근거 리뷰 ${nAll}</div>${allPairs}` : ''}<button class="more fold" type="button" data-fold>접기</button></div>`;
+  return `<div class="oy card">${head}<div class="in"><div class="hd"><b>기준별 칭찬 %</b><span class="src">리뷰 수까지 감안해 판정했어요</span></div>${colh}${rows}${note ? `<p class="note">${note}</p>` : ''}${ai}${firstPair}<button class="more" type="button" data-open>자세히 보기</button>${detail}</div></div>`;
+}
 function cmpCard(d) {
+  if ((d.rows || []).length) return cmpCardD(d);      // 11-30: 확정 디자인 D′
   const n = d.products.length;
   const cols = `grid-template-columns: 1.1fr ${'1fr '.repeat(n)}1.05fr`;
   let cells = `<div class="h">기준</div>` + d.products.map(p => `<div class="h">${esc(p.name)}</div>`).join('') + `<div class="h">판정</div>`;
@@ -325,7 +407,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('.oy [data-open], .oy [data-fold]'); if (!b) return;
   const card = b.closest('.oy'), open = b.hasAttribute('data-open');
   card.querySelector('.detail').hidden = !open; card.querySelector('[data-open]').hidden = open;
-  const sh = card.querySelector('.short'); if (sh) { sh.hidden = open; sh.previousElementSibling.hidden = open; }
+  const sh = card.querySelector('.short, .short-c'); if (sh) { sh.hidden = open; sh.previousElementSibling.hidden = open; }
 });
 function sumCard(d) {
   const ev = d.evidence || { mode: 'default', rows: [], low: { visible: [], more: [] } };
