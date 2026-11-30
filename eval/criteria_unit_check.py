@@ -326,10 +326,16 @@ def main():
     v11d = CP.texts("v11")[CP.DRAFT_NAME][0]
     _r11 = CP.JUDGE_RULE.replace(" ", "")
     _ov11 = sorted({_r11[k:k + 6] for k in range(len(_r11) - 5) if any(_r11[k:k + 6] in q for q in _qs)})
-    check("v11(운영 기본): same_as 앞에 target · timing · direction 규칙 · v10 유지 · 고치기는 v10과 같음 · 6글자 겹침 없음",
-          CP.DEFAULT_TAG == "v11" and v11d.index(CP.JUDGE_RULE) < v11d.index(CP.SAME_AS_V9) and CP.ANCHOR_RULE in v11d
+    check("v11: same_as 앞에 target · timing · direction 규칙 · v10 유지 · 고치기는 v10과 같음 · 6글자 겹침 없음",
+          v11d.index(CP.JUDGE_RULE) < v11d.index(CP.SAME_AS_V9) and CP.ANCHOR_RULE in v11d
           and CP.texts("v11")[CP.FIX_NAME] == CP.texts("v10")[CP.FIX_NAME] and not _ov11
           and list(B.CriterionDraft.model_fields).index("direction") < list(B.CriterionDraft.model_fields).index("same_as"), _ov11)
+    v12d = CP.texts("v12")[CP.DRAFT_NAME][0]
+    _ex = C.existing_with_desc()
+    check("v12(운영 기본): 기존 기준을 '이름: 설명'으로 · v11 규칙 유지 · 고치기는 v10과 같음 · 7개 설명이 목록에 있음",
+          CP.DEFAULT_TAG == "v12" and CP.uses_desc_list() and CP.EXISTING_V12 in v12d and CP.JUDGE_RULE in v12d
+          and CP.texts("v12")[CP.FIX_NAME] == CP.texts("v10")[CP.FIX_NAME]
+          and any(e.startswith("보습: ") and "건조" in e for e in _ex), _ex[:2])
 
     # 6-g. (11-30) 질문 해석 프롬프트의 예시 표현이 시험 문항과 같지 않음 (따옴표 안 예시 · 공백 무시)
     import re as _re

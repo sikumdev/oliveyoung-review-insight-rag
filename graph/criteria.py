@@ -266,6 +266,17 @@ def existing_names() -> list[str]:
     return [n.label for n in NEEDS] + [o.key for o in OTHER if o.judgeable] + [d["name"] for d in load_all()]
 
 
+def existing_with_desc(skip: str = "") -> list[str]:
+    """기준 만들기 프롬프트용 기존 기준 목록 '이름: 설명' (11-30 문제 5: 이름만 있어 재사용 판단에 근거가 없었음)
+    skip: 실험에서 '처음 보는 기준'으로 다루는 기준 (이름에서 뺌)"""
+    from graph.needs_lexicon import NEEDS, OTHER
+    from rag.instant import ASPECT_DESC
+    out = [(n.label, n.description) for n in NEEDS]
+    out += [(o.key, ASPECT_DESC.get(o.key, "")) for o in OTHER if o.judgeable]
+    out += [(d["name"], f"칭찬 = {d['desc_pos']} / 불만 = {d['desc_neg']}") for d in load_all()]
+    return [f"{n}: {dsc}" if dsc else n for n, dsc in out if not skip or key_of(n) != key_of(skip)]
+
+
 def resolve_name(name: str) -> dict | None:
     """기준 만들기 AI가 '같은 뜻'이라고 고른 기존 이름 → resolve 결과 (없으면 None)"""
     from graph.needs_lexicon import NEEDS, OTHER

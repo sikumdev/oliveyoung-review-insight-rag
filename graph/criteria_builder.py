@@ -77,8 +77,11 @@ def draft_llm(raw: str, question: str, products: list[str], existing: list[str],
     from graph.llm import get_criteria_llm
     from graph.criteria_prompts import get_prompt, DRAFT_NAME, seven_names
     p, ref = get_prompt(DRAFT_NAME)
+    # 11-30 문제 5: v12부터 기존 기준을 '이름: 설명' 한 줄씩 (v11까지는 이름만 쉼표로)
+    from graph.criteria_prompts import uses_desc_list
+    ex = ("\n" + "\n".join(f"  - {e}" for e in existing)) if uses_desc_list() else ", ".join(e.split(":")[0] for e in existing)
     msgs = p.format_messages(**_vars(p, raw=raw, question=question or raw, products=", ".join(products[:6]),
-                                     existing=", ".join(existing), seven=seven_names(skip)))
+                                     existing=ex, seven=seven_names(skip)))
     return get_criteria_llm().with_structured_output(CriterionDraft).invoke(msgs), ref
 
 
@@ -109,9 +112,9 @@ def problems_text(check: dict) -> str:
 
 def n_draft(st: BuildState) -> dict:
     from graph import criteria as C
-    existing = C.existing_names()
+    existing = C.existing_with_desc()
     if st.get("target"):      # 실험: 그 기준을 처음 보는 것으로 (기존 이름에서 뺌)
-        existing = [n for n in existing if C.key_of(n) not in (C.key_of(st["target"]), C.key_of(st["raw"]))]
+        existing = [n for n in existing if C.key_of(n.split(":")[0]) not in (C.key_of(st["target"]), C.key_of(st["raw"]))]
     d, ref = draft_llm(st["raw"], st.get("question", ""), st.get("products", []), existing, st.get("target", ""))
     return {"draft": d.model_dump(), "fixes": 0, "prompt_ref": ref, "history": [{"step": "draft", "draft": d.model_dump()}]}
 

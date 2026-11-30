@@ -17,7 +17,7 @@ from langchain_core.prompts import ChatPromptTemplate
 DRAFT_NAME = "olyoung-criteria-draft"
 FIX_NAME = "olyoung-criteria-fix"
 # 버전: 환경 변수 CRITERIA_PROMPT_TAG (기본 v7 — 11-30 문서 세션 결정). get_prompt가 부를 때마다 읽음
-DEFAULT_TAG = "v11"
+DEFAULT_TAG = "v12"
 
 TRAP_RULES = """단어 규칙 (꼭 지키세요)
 - 단어는 리뷰에서 찾을 줄기(어간) 형태로, 2~5글자. 한 글자 단어 금지 (예: '안', '좀')
@@ -118,6 +118,7 @@ VERSIONS = {
     "v9": (TRAP_RULES_V6, ""),
     "v10": (TRAP_RULES_V6, ""),
     "v11": (TRAP_RULES_V6, ""),
+    "v12": (TRAP_RULES_V6, ""),
 }
 VERSION_NOTES = {
     "v1": "함정 규칙에 기존 7개 기준 이름을 글로 박음 (시험 대상 자신도 금지 → 실험 (a)에서 빈 묶음)",
@@ -130,7 +131,8 @@ VERSION_NOTES = {
     "v8": "v7 + 재사용(same_as)은 뜻과 칭찬 · 불만 방향이 모두 같을 때만 — 반대 방향이면 새 기준 (11-30)",
     "v9": "v8 + 재사용은 평가 대상과 느끼는 때(바를 때 / 바른 뒤 겉모습 / 시간이 지난 뒤)도 같을 때만 (11-30)",
     "v10": "v9 + 주제어(anchors): 리뷰는 검증된 주제어로 찾고 칭찬 · 불만 단어는 주제어를 품은 말만, 고치기에 주제어 규칙 (11-30)",
-    "v11": "v10 + same_as 전에 target · timing · direction을 먼저 적고 셋이 같을 때만 재사용 (운영 기본, 11-30)",
+    "v11": "v10 + same_as 전에 target · timing · direction을 먼저 적고 셋이 같을 때만 재사용 (11-30)",
+    "v12": "v11 + 기존 기준 목록을 '이름: 설명' 한 줄씩 (운영 기본, 11-30)",
 }
 
 
@@ -153,27 +155,40 @@ JUDGE_RULE = ("- same_as를 정하기 전에 먼저 적으세요: target(무엇�
               " · direction(사용자가 바라는 쪽)\n  세 칸이 기존 기준과 모두 같을 때만 same_as에 그 이름")
 
 
+# v12 (11-30 olive_docs 결정 · 문제 5): 기존 기준 목록에 이름과 설명 (재사용 판단 근거)
+EXISTING_V12 = "  기존 기준 (이름: 설명):{existing}"
+
+
+def uses_desc_list() -> bool:
+    """지금 쓰는 프롬프트가 '이름: 설명' 목록을 받는지 (v12부터)"""
+    t = os.environ.get("CRITERIA_PROMPT_TAG", DEFAULT_TAG)
+    return t.startswith("v") and t[1:].isdigit() and int(t[1:]) >= 12
+
+
 def texts(version: str) -> dict:
     """버전마다 프롬프트 글 (함정 규칙 · 예시를 넣은 것). {seven} 등 변수는 남김"""
     trap, shot = VERSIONS[version]
     draft_sys = DRAFT_SYSTEM.replace(DRAFT_NAME_EXAMPLE_OLD, DRAFT_NAME_EXAMPLE_V7) \
-        if version in ("v7", "v8", "v9", "v10", "v11") else DRAFT_SYSTEM
-    if version in ("v8", "v9", "v10", "v11"):
+        if version in ("v7", "v8", "v9", "v10", "v11", "v12") else DRAFT_SYSTEM
+    if version in ("v8", "v9", "v10", "v11", "v12"):
         assert SAME_AS_OLD in draft_sys
         draft_sys = draft_sys.replace(SAME_AS_OLD, SAME_AS_V8 if version == "v8" else SAME_AS_V9)
     fix_sys = FIX_SYSTEM
-    if version in ("v10", "v11"):
+    if version in ("v10", "v11", "v12"):
         draft_sys = draft_sys.replace(DRAFT_NAME_EXAMPLE_V7, DRAFT_NAME_EXAMPLE_V7 + "\n" + ANCHOR_RULE)
         fix_sys = FIX_SYSTEM.replace("{trap_rules}", "{trap_rules}" + FIX_ANCHOR_RULE)
-    if version == "v11":
+    if version in ("v11", "v12"):
         draft_sys = draft_sys.replace(SAME_AS_V9, JUDGE_RULE + "\n" + SAME_AS_V9)
+    if version == "v12":
+        assert "  기존 기준: {existing}" in draft_sys
+        draft_sys = draft_sys.replace("  기존 기준: {existing}", EXISTING_V12)
     return {DRAFT_NAME: (draft_sys.replace("{trap_rules}", trap) + shot, DRAFT_HUMAN),
             FIX_NAME: (fix_sys.replace("{trap_rules}", trap), FIX_HUMAN)}
 
 
 # 글이 같은 버전은 LangSmith에 새 커밋이 생기지 않음(409 Nothing to commit) → 같은 글의 태그로 받음
 #   고치기 프롬프트는 v4 = v3 (v4는 만들기 프롬프트에만 예시를 더함)
-PULL_ALIAS = {(FIX_NAME, "v4"): "v3", (FIX_NAME, "v7"): "v6", (FIX_NAME, "v8"): "v6", (FIX_NAME, "v9"): "v6", (FIX_NAME, "v11"): "v10"}   # 고치기 v7 · v8 · v9 = v6 (글 같음)
+PULL_ALIAS = {(FIX_NAME, "v4"): "v3", (FIX_NAME, "v7"): "v6", (FIX_NAME, "v8"): "v6", (FIX_NAME, "v9"): "v6", (FIX_NAME, "v11"): "v10", (FIX_NAME, "v12"): "v10"}   # 고치기 v7 · v8 · v9 = v6 (글 같음)
 
 
 def local(name: str, version: str) -> ChatPromptTemplate:
