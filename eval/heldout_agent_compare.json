@@ -1,0 +1,184 @@
+{
+ "cases": [
+  {
+   "id": "G1",
+   "q": "아누아 어성초랑 셀퓨전씨 레이저 중에 뭐가 덜 끈적여?",
+   "answer": {
+    "first_tool": "compare_products",
+    "tools": [
+     "compare_products"
+    ],
+    "goods": [
+     "A000000207901",
+     "A000000247874"
+    ],
+    "needs": [
+     "산뜻함"
+    ]
+   },
+   "expect": "compare_products"
+  },
+  {
+   "id": "G2",
+   "q": "풀리 쌀 세라랑 제로이드 데일리, 어느 게 하얗게 덜 떠?",
+   "answer": {
+    "first_tool": "compare_products",
+    "tools": [
+     "compare_products"
+    ],
+    "goods": [
+     "A000000240562",
+     "A000000209917"
+    ],
+    "needs": [
+     "백탁없음"
+    ]
+   },
+   "expect": "compare_products"
+  },
+  {
+   "id": "G3",
+   "q": "메디힐 마데카소사이드랑 스킨1004 센텔라 보습감은 어디가 더 좋아?",
+   "answer": {
+    "first_tool": "compare_products",
+    "tools": [
+     "compare_products"
+    ],
+    "goods": [
+     "A000000232672",
+     "A000000215559"
+    ],
+    "needs": [
+     "보습"
+    ]
+   },
+   "expect": "compare_products"
+  },
+  {
+   "id": "G4",
+   "q": "로벡틴 아쿠아 대 리얼베리어 세라, 촉촉한 건 어느 쪽?",
+   "answer": {
+    "first_tool": "compare_products",
+    "tools": [
+     "compare_products"
+    ],
+    "goods": [
+     "A000000190745",
+     "A000000200673"
+    ],
+    "needs": [
+     "보습"
+    ]
+   },
+   "expect": "compare_products"
+  },
+  {
+   "id": "G5",
+   "q": "아떼 비건 릴리프랑 차앤박 애프터레이 각각 어때?",
+   "answer": {
+    "first_tool": "summarize_product",
+    "tools": [
+     "summarize_product",
+     "summarize_product"
+    ],
+    "goods": [
+     "A000000200647",
+     "A000000224140"
+    ],
+    "needs": []
+   },
+   "expect": "summarize_product → summarize_product"
+  },
+  {
+   "id": "G6",
+   "q": "유이크 보라랑 메이크프렘 핑크 따로따로 알려줘",
+   "answer": {
+    "first_tool": "summarize_product",
+    "tools": [
+     "summarize_product",
+     "summarize_product"
+    ],
+    "goods": [
+     "A000000227070",
+     "A000000202359"
+    ],
+    "needs": []
+   },
+   "expect": "summarize_product → summarize_product"
+  },
+  {
+   "id": "G7",
+   "q": "바이오힐 보 콜라겐하고 넘버즈인 3번, 화장 더 잘 먹는 건?",
+   "answer": {
+    "first_tool": "compare_products",
+    "tools": [
+     "compare_products"
+    ],
+    "goods": [
+     "A000000202491",
+     "A000000184353"
+    ],
+    "needs": [
+     "밀림없음"
+    ]
+   },
+   "expect": "compare_products"
+  },
+  {
+   "id": "G8",
+   "q": "식물나라 워터프루프와 코스알엑스 물막 가운데 기름기 적은 쪽은?",
+   "answer": {
+    "first_tool": "compare_products",
+    "tools": [
+     "compare_products"
+    ],
+    "goods": [
+     "A000000151904",
+     "A000000211309"
+    ],
+    "needs": [
+     "번들거림없음"
+    ]
+   },
+   "expect": "compare_products"
+  },
+  {
+   "id": "G9",
+   "q": "에스트라 더마랑 아누아 어성초 비교하고 구달 어성초는 어때?",
+   "answer": {
+    "first_tool": "compare_products",
+    "tools": [
+     "compare_products",
+     "summarize_product"
+    ],
+    "goods": [
+     "A000000219094",
+     "A000000207901",
+     "A000000219553"
+    ],
+    "needs": []
+   },
+   "expect": "compare_products → summarize_product"
+  },
+  {
+   "id": "G10",
+   "q": "메이크프렘 핑크랑 차앤박 애프터레이 중에 톤업 자연스러운 건?",
+   "answer": {
+    "first_tool": "compare_products",
+    "tools": [
+     "compare_products"
+    ],
+    "goods": [
+     "A000000202359",
+     "A000000224140"
+    ],
+    "needs": [],
+    "other": [
+     "톤업"
+    ]
+   },
+   "expect": "compare_products"
+  }
+ ],
+ "note": "11-30 고정 (시험 문제 2: 에이전트가 비교 질문을 요약 두 번으로): 실행 전에 정답(첫 도구 · 도구 차례 · 제품 · 기준) 고정. 비교라는 말 없이 어느 쪽 · 덜 · 더 · 촉촉한 건 어느 쪽 · 화장 더 잘 먹는 건 (G1~G4 · G7 · G8 · G10) / 각각 · 따로따로 → 요약 각각 (G5 · G6) / 비교 + 요약 (G9). 제품 이름을 뺀 글이 이전 시험 9개 파일 · 에이전트 시스템 프롬프트와 6글자 겹침 0"
+}
