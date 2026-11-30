@@ -69,6 +69,17 @@ def part2():
         out[text] = {"넘긴 것": items, "되돌린 것": got, "기대": want, "ok": got == want}
     check("물은 표현을 사용자 원문 구간으로 (조건 + 현상 한 덩어리 · 나뉠 것은 나뉨 · 지어낸 말 버림)",
           all(v["ok"] for v in out.values()), out)
+    # 질문 해석 프롬프트의 형식 예(조건 + 현상 한 덩어리)가 코드 되돌리기 결과와 같음 · 시험 문항과 6글자 겹침 없음
+    from graph.prompts import INTAKE_SYSTEM
+    ex_line = '"A 바르고 등산하면 OO 돼?" → ["등산하면 OO 돼"]'
+    files = ("eval/intake_cases.json", "eval/criteria_cases.json", "eval/heldout_cases.json", "eval/heldout_cases_v2.json",
+             "eval/heldout_cases_v3_moisture.json", "eval/regression.py")
+    tests = "".join(open(f).read() for f in files).replace(" ", "")
+    c = ex_line.replace(" ", "")
+    ov = [c[k:k + 6] for k in range(len(c) - 5) if c[k:k + 6] in tests]
+    check("질문 해석 형식 예: 조건 + 현상 한 덩어리 · 코드 되돌리기와 같은 결과 · 시험 문항과 6글자 겹침 없음",
+          ex_line in INTAKE_SYSTEM and restore_items(["OO 돼"], "A 바르고 등산하면 OO 돼?", ["A"]) == ["등산하면 OO 돼"] and not ov,
+          {"되돌리기": restore_items(["OO 돼"], "A 바르고 등산하면 OO 돼?", ["A"]), "겹침": ov})
     # 넓힌 구간으로 사전을 다시 찾음: 7개 기준이면 기준 만들기로 가지 않음
     from graph.needs import refine_needs
     r = refine_needs([], [], ["들떠"], "A 위에 쿠션 올리면 들떠?", [])
