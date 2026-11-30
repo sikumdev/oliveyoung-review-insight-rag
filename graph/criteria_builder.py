@@ -57,21 +57,27 @@ class BuildState(TypedDict, total=False):
 
 # ── LLM 두 함수 (단위 시험에서 바꿔 끼움) ─────────────────────────────────────────
 
-def draft_llm(raw: str, question: str, products: list[str], existing: list[str]) -> tuple[CriterionDraft, str]:
+def _vars(p, **kw) -> dict:
+    """프롬프트 버전마다 변수가 다름 (v1: seven 없음) → 그 프롬프트가 받는 것만"""
+    return {k: v for k, v in kw.items() if k in p.input_variables}
+
+
+def draft_llm(raw: str, question: str, products: list[str], existing: list[str], skip: str = "") -> tuple[CriterionDraft, str]:
     from graph.llm import get_criteria_llm
-    from graph.criteria_prompts import get_prompt, DRAFT_NAME
+    from graph.criteria_prompts import get_prompt, DRAFT_NAME, seven_names
     p, ref = get_prompt(DRAFT_NAME)
-    msgs = p.format_messages(raw=raw, question=question or raw, products=", ".join(products[:6]),
-                             existing=", ".join(existing))
+    msgs = p.format_messages(**_vars(p, raw=raw, question=question or raw, products=", ".join(products[:6]),
+                                     existing=", ".join(existing), seven=seven_names(skip)))
     return get_criteria_llm().with_structured_output(CriterionDraft).invoke(msgs), ref
 
 
-def fix_llm(draft: dict, check: dict) -> tuple[WordsFix, str]:
+def fix_llm(draft: dict, check: dict, skip: str = "") -> tuple[WordsFix, str]:
     from graph.llm import get_criteria_llm
-    from graph.criteria_prompts import get_prompt, FIX_NAME
+    from graph.criteria_prompts import get_prompt, FIX_NAME, seven_names
     p, ref = get_prompt(FIX_NAME)
-    msgs = p.format_messages(name=draft["name"], pos_words=draft["pos_words"], neg_words=draft["neg_words"],
-                             exclude=draft.get("exclude", []), total=check["total"], problems=problems_text(check))
+    msgs = p.format_messages(**_vars(p, name=draft["name"], pos_words=draft["pos_words"], neg_words=draft["neg_words"],
+                                     exclude=draft.get("exclude", []), total=check["total"], problems=problems_text(check),
+                                     seven=seven_names(skip)))
     return get_criteria_llm().with_structured_output(WordsFix).invoke(msgs), ref
 
 
@@ -80,7 +86,8 @@ def problems_text(check: dict) -> str:
     for w in check["flagged"]:
         i = check["words"][w]
         ex = " / ".join(f"“{x}”" for x in i["examples"][:3])
-        lines.append(f"- '{w}' ({'칭찬' if i['side'] == 'pos' else '불만'} 쪽): {', '.join(i['problems'])} · 걸린 리뷰 {i['hits']}건"
+        side = {"pos": "칭찬 쪽", "neg": "불만 쪽", "exclude": "제외 낱말"}[i["side"]]
+        lines.append(f"- '{w}' ({side}): {', '.join(i['problems'])} · 걸린 리뷰 {i['hits']}건"
                      + (f" · 예: {ex}" if ex else ""))
     return "\n".join(lines)
 
@@ -92,7 +99,7 @@ def n_draft(st: BuildState) -> dict:
     existing = C.existing_names()
     if st.get("target"):      # 실험: 그 기준을 처음 보는 것으로 (기존 이름에서 뺌)
         existing = [n for n in existing if C.key_of(n) not in (C.key_of(st["target"]), C.key_of(st["raw"]))]
-    d, ref = draft_llm(st["raw"], st.get("question", ""), st.get("products", []), existing)
+    d, ref = draft_llm(st["raw"], st.get("question", ""), st.get("products", []), existing, st.get("target", ""))
     return {"draft": d.model_dump(), "fixes": 0, "prompt_ref": ref, "history": [{"step": "draft", "draft": d.model_dump()}]}
 
 
@@ -105,7 +112,7 @@ def n_check(st: BuildState) -> dict:
 
 
 def n_fix(st: BuildState) -> dict:
-    fx, ref = fix_llm(st["draft"], st["check"])
+    fx, ref = fix_llm(st["draft"], st["check"], st.get("target", ""))
     d = {**st["draft"], "pos_words": fx.pos_words, "neg_words": fx.neg_words, "exclude": fx.exclude}
     return {"draft": d, "fixes": st.get("fixes", 0) + 1, "prompt_ref": st.get("prompt_ref", "") + f" + {ref}",
             "history": st.get("history", []) + [{"step": "fix", "pos_words": fx.pos_words, "neg_words": fx.neg_words}]}
@@ -125,6 +132,7 @@ def n_finish(st: BuildState) -> dict:
     dropped = list(ch["flagged"])
     pos = [w for w in d["pos_words"] if w not in dropped]
     neg = [w for w in d["neg_words"] if w not in dropped]
+    d = {**d, "exclude": [x for x in d.get("exclude", []) if x not in ch.get("bad_exclude", [])]}
     if not pos and not neg:
         return {"result": {**base, "status": "failed", "name": d.get("name") or st["raw"], "dropped": dropped}}
     if st.get("dry_run"):

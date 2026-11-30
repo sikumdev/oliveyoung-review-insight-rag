@@ -53,7 +53,7 @@ def draft(**kw):
 
 
 def fake_draft(d):
-    def f(raw, question, products, existing):
+    def f(raw, question, products, existing, skip=""):
         CALLS["draft"] += 1
         return d, "test:draft"
     return f
@@ -63,7 +63,7 @@ def fake_fix(seq):
     """seq: 고칠 때마다 돌려줄 (pos, neg) 목록"""
     it = iter(seq)
 
-    def f(dr, ch):
+    def f(dr, ch, skip=""):
         CALLS["fix"] += 1
         pos, neg = next(it)
         return B.WordsFix(pos_words=pos, neg_words=neg, exclude=[]), "test:fix"

@@ -16,13 +16,13 @@ from langchain_core.prompts import ChatPromptTemplate
 
 DRAFT_NAME = "olyoung-criteria-draft"
 FIX_NAME = "olyoung-criteria-fix"
-TAG = os.environ.get("CRITERIA_PROMPT_TAG", "v1")      # 실험에서 버전을 바꿀 때: CRITERIA_PROMPT_TAG=v2
+TAG = os.environ.get("CRITERIA_PROMPT_TAG", "v2")      # 실험에서 버전을 바꿀 때: CRITERIA_PROMPT_TAG=v2
 
 TRAP_RULES = """단어 규칙 (꼭 지키세요)
 - 단어는 리뷰에서 찾을 줄기(어간) 형태로, 2~5글자. 한 글자 단어 금지 (예: '안', '좀')
 - 흔한 말 속에 우연히 들어 있는 조각 금지 (예: 지속력을 찾으려고 '무너'를 쓰면 '너무너무'에 걸림)
 - 제품 · 브랜드 이름의 조각 금지 (예: 피지를 찾으려고 '피지'를 쓰면 '피지오겔'에 걸림)
-- 기존 기준(보습 · 발림성 · 순함 · 산뜻함 · 백탁 · 화장 궁합 · 번들거림)의 단어를 쓰지 말 것 (예: '촉촉', '건조', '끈적')
+- 이미 있는 기준({seven})의 단어를 쓰지 말 것 — 다른 기준의 리뷰까지 세게 됨
 - 칭찬 쪽 표현과 불만 쪽 표현을 둘 다 (예: 다크닝 — 칭찬 '다크닝없', '안어두워' / 불만 '다크닝', '칙칙해', '어두워져')"""
 
 DRAFT_SYSTEM = """선크림 리뷰 챗봇의 '기준 만들기' 담당입니다. 사용자가 물은 기준을 리뷰에서 셀 수 있게 정의하세요.
@@ -54,16 +54,30 @@ FIX_HUMAN = """기준: {name}
 코드 검사에서 걸린 단어 (전체 리뷰 {total}건 기준, 걸린 건수 · 문장):
 {problems}"""
 
+# v2 (11-30): v1은 함정 규칙에 기존 7개 기준 이름을 글로 박아 둬서, 그 기준을 "처음 보는 기준"으로 시험하면
+#   그 기준의 단어를 쓰지 말라고 시키는 꼴이었음(실험 (a): 보습 · 발림성 모두 빈 묶음) → 기준 이름 목록을 변수 {seven}으로.
+#   운영에서는 기준 7개 전부, 실험에서는 시험하는 기준(target)을 뺀 목록. 함정 규칙은 글에 넣고 {seven}만 변수로 남김
+def _bake(system: str) -> str:
+    return system.replace("{trap_rules}", TRAP_RULES)
+
+
 LOCAL = {
-    DRAFT_NAME: ChatPromptTemplate.from_messages([("system", DRAFT_SYSTEM), ("human", DRAFT_HUMAN)]).partial(trap_rules=TRAP_RULES),
-    FIX_NAME: ChatPromptTemplate.from_messages([("system", FIX_SYSTEM), ("human", FIX_HUMAN)]).partial(trap_rules=TRAP_RULES),
+    DRAFT_NAME: ChatPromptTemplate.from_messages([("system", _bake(DRAFT_SYSTEM)), ("human", DRAFT_HUMAN)]),
+    FIX_NAME: ChatPromptTemplate.from_messages([("system", _bake(FIX_SYSTEM)), ("human", FIX_HUMAN)]),
 }
+
+
+def seven_names(skip: str = "") -> str:
+    """함정 규칙의 '이미 있는 기준' 목록 (skip: 실험에서 시험하는 기준 키 · 이름)"""
+    from graph.needs_lexicon import NEEDS
+    from graph.needs import compact
+    return " · ".join(n.label for n in NEEDS if compact(skip) not in (compact(n.key), compact(n.label)))
 _CACHE: dict = {}
 
 
 def _sha(name: str) -> str:
     p = LOCAL[name]
-    raw = "".join(m.prompt.template for m in p.messages) + TRAP_RULES
+    raw = "".join(m.prompt.template for m in p.messages)
     return hashlib.sha1(raw.encode()).hexdigest()[:8]
 
 

@@ -1,0 +1,293 @@
+{
+ "model": "gpt-4o",
+ "total": {
+  "input": 4161,
+  "output": 350,
+  "calls": 5,
+  "usd": 0.0139
+ },
+ "items": [
+  {
+   "raw": "보습",
+   "usage": {
+    "input": 1824,
+    "output": 155,
+    "calls": 2,
+    "usd": 0.00611
+   },
+   "result": {
+    "raw": "보습",
+    "fixes": 1,
+    "history": [
+     {
+      "step": "draft",
+      "draft": {
+       "usable": true,
+       "same_as": "",
+       "name": "보습",
+       "pos_words": [
+        "보습",
+        "촉촉",
+        "수분감",
+        "수분충전"
+       ],
+       "neg_words": [
+        "건조",
+        "푸석",
+        "메마르",
+        "당김"
+       ],
+       "exclude": [],
+       "desc_pos": "보습이 잘 되어 촉촉하다고 볼 리뷰입니다.",
+       "desc_neg": "보습이 부족해 건조하다고 볼 리뷰입니다.",
+       "desc_none": "보습과 관련 없는 리뷰입니다."
+      }
+     },
+     {
+      "step": "check",
+      "flagged": [
+       "촉촉",
+       "건조"
+      ],
+      "hits": {
+       "보습": 110,
+       "촉촉": 1852,
+       "수분감": 393,
+       "수분충전": 2,
+       "건조": 740,
+       "푸석": 10,
+       "메마르": 0,
+       "당김": 66
+      }
+     },
+     {
+      "step": "fix",
+      "pos_words": [
+       "보습",
+       "수분감",
+       "수분충전",
+       "수분공급",
+       "촉촉함"
+      ],
+      "neg_words": [
+       "푸석",
+       "메마르",
+       "당김",
+       "건조함",
+       "건조해짐"
+      ]
+     },
+     {
+      "step": "check",
+      "flagged": [],
+      "hits": {
+       "보습": 110,
+       "수분감": 393,
+       "수분충전": 2,
+       "수분공급": 2,
+       "촉촉함": 0,
+       "푸석": 10,
+       "메마르": 0,
+       "당김": 66,
+       "건조함": 0,
+       "건조해짐": 0
+      }
+     }
+    ],
+    "prompt_ref": "langsmith:olyoung-criteria-draft:4dc6eb68 + langsmith:olyoung-criteria-fix:f76c3800",
+    "status": "dry_run",
+    "name": "보습",
+    "dropped": [],
+    "draft": {
+     "usable": true,
+     "same_as": "",
+     "name": "보습",
+     "pos_words": [
+      "보습",
+      "수분감",
+      "수분충전",
+      "수분공급",
+      "촉촉함"
+     ],
+     "neg_words": [
+      "푸석",
+      "메마르",
+      "당김",
+      "건조함",
+      "건조해짐"
+     ],
+     "exclude": [
+      "촉촉",
+      "건조"
+     ],
+     "desc_pos": "보습이 잘 되어 촉촉하다고 볼 리뷰입니다.",
+     "desc_neg": "보습이 부족해 건조하다고 볼 리뷰입니다.",
+     "desc_none": "보습과 관련 없는 리뷰입니다."
+    }
+   },
+   "score": {
+    "recall": 0.224,
+    "extra": 0.002,
+    "ref_reviews": 2412,
+    "ai_reviews": 542,
+    "trap_words_first": 2,
+    "trap_words_final": 0,
+    "fixes": 1,
+    "status": "dry_run"
+   }
+  },
+  {
+   "raw": "발림성",
+   "usage": {
+    "input": 2337,
+    "output": 195,
+    "calls": 3,
+    "usd": 0.00779
+   },
+   "result": {
+    "raw": "발림성",
+    "fixes": 2,
+    "history": [
+     {
+      "step": "draft",
+      "draft": {
+       "usable": true,
+       "same_as": "",
+       "name": "발림성",
+       "pos_words": [
+        "잘발라",
+        "부드럽게",
+        "매끄럽게"
+       ],
+       "neg_words": [
+        "뻑뻑",
+        "잘안발라",
+        "뭉쳐"
+       ],
+       "exclude": [],
+       "desc_pos": "발림성이 좋다고 볼 리뷰",
+       "desc_neg": "발림성이 나쁘다고 볼 리뷰",
+       "desc_none": "발림성을 말한 것이 아닌 리뷰"
+      }
+     },
+     {
+      "step": "check",
+      "flagged": [
+       "뭉쳐"
+      ],
+      "hits": {
+       "잘발라": 28,
+       "부드럽게": 492,
+       "매끄럽게": 19,
+       "뻑뻑": 272,
+       "잘안발라": 1,
+       "뭉쳐": 14
+      }
+     },
+     {
+      "step": "fix",
+      "pos_words": [
+       "잘발라",
+       "부드럽게",
+       "매끄럽게"
+      ],
+      "neg_words": [
+       "뻑뻑",
+       "잘안발라",
+       "밀려"
+      ]
+     },
+     {
+      "step": "check",
+      "flagged": [
+       "밀려"
+      ],
+      "hits": {
+       "잘발라": 28,
+       "부드럽게": 492,
+       "매끄럽게": 19,
+       "뻑뻑": 272,
+       "잘안발라": 1,
+       "밀려": 71
+      }
+     },
+     {
+      "step": "fix",
+      "pos_words": [
+       "잘발라",
+       "부드럽게",
+       "매끄럽게",
+       "쉽게발라",
+       "고르게"
+      ],
+      "neg_words": [
+       "뻑뻑",
+       "잘안발라",
+       "뭉쳐",
+       "거칠게",
+       "발림안좋"
+      ]
+     },
+     {
+      "step": "check",
+      "flagged": [
+       "뭉쳐"
+      ],
+      "hits": {
+       "잘발라": 28,
+       "부드럽게": 492,
+       "매끄럽게": 19,
+       "쉽게발라": 1,
+       "고르게": 28,
+       "뻑뻑": 272,
+       "잘안발라": 1,
+       "뭉쳐": 14,
+       "거칠게": 0,
+       "발림안좋": 0
+      }
+     }
+    ],
+    "prompt_ref": "langsmith:olyoung-criteria-draft:4dc6eb68 + langsmith:olyoung-criteria-fix:f76c3800 + langsmith:olyoung-criteria-fix:f76c3800",
+    "status": "dry_run",
+    "name": "발림성",
+    "dropped": [
+     "뭉쳐"
+    ],
+    "draft": {
+     "usable": true,
+     "same_as": "",
+     "name": "발림성",
+     "pos_words": [
+      "잘발라",
+      "부드럽게",
+      "매끄럽게",
+      "쉽게발라",
+      "고르게"
+     ],
+     "neg_words": [
+      "뻑뻑",
+      "잘안발라",
+      "거칠게",
+      "발림안좋"
+     ],
+     "exclude": [
+      "밀려"
+     ],
+     "desc_pos": "발림성이 좋다고 볼 리뷰",
+     "desc_neg": "발림성이 나쁘다고 볼 리뷰",
+     "desc_none": "발림성을 말한 것이 아닌 리뷰"
+    }
+   },
+   "score": {
+    "recall": 0.291,
+    "extra": 0.107,
+    "ref_reviews": 2333,
+    "ai_reviews": 759,
+    "trap_words_first": 1,
+    "trap_words_final": 0,
+    "fixes": 2,
+    "status": "dry_run"
+   }
+  }
+ ]
+}

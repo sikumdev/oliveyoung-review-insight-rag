@@ -256,6 +256,13 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
     """
     corpus = _corpus()
     total = len(corpus) or 1
+    # 제외 낱말 검사 (11-30 실험 (a) v2에서 발견): 제외 낱말은 '찾을 단어를 품은 더 긴 다른 낱말'이어야 함 (예: '향' → '영향').
+    #   찾을 단어와 같거나 찾을 단어 속에 들어 있는 제외 낱말은 그 단어를 지워 버림 → 검사를 피해 가는 길이 됨
+    #   (보습: 걸린 '촉촉' · '건조'를 제외 낱말에 넣어 통과 → '촉촉함' · '건조함'까지 0건) → 문제로 보고 뺌
+    all_words = [compact(w) for w in list(pos_words) + list(neg_words) if compact(w)]
+    bad_exclude = [x for x in (exclude or []) if compact(x) and
+                   not any(len(compact(x)) > len(w) and w in compact(x) for w in all_words)]
+    exclude = [x for x in (exclude or []) if x not in bad_exclude]
     names = _name_tokens()
     seven = _seven_words(skip_seven)
     excl = [compact(x) for x in (exclude or []) if compact(x)]
@@ -293,4 +300,8 @@ def check_words(pos_words: list[str], neg_words: list[str], exclude: list[str] |
             out[raw] = info
             if info["problems"]:
                 flagged.append(raw)
-    return {"words": out, "flagged": flagged, "total": total}
+    for x in bad_exclude:
+        out[f"(제외) {x}"] = {"side": "exclude", "hits": 0, "share": 0.0, "examples": [],
+                             "problems": ["제외 낱말이 찾을 단어를 품은 더 긴 낱말이 아님 (찾을 단어를 지워 버림)"]}
+        flagged.append(f"(제외) {x}")
+    return {"words": out, "flagged": flagged, "total": total, "bad_exclude": bad_exclude}
