@@ -1,0 +1,18 @@
+{
+ "name": "cases_t1",
+ "script": "eval/criteria_cases.py",
+ "args": [
+  "/private/tmp/claude-501/-Users-kimsiyeon-portfolio-v2/19a15049-40d4-45c7-b45d-9ef1b1188ef7/scratchpad/t1.json",
+  "eval/stage_logs/criteria_cases_T1_result.json",
+  "--once"
+ ],
+ "usd": 0.00233,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 14419,
+   "output": 273,
+   "usd": 0.00233
+  }
+ },
+ "error": null
+}

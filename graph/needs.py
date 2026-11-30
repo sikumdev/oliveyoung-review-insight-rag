@@ -133,7 +133,11 @@ def refine_needs(
     others = [o for o in (other_needs or []) if compact(o.replace("선크림", ""))]
     # 제품 이름은 코드가 찾은 부분만 지움 (11-30): AI의 products_mentioned는 "닥터지 커버"처럼 항목까지 붙여 오거나
     #   비워 올 때가 있어("달바 퍼플 톤업"의 '톤업'이 기준으로 잡힘) — 30개 제품 이름과 맞춘 부분(names_in_text)만 씀
+    llm_products = list(products or [])
     products = code_product_names(current_text)
+    # AI가 제품 이름에 붙여 온 낱말 중 코드가 찾은 제품 이름 밖의 것 → 물은 항목 후보 (11-30)
+    #   예: AI 제품 "A XX" · 코드 제품 "A" → 'XX'. AI 제품이 30개 제품으로 정해지면 건드리지 않음
+    asked_terms = list(asked_terms or []) + leftover_from_products(llm_products, products)
 
     # ① 사전 ② 표현을 근거로 쓴 기준 → 버리고 그 표현을 기타로
     kept = []
@@ -211,6 +215,21 @@ def refine_needs(
             continue
         final_others.append(o.replace("선크림", "").strip())
     return [n for n, _ in pairs], [q for _, q in pairs], final_others
+
+
+def leftover_from_products(llm_products: list[str], code_names: list[str]) -> list[str]:
+    """AI 제품 이름이 안 정해지고 코드 제품 이름을 품으면, 코드 이름의 낱말을 뺀 나머지 낱말"""
+    from rag.products import resolve_product
+    out = []
+    for p in llm_products or []:
+        if resolve_product(p)["status"] in ("ok", "ambiguous"):
+            continue
+        for c in code_names:
+            if compact(c) and compact(c) in compact(p):
+                rest = [w for w in p.split() if compact(w) and compact(w) not in compact(c)]
+                if rest:
+                    out.append(" ".join(rest))
+    return out
 
 
 def code_product_names(text: str) -> list[str]:

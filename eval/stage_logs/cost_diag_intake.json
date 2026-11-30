@@ -1,0 +1,14 @@
+{
+ "name": "diag_intake",
+ "script": "/private/tmp/claude-501/-Users-kimsiyeon-portfolio-v2/19a15049-40d4-45c7-b45d-9ef1b1188ef7/scratchpad/diag_intake.py",
+ "args": [],
+ "usd": 0.01156,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 73440,
+   "output": 902,
+   "usd": 0.01156
+  }
+ },
+ "error": null
+}
