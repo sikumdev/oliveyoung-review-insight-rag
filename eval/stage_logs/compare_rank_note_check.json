@@ -1,0 +1,500 @@
+{
+ "results": [
+  {
+   "name": "셋: 판정한 줄마다 '1 · 2위 차이: '",
+   "ok": true,
+   "detail": [
+    "| 보습 | 칭찬 70% (27건 중) | 칭찬 99% (70건 중) | 칭찬 100% (125건 중) | 1 · 2위 차이: 비슷 |",
+    "| 백탁 없음 | 칭찬 65% (65건 중) | 칭찬 96% (45건 중) | 칭찬 100% (42건 중) | 1 · 2위 차이: 비슷 |"
+   ]
+  },
+  {
+   "name": "셋: 안내에 1위와 2위만 한 줄 (data.note · 마크다운)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "셋: 판정 계산은 그대로 (judge_stat과 같음)",
+   "ok": true,
+   "detail": [
+    "비슷",
+    "비슷"
+   ]
+  },
+  {
+   "name": "둘: 문구 그대로 ('1 · 2위' 없음)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "LLM 막힘 (돈 0)",
+   "ok": true,
+   "detail": "failed"
+  }
+ ],
+ "data3": {
+  "tool": "compare",
+  "products": [
+   {
+    "goods_no": "A000000180162",
+    "name": "닥터지 그린 마일드 업 선 플러스",
+    "rating": 4.8,
+    "review_count": 25188
+   },
+   {
+    "goods_no": "A000000246780",
+    "name": "라운드랩 자작나무 수분 선크림",
+    "rating": 4.8,
+    "review_count": 44956
+   },
+   {
+    "goods_no": "A000000207901",
+    "name": "아누아 어성초 실키 모이스처 선크림",
+    "rating": 4.9,
+    "review_count": 3600
+   }
+  ],
+  "pending_criteria": [],
+  "criteria_built": [],
+  "rows": [
+   {
+    "axis": "보습",
+    "kind": "stat",
+    "basis": "리뷰 집계",
+    "verdict": "비슷",
+    "items": [
+     {
+      "goods_no": "A000000180162",
+      "pct": 70,
+      "pos_n": 19,
+      "mention": 27
+     },
+     {
+      "goods_no": "A000000246780",
+      "pct": 99,
+      "pos_n": 69,
+      "mention": 70
+     },
+     {
+      "goods_no": "A000000207901",
+      "pct": 100,
+      "pos_n": 125,
+      "mention": 125
+     }
+    ],
+    "label_pos": "촉촉해요",
+    "winner": null,
+    "winner_name": "",
+    "cells": [
+     "칭찬 70% (27건 중)",
+     "칭찬 99% (70건 중)",
+     "칭찬 100% (125건 중)"
+    ],
+    "values": {
+     "A000000180162": {
+      "pos": 0.7037,
+      "mention": 27,
+      "p": 0.7893
+     },
+     "A000000246780": {
+      "pos": 0.9857,
+      "mention": 70,
+      "p": 0.9677
+     },
+     "A000000207901": {
+      "pos": 1.0,
+      "mention": 125,
+      "p": 0.9869
+     }
+    },
+    "z": 0.92,
+    "reason": "",
+    "tone": null
+   },
+   {
+    "axis": "백탁 없음",
+    "kind": "stat",
+    "basis": "리뷰 집계",
+    "verdict": "비슷",
+    "items": [
+     {
+      "goods_no": "A000000180162",
+      "pct": 65,
+      "pos_n": 42,
+      "mention": 65
+     },
+     {
+      "goods_no": "A000000246780",
+      "pct": 96,
+      "pos_n": 43,
+      "mention": 45
+     },
+     {
+      "goods_no": "A000000207901",
+      "pct": 100,
+      "pos_n": 42,
+      "mention": 42
+     }
+    ],
+    "label_pos": "백탁 없어요",
+    "winner": null,
+    "winner_name": "",
+    "cells": [
+     "칭찬 65% (65건 중)",
+     "칭찬 96% (45건 중)",
+     "칭찬 100% (42건 중)"
+    ],
+    "values": {
+     "A000000180162": {
+      "pos": 0.6462,
+      "mention": 65,
+      "p": 0.6921
+     },
+     "A000000246780": {
+      "pos": 0.9556,
+      "mention": 45,
+      "p": 0.9204
+     },
+     "A000000207901": {
+      "pos": 1.0,
+      "mention": 42,
+      "p": 0.9488
+     }
+    },
+    "z": 0.65,
+    "reason": "",
+    "tone": null
+   }
+  ],
+  "auto_axes": false,
+  "note": [
+   "> 숫자 = 그 기준을 말한 리뷰 중 칭찬 비율 (말한 리뷰 수). 판정은 리뷰 수를 감안한 차이로: 뚜렷하면 우세, 작으면 약간 우세, 구분되지 않으면 비슷 (언급 5건 미만은 판정하지 않음)",
+   "> 제품이 셋 이상이면 판정은 기준마다 1위와 2위만 비교한 결과예요 (3위부터는 판정에 넣지 않아요)"
+  ],
+  "best_for": {},
+  "conclusion": "",
+  "compare_status": "failed",
+  "suggest": [
+   "닥터지 그린 마일드 업 선 플러스 리뷰 요약해줘"
+  ],
+  "evidence": {
+   "widened": false,
+   "rows": [
+    {
+     "axis": "보습",
+     "kind": "stat",
+     "by_goods": {
+      "A000000180162": {
+       "visible": [
+        {
+         "id": "795",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "화장전에 바르기도 촉촉해서 좋아요",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.03.14"
+        }
+       ],
+       "more": [
+        {
+         "id": "653",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "제가 이번에 구매한 라인은 되게 촉촉한 편이고요",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.03.08"
+        },
+        {
+         "id": "650",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "촉촉하고 순하고 톤업도 돼서 좋네용 👍🏻👍🏻",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.03.07"
+        },
+        {
+         "id": "718",
+         "criterion": "보습",
+         "sentiment": "negative",
+         "score": 5,
+         "quote": "가끔 건조함이 느껴지기도 하지만 보습 잘 해주면 이 제품만큼 잘 맞는 게 없답니다.",
+         "who": "민감성 · 뉴트럴",
+         "level": "전체 사용자",
+         "date": "2026.03.09"
+        }
+       ],
+       "rare": false,
+       "skip": ""
+      },
+      "A000000246780": {
+       "visible": [
+        {
+         "id": "563",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "올영 세일때 반기별로는 무조건 구매합니닷💖 발림성 좋고, 화장하기전에 바르기도 좋고 촉촉하고 다해요",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.03.16"
+        }
+       ],
+       "more": [
+        {
+         "id": "537",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "바르고 나면 피부가 촉촉해지고 다음",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.03.15"
+        },
+        {
+         "id": "420",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "백탁도 덜하고 기름진듯하면커 촉촉하니 괜찮더라구요",
+         "who": "지성 · 쿨톤",
+         "level": "전체 사용자",
+         "date": "2026.03.15"
+        },
+        {
+         "id": "585",
+         "criterion": "보습",
+         "sentiment": "negative",
+         "score": 5,
+         "quote": "바르고 좀 두들겨주면 잘 스며들어서 번들거리지도 않고 저한테는 딱 좋았어요😍 근데 솔직히 다른 리뷰들과 같이 건조한 감은 없잖아 있어서 좀 건조하다",
+         "who": "중성 · 뉴트럴",
+         "level": "전체 사용자",
+         "date": "2022.07.31"
+        }
+       ],
+       "rare": false,
+       "skip": ""
+      },
+      "A000000207901": {
+       "visible": [
+        {
+         "id": "5952",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "사용했는데 슌하고 수분 촉촉하게 발려요~",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.02.27"
+        }
+       ],
+       "more": [
+        {
+         "id": "5837",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "화장하기 전에 촉촉하게 바르기 좋고 화장이 밀리지않아서 좋았어요",
+         "who": "지성 · 웜톤",
+         "level": "전체 사용자",
+         "date": "2025.07.21"
+        },
+        {
+         "id": "5852",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "촉촉해서 에센스 바르는 거 같아요.",
+         "who": "건성 · 가을웜",
+         "level": "전체 사용자",
+         "date": "2025.04.06"
+        },
+        {
+         "id": "5977",
+         "criterion": "보습",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "진정이 강화된 촉촉한 밀크에센스제형으로 바르기도 쉽고 자외선에 고생한 피부에 여러번 덧바르기 좋았어요",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2025.03.31"
+        }
+       ],
+       "rare": false,
+       "skip": ""
+      }
+     }
+    },
+    {
+     "axis": "백탁 없음",
+     "kind": "stat",
+     "by_goods": {
+      "A000000180162": {
+       "visible": [
+        {
+         "id": "713",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "백탁현상도 별로 없어요",
+         "who": "복합성 · 뉴트럴",
+         "level": "전체 사용자",
+         "date": "2026.03.18"
+        }
+       ],
+       "more": [
+        {
+         "id": "620",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "백탁현상 별로ㅜ없다",
+         "who": "지성 · 여름쿨",
+         "level": "전체 사용자",
+         "date": "2026.03.18"
+        },
+        {
+         "id": "657",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "백탁도 심하지 않고 본인 피부처럼 보여서 좋아요.",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.03.12"
+        },
+        {
+         "id": "660",
+         "criterion": "백탁없음",
+         "sentiment": "negative",
+         "score": 5,
+         "quote": "백탁 현상이 있지만 오히려 메이크업베이스 역할을 하는 것 같아서 좋아요.",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.03.13"
+        }
+       ],
+       "rare": false,
+       "skip": ""
+      },
+      "A000000246780": {
+       "visible": [
+        {
+         "id": "474",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "수분크림처럼 가벼워서 답답하거나 백탁 없음",
+         "who": "건성 · 뉴트럴",
+         "level": "전체 사용자",
+         "date": "2026.03.19"
+        }
+       ],
+       "more": [
+        {
+         "id": "602",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "백탁도 없어서 너무 좋아요!",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2026.03.15"
+        },
+        {
+         "id": "498",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "원쁠원에 화장 밀리지 않고 백탁 없고 무색 무향이라 건강해요",
+         "who": "복합성 · 쿨톤",
+         "level": "전체 사용자",
+         "date": "2026.03.14"
+        },
+        {
+         "id": "599",
+         "criterion": "백탁없음",
+         "sentiment": "negative",
+         "score": 3,
+         "quote": "전 팟 컨실러를 사용중인데 이 제품을 베이스로 깔면 떼 처럼 밀려나오고 컨실러 부분만 하얗게 떠요",
+         "who": "복합건성 · 봄웜",
+         "level": "전체 사용자",
+         "date": "2026.03.02"
+        }
+       ],
+       "rare": false,
+       "skip": ""
+      },
+      "A000000207901": {
+       "visible": [
+        {
+         "id": "5927",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 4,
+         "quote": "발림성도 괜찮고 백탁도 별로 없어서 사용하는데 불편한 것이 없네요.",
+         "who": "",
+         "level": "전체 사용자",
+         "date": "2025.10.28"
+        }
+       ],
+       "more": [
+        {
+         "id": "5813",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "백탁도 없고 어성초추출물 함유로 진정효과도 있는 선크림이라 좋아요!",
+         "who": "지성 · 쿨톤",
+         "level": "전체 사용자",
+         "date": "2025.01.09"
+        },
+        {
+         "id": "5930",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "가볍고수분로션같은 제형에 백탁없고 끈적임없는 유기자차 눈시림 없고 부드러운 펴바르기편함",
+         "who": "민감성 · 뉴트럴",
+         "level": "전체 사용자",
+         "date": "2024.11.22"
+        },
+        {
+         "id": "5917",
+         "criterion": "백탁없음",
+         "sentiment": "positive",
+         "score": 5,
+         "quote": "백탁 현상 없이 기초 제품처럼 발려서 놀랐어요",
+         "who": "복합성 · 뉴트럴",
+         "level": "전체 사용자",
+         "date": "2024.10.10"
+        }
+       ],
+       "rare": false,
+       "skip": ""
+      }
+     }
+    }
+   ]
+  },
+  "memo": {
+   "goods_nos": [
+    "A000000180162",
+    "A000000246780",
+    "A000000207901"
+   ],
+   "names": [
+    "닥터지 그린 마일드 업 선 플러스",
+    "라운드랩 자작나무 수분 선크림",
+    "아누아 어성초 실키 모이스처 선크림"
+   ]
+  },
+  "say": "닥터지 그린 마일드 업 선 플러스 vs 라운드랩 자작나무 수분 선크림 vs 아누아 어성초 실키 모이스처 선크림, 전체 사용자 리뷰 숫자로 비교해 봤어요."
+ },
+ "notices3": []
+}

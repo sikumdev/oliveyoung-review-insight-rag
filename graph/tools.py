@@ -597,6 +597,11 @@ COMPARE_AUTO_FALLBACK = 3              # 전부 "비슷"이면 차이가 큰 순
 VERDICT_WORDS = ("우세", "약간 우세", "비슷")
 
 
+# 12-01 사용자 결정: 제품이 셋 이상이면 판정은 1위와 2위만 비교한 것 — 판정 문구에 밝힘 (판정 계산은 그대로, 두 제품이면 문구 그대로)
+RANK_PAIR_PREFIX = "1 · 2위 차이: "
+RANK_PAIR_NOTE = "제품이 셋 이상이면 판정은 기준마다 1위와 2위만 비교한 결과예요 (3위부터는 판정에 넣지 않아요)"
+
+
 def verdict_from_z(z: float) -> str:
     a = abs(z)
     return "우세" if a >= Z_STRONG else ("약간 우세" if a >= Z_MILD else "비슷")
@@ -925,6 +930,8 @@ def compare(
             vtext += " (집계 데이터 없음 · 리뷰 요약 기준)"
         if j["basis"] in ("즉석 판별", "AI가 정한 기준"):
             vtext += " (지금 판별한 숫자" + (" · AI가 정한 기준" if j["basis"] == "AI가 정한 기준" else "") + ")"
+        if len(goods_nos) >= 3 and j["verdict"] != "판정하지 않음":
+            vtext = f"{RANK_PAIR_PREFIX}{vtext}"      # 12-01 사용자 결정: 셋 이상이면 판정은 1위 vs 2위만 (judge_stat · judge_official)
         lines.append(f"| {label} | " + " | ".join(j["cells"][g] for g in goods_nos) + f" | {vtext} |")
         data_rows.append({"axis": label, "kind": k, "basis": j["basis"], "verdict": j["verdict"],
                           # 11-30 화면 결정: 칸마다 칭찬 % · 칭찬 수 · 언급 수(공식 줄은 공식 %), 기준 이름 옆 자연스러운 말
@@ -934,6 +941,8 @@ def compare(
                           "z": j.get("z"), "reason": j.get("reason", ""), "tone": j.get("tone")})
     note = ["> 숫자 = 그 기준을 말한 리뷰 중 칭찬 비율 (말한 리뷰 수). 판정은 리뷰 수를 감안한 차이로: "
             "뚜렷하면 우세, 작으면 약간 우세, 구분되지 않으면 비슷 (언급 5건 미만은 판정하지 않음)"]
+    if len(goods_nos) >= 3:
+        note.append(f"> {RANK_PAIR_NOTE}")
     if any(k == "official" for k, _, _ in rows):
         note.append("> 발림성: '공식 N%' = 올리브영 공식 발림성 점수(리뷰 설문 '아주 만족해요' 비율). 10%p 이상 우세 · 5~10%p 약간 우세")
     for k, ax, j in rows:

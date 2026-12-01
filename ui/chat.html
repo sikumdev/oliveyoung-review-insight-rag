@@ -256,10 +256,12 @@ function cmpCardD(d) {
   const colh = many ? '' : `<div class="colh2">${sn.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
   const rows = (d.rows || []).map(r => {
     const items = r.items || ps.map(p => ({ goods_no: p.goods_no }));
-    const grayChip = (r.verdict === '비슷' || r.verdict === '판정하지 않음') ? `<span class="vc gray">${esc(r.verdict)}</span>` : '';
+    // 12-01: 셋 이상이면 판정은 1 · 2위만 비교한 것 — 칩 글에 밝힘 (두 제품이면 그대로, 디자인 그대로)
+    const vtext = many && r.verdict !== '판정하지 않음' ? `1 · 2위 차이: ${r.verdict}` : r.verdict;
+    const grayChip = (r.verdict === '비슷' || r.verdict === '판정하지 않음') ? `<span class="vc gray">${esc(vtext)}</span>` : '';
     const cells = items.map((it, i) => {
       const win = r.winner && it.goods_no === r.winner;
-      const chip = win ? `<span class="vc">${esc(r.verdict)}</span>` : '';
+      const chip = win ? `<span class="vc">${esc(vtext)}</span>` : '';
       const who = many ? `<span class="who">${esc(sn[i])}</span>` : '';
       if (it.official !== undefined) return `<div class="tl${win ? ' w' : ''}">${who}<div class="pl"><b>${it.official != null ? `공식 ${it.official}%` : '–'}</b>${chip}</div><small>올영 공식 점수</small></div>`;
       if (it.pct != null) return `<div class="tl${win ? ' w' : ''}">${who}<div class="pl"><b>${it.pct}%</b>${chip}</div><small>${it.mention}건 중</small></div>`;
@@ -268,7 +270,7 @@ function cmpCardD(d) {
     }).join('');
     return `<div class="rd"><div class="td"><span class="lb">${esc(r.axis)}</span>${r.label_pos ? `<span class="php">${esc(r.label_pos)}</span>` : ''}${grayChip}</div><div class="two">${cells}</div></div>`;
   }).join('');
-  const note = (d.note || []).filter(x => /물은 기준이 없어서|⚠️/.test(x)).map(x => esc(x.replace(/^>\s*/, ''))).join('<br>');
+  const note = (d.note || []).filter(x => /물은 기준이 없어서|⚠️|1위와 2위만/.test(x)).map(x => esc(x.replace(/^>\s*/, ''))).join('<br>');
   const aiOk = (d.compare_status || (d.conclusion ? 'ok' : '')) === 'ok';
   const ai = aiOk && d.conclusion ? `<div class="aib"><div class="t"><span class="badge">AI</span><span>💡 ${esc(d.conclusion)}</span></div><div class="sub"><span class="src ai">AI 작성</span></div></div>` : '';
   // 근거 리뷰: 기준마다 제품별 카드 (왼쪽부터 제품 순서). 접힘 = 첫 기준의 한 쌍, 펼침 = 전부
