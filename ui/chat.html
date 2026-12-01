@@ -155,7 +155,9 @@
 <script>
 /* 시안의 재생 스크립트(SCENES) 대신 langgraph dev 서버 API의 실제 스트림을 그린다
    - POST /threads → thread_id 하나만 들고 있음 ("새 대화" = 새 thread)
-   - POST /threads/{id}/runs/stream  stream_mode: custom(상태 · 블록 · 안내) + messages(마무리 문장 글자 스트림) + updates(되묻기 멈춤)
+   - POST /threads/{id}/runs/stream  stream_mode: custom(상태 · 블록 · 안내 · 마무리 글) + updates(워크플로 되묻기 멈춤, 워크플로만)
+     12-01: messages(LLM 글자 스트림)는 받지 않음 — 걸러지기 전 원문(숫자 · 목록 · 평가 문장)이 화면 · 네트워크에 나가지 않게.
+     마무리 문장은 서버가 거른 final 글만 한 번에 보임. 그동안은 진행 표시 '결론을 정리하는 중…' (에이전트)
    - 워크플로 되묻기(interrupt) 뒤의 답은 command: {resume}, 에이전트는 되묻기도 보통 턴이라 input으로 */
 const $ = (s, el = document) => el.querySelector(s);
 const chat = $('#chat'), field = $('#field'), sendBtn = $('#send');
@@ -208,6 +210,8 @@ function statusEvent(ctx, ev) {
   later(async () => {
     if (!ctx.card) newCard(ctx);
     const c = ctx.card;
+    // 12-01: 도구를 더 부르면 '결론을 정리하는 중…'은 맞지 않으므로 지움 (그 자리에 새 단계가 이어짐)
+    if (ev.id !== CLOSING_ID && c.items[CLOSING_ID]) { c.items[CLOSING_ID].li.remove(); delete c.items[CLOSING_ID]; c.n--; }
     let it = c.items[ev.id];
     if (ev.state === 'start' || !it) {
       const li = el('li', 'run enter', `<span class="ico">${esc(ev.icon || '•')}</span><span class="txt">${esc(ev.text)}</span><span class="state"><span class="spin"></span></span>`);
@@ -472,7 +476,10 @@ function blockEvent(ctx, ev) {
     await sleep(60); b.querySelectorAll('.bar em').forEach(e => { e.style.width = e.dataset.w; });
     ctx.blocks++;
   });
+  // 12-01: 에이전트는 블록 뒤에 마무리 문장을 씀 — 원문을 흘려 보내지 않고 진행 표시만 (final 글이 오면 완료)
+  if (assistant === 'oliveyoung_agent') statusEvent(ctx, { id: CLOSING_ID, state: 'start', icon: '✍️', text: '결론을 정리하는 중…' });
 }
+const CLOSING_ID = 'closing';
 function chips(stack, label, items, onPick) {
   if (!items || !items.length) return;
   if (label) stack.append(el('div', 'hint enter', label));
@@ -482,6 +489,13 @@ function chips(stack, label, items, onPick) {
 }
 function finalEvent(ctx, ev) {
   later(async () => {
+    const ci = ctx.card && ctx.card.items[CLOSING_ID];
+    if (ci) {      // 마무리 진행 표시: 답이면 완료로, 아니면(되묻기 · 안내) 지움
+      if (ev.kind === 'answer' && (ev.text || ev.notice)) {
+        ci.li.classList.remove('run'); $('.state', ci.li).innerHTML = '<span class="check"></span>';
+        $('.txt', ci.li).textContent = '결론 정리 완료'; ctx.card.labels.push('결론 정리 완료');
+      } else { ci.li.remove(); delete ctx.card.items[CLOSING_ID]; ctx.card.n--; }
+    }
     closeCard(ctx);
     if (ev.kind === 'notool') {
       ctx.stack.append(el('div', 'notool enter', '도구를 쓰지 않았어요'));
@@ -493,25 +507,12 @@ function finalEvent(ctx, ev) {
       if (assistant === 'oliveyoung_chatbot') waiting = true;
     } else {
       // 12-01: 추천 안내(코드 글)는 따로 말풍선, AI가 쓴 글(ev.ai)에는 비교 카드와 같은 'AI 작성' 표시
-      if (ev.notice) { const nb = el('div', 'say enter', esc(ev.notice)); if (ctx.stream) ctx.stream.before(nb); else ctx.stack.append(nb); }
+      if (ev.notice) ctx.stack.append(el('div', 'say enter', esc(ev.notice)));
       const aiTag = ev.ai ? '<div class="sub"><span class="src ai">AI 작성</span></div>' : '';
-      if (ev.text) {
-        if (ctx.stream) { ctx.stream.innerHTML = esc(ev.text) + aiTag; ctx.stream.classList.remove('caret'); }
-        else ctx.stack.append(el('div', 'say enter', esc(ev.text) + aiTag));
-      } else if (ctx.stream) { ctx.stream.remove(); }
+      if (ev.text) ctx.stack.append(el('div', 'say enter', esc(ev.text) + aiTag));
       chips(ctx.stack, '이어서 해볼 수 있어요', (ev.suggest || []).slice(0, 2), send);
     }
     ctx.finished = true; bottom();
-  });
-}
-function streamText(ctx, text) {
-  // 에이전트 마무리 문장 (messages 스트림). 자리표시 · 범위 밖 표시는 화면에 내지 않음
-  const clean = text.replace(/\[\[\s*블록\s*:\s*\d+\s*\]\]/g, '').replace('[범위 밖]', '').replace(/\n{2,}/g, '\n').trim();
-  if (!clean) return;
-  later(() => {
-    closeCard(ctx);
-    if (!ctx.stream) { ctx.stream = el('div', 'say enter caret'); ctx.stack.append(ctx.stream); }
-    ctx.stream.textContent = clean; bottom();
   });
 }
 
@@ -520,8 +521,10 @@ async function send(text) {
   if (busy || !thread) return;
   busy = true; sendBtn.classList.remove('ready');
   if (text) userBubble(text);
-  const ctx = { stack: botStart(), card: null, blocks: 0, said: false, stream: null, finished: false };
-  const body = { assistant_id: assistant, stream_mode: ['custom', 'messages', 'updates'] };
+  const ctx = { stack: botStart(), card: null, blocks: 0, said: false, finished: false };
+  // 12-01: messages(LLM 글자 스트림)는 받지 않음. updates(그래프 상태 = 걸러지기 전 에이전트 글 포함)는 워크플로 되묻기(interrupt)에만 필요 →
+  //   에이전트는 custom만 (에이전트 되묻기는 final 이벤트로 옴)
+  const body = { assistant_id: assistant, stream_mode: assistant === 'oliveyoung_chatbot' ? ['custom', 'updates'] : ['custom'] };
   if (waiting) body.command = { resume: text }; else body.input = { messages: [{ role: 'user', content: text }] };
   waiting = false;
   try {
@@ -563,11 +566,6 @@ function handle(ctx, event, p) {
     if (intr && intr.length) {
       const v = intr[0].value || {};
       finalEvent(ctx, { kind: 'ask', question: v.question || String(v), choices: v.choices || [] });
-    }
-  } else if (event === 'messages/partial' && assistant === 'oliveyoung_agent') {
-    const m = Array.isArray(p) ? p[p.length - 1] : p;
-    if (m && m.type && m.type.startsWith('AI') || m && m.type === 'ai') {
-      if (!(m.tool_calls && m.tool_calls.length) && typeof m.content === 'string') streamText(ctx, m.content);
     }
   } else if (event === 'error') {
     later(() => ctx.stack.append(el('div', 'say err', '오류: ' + esc(p.message || JSON.stringify(p)))));
