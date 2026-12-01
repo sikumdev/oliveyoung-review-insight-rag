@@ -97,6 +97,10 @@
 .oy .cms.many::-webkit-scrollbar { display:none; } .oy .cms.many::after { display:none; } .oy .cms.many .hc { flex:none; width:132px; }
 .oy .cms .hc { text-align:center; display:flex; flex-direction:column; align-items:center; }
 .oy .cms .tb2 { width:46px; height:46px; border-radius:12px; background:var(--gray); display:grid; place-items:center; margin-bottom:7px; }
+/* 12-01 제품 사진 (올리브영 대표 사진 주소): 튜브 상자와 같은 크기 · 모서리, 잘리지 않게 contain. 요약 머리는 같은 상자를 씀 */
+.oy .tb2 img { width:100%; height:100%; object-fit:contain; border-radius:12px; display:block; }
+.oy .oyh .tb2 { width:46px; height:46px; border-radius:12px; background:var(--gray); display:grid; place-items:center; flex:none; overflow:hidden; }
+.oy .cms .tb2 { overflow:hidden; }
 .oy .cms .pn { font-size:13.5px; font-weight:700; line-height:1.38; margin:0; word-break:keep-all; text-wrap:balance; padding:0 6px; }
 .oy .cms .st { display:flex; align-items:center; gap:3px; margin-top:8px; }
 .oy .cms .st span { color:var(--star); font-size:20px; line-height:1; } .oy .cms .st b { font-size:23px; font-weight:800; line-height:1; }
@@ -197,6 +201,7 @@ function newCard(ctx) {
 }
 function closeCard(ctx) {
   const c = ctx.card; if (!c) return;
+  if (c.n === 0) { c.card.remove(); ctx.card = null; return; }   // 12-01: 진행 줄을 모두 지운 상자(마무리 글 없음 · 되묻기)는 남기지 않음
   if (c.n < 2) c.card.classList.add('single');
   else {
     // 접힌 줄: 에이전트가 정한 할 일("추천 → 비교") + 완료. 없으면(워크플로) 마지막 단계 문구
@@ -255,7 +260,7 @@ const shortNames = (ps) => {
 };
 function cmpCardD(d) {
   const ps = d.products, n = ps.length, many = n > 2, sn = shortNames(ps);
-  const head = `<div class="cms${many ? ' many' : ''}">${ps.map(p => `<div class="hc"><div class="tb2">${TUBE}</div><p class="pn">${esc(p.name)}</p>${p.rating != null
+  const head = `<div class="cms${many ? ' many' : ''}">${ps.map(p => `<div class="hc">${picHTML(p.image, true)}<p class="pn">${esc(p.name)}</p>${p.rating != null
     ? `<div class="st"><span>★</span><b>${esc(p.rating)}</b></div><small>리뷰 ${(p.review_count || 0).toLocaleString()}개</small><span class="src">올영 전체</span>` : ''}</div>`).join('')}${many ? '' : '<div class="vsd">VS</div>'}</div>`;
   const colh = many ? '' : `<div class="colh2">${sn.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
   const rows = (d.rows || []).map(r => {
@@ -296,7 +301,7 @@ function cmpCardD(d) {
   const fit = aiOk && d.best_for && Object.keys(d.best_for).length
     ? `<div class="sec"><span class="no">1</span>AI 이런 분께</div><div class="aiul"><ul class="fit">${ps.map((p, i) => d.best_for[p.goods_no] ? `<li><b>${esc(sn[i])}</b>${esc(d.best_for[p.goods_no])}</li>` : '').join('')}</ul><div class="sub0"><span class="src ai">AI 작성</span></div></div>` : '';
   const detail = `<div class="detail" hidden>${fit}${allPairs ? `<div class="sec"><span class="no">${fit ? 2 : 1}</span>근거 리뷰 ${nAll}</div>${allPairs}` : ''}<button class="more fold" type="button" data-fold>접기</button></div>`;
-  return `<div class="oy card">${head}<div class="in"><div class="hd"><b>기준별 칭찬 %</b><span class="src">리뷰 수까지 감안해 판정했어요</span></div>${colh}${rows}${note ? `<p class="note">${note}</p>` : ''}${ai}${firstPair}<button class="more" type="button" data-open>자세히 보기</button>${detail}</div></div>`;
+  return `<div class="oy card">${head}<div class="in"><div class="hd"><b>기준별 칭찬 %</b><span class="src">리뷰 수까지 감안해 판정했어요</span></div>${colh}${rows}${note ? `<p class="note">${note}</p>` : ''}${ai}${firstPair}<button class="more" type="button" data-open>자세히 보기</button>${detail}${ps.some(p => p.image) ? IMG_CREDIT : ''}</div></div>`;
 }
 function cmpCard(d) {
   if ((d.rows || []).length) return cmpCardD(d);      // 11-30: 확정 디자인 D′
@@ -345,6 +350,16 @@ const baseOf = (label) => label.replace(/\s*없음$/, '');
 // 11-30: 이름표는 서버가 준 말(사전 · 확인 기준 · AI 기준의 label_pos/label_neg)을 쓰고, 없으면 기준 이름에서 만드는 일반 규칙
 const goodText = (label, m) => (m && m.label_pos) || (/없음$/.test(label) ? `${baseOf(label)} 없어요` : `${label} 좋아요`);
 const badText = (label, m) => (m && m.label_neg) || (/없음$/.test(label) ? `${baseOf(label)} 있어요` : `${label} 아쉬워요`);
+/* 12-01 제품 사진: 주소가 있으면 사진, 없거나(판매종료) 안 불러지면 튜브 그림. 외부 이미지라 no-referrer · lazy */
+const picHTML = (url, inBox) => url
+  ? `<div class="tb2" data-pic${inBox ? '' : ' data-bare'}><img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="picFail(this)"></div>`
+  : (inBox ? `<div class="tb2">${TUBE}</div>` : TUBE);
+function picFail(img) {
+  const box = img.parentElement, card = box.closest('.oy');
+  if (box.hasAttribute('data-bare')) box.outerHTML = TUBE; else { box.removeAttribute('data-pic'); box.innerHTML = TUBE; }
+  if (card && !card.querySelector('[data-pic]')) card.querySelectorAll('.imgsrc').forEach(n => n.remove());   // 사진이 하나도 안 남으면 출처 줄도 뺌
+}
+const IMG_CREDIT = '<p class="note imgsrc">이미지 출처: 올리브영</p>';
 const TUBE = '<svg width="20" height="34" viewBox="0 0 34 58" aria-hidden="true"><path d="M5 3h24l-2 40H7z" fill="#fff" stroke="#d1d6db" stroke-width="1.4" stroke-linejoin="round"/><rect x="9" y="20" width="16" height="4" rx="2" fill="#bfe3a4"/><rect x="9" y="27" width="11" height="2.5" rx="1.25" fill="#e5e8eb"/><rect x="9" y="43" width="16" height="12" rx="3" fill="#d1d6db"/></svg>';
 // 총평 상자 (11-30): 첫 문장은 코드가 칭찬 비율로 정한 말(일반 글), 그 아래 AI 글 + 'AI 작성' (AI가 만들어졌을 때만)
 function aiBox(d) {
@@ -362,7 +377,7 @@ function rvItem(it, label) {
 }
 const headOf = (d) => `<div class="oyh"><div class="score"><div class="st"><span>★</span><b>${esc(d.rating ?? '–')}</b></div>
       <small>리뷰 ${(d.review_count || 0).toLocaleString()}개</small><span class="src" style="margin-top:4px">올영 전체</span></div>
-      <div class="pr">${TUBE}<p class="pn">${esc(d.name)}</p></div></div>`;
+      <div class="pr">${picHTML(d.image, false)}<p class="pn">${esc(d.name)}</p></div></div>`;
 // 칭찬 · 불만 두 줄 (물은 기준 · 가장 많이 말한 기준이 같이 씀)
 const twoLines = (m) => m.pct == null
   ? `<div class="rare">${m.mention ? `언급이 ${m.mention}건뿐이라 숫자를 내지 않았어요` : '이 기준을 말한 리뷰를 찾지 못했어요'}</div>`
@@ -394,7 +409,7 @@ function defaultCard(d, ev) {
   }).join('');
   const moreEv = groups ? `<div class="sec"><span class="no">${aiul ? 2 : 1}</span>근거 리뷰 더 보기</div>${groups}` : '';
   const detail = `<div class="detail" hidden>${aiul}${moreEv}<button class="more fold" type="button" data-fold>접기</button></div>`;
-  return `<div class="oy card">${headOf(d)}<div class="in">${lead}${chips}${ai}<div class="short-wrap">${shortEv}</div><button class="more" type="button" data-open>자세히 보기</button>${detail}</div></div>`;
+  return `<div class="oy card">${headOf(d)}<div class="in">${lead}${chips}${ai}<div class="short-wrap">${shortEv}</div><button class="more" type="button" data-open>자세히 보기</button>${detail}${d.image ? IMG_CREDIT : ''}</div></div>`;
 }
 function askedCard(d, asked, byKey) {
   const head = headOf(d);
@@ -418,7 +433,7 @@ function askedCard(d, asked, byKey) {
     .map(m => `<div class="lr2"><span class="lb">${esc(m.label)}</span><span class="tx">칭찬 ${m.pct}%</span><span class="dot"></span><span class="bd">칭찬 ${m.pos_n ?? '–'} · 불만 ${m.neg_n ?? '–'}</span></div>`).join('');
   const detail = `<div class="detail" hidden>${aiul}${evs.length ? `<div class="sec">근거 리뷰 ${evs.length}</div>${evs.map(([it, l]) => rvItem(it, l)).join('')}` : ''}${others ? `<div class="sec">기준별 칭찬 비율</div>${others}` : ''}<button class="more fold" type="button" data-fold>접기</button></div>`;
   const shortEv = first.length || evs.length ? `<div class="sec">근거 리뷰</div><div class="short">${firstHtml}</div>` : '';
-  return `<div class="oy card">${head}<div class="in">${crit}${ai}${shortEv}<button class="more" type="button" data-open>자세히 보기</button>${detail}</div></div>`;
+  return `<div class="oy card">${head}<div class="in">${crit}${ai}${shortEv}<button class="more" type="button" data-open>자세히 보기</button>${detail}${d.image ? IMG_CREDIT : ''}</div></div>`;
 }
 // 자세히 보기 · 접기 (펼치면 짧은 근거 리뷰는 숨기고 전체 근거 리뷰를 보임)
 document.addEventListener('click', (e) => {

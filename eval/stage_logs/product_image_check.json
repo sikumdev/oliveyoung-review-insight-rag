@@ -1,0 +1,83 @@
+{
+ "results": [
+  {
+   "name": "주소 목록: 30개 · 27개 https · 3개 null",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "product_image: 있음 → 주소, null → None",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data에 image 칸 (요약 · 비교 제품마다)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "요약 · 주소 있음: 사진 불러짐 · no-referrer/lazy · 출처 1 · 튜브 0",
+   "ok": true,
+   "detail": {
+    "img": 1,
+    "loaded": 1,
+    "ref": [
+     "no-referrer/lazy"
+    ],
+    "tube": 0,
+    "credit": 1,
+    "status": 0
+   }
+  },
+  {
+   "name": "요약 · null: 튜브 그림 · 출처 없음",
+   "ok": true,
+   "detail": {
+    "img": 0,
+    "loaded": 0,
+    "ref": [],
+    "tube": 1,
+    "credit": 0,
+    "status": 0
+   }
+  },
+  {
+   "name": "요약 · 깨진 주소: 튜브 그림으로 대체 · 출처 빠짐",
+   "ok": true,
+   "detail": {
+    "img": 0,
+    "loaded": 0,
+    "ref": [],
+    "tube": 1,
+    "credit": 0,
+    "status": 0
+   }
+  },
+  {
+   "name": "비교 · 한쪽 사진 · 한쪽 null: 사진 1 불러짐 · 튜브 1 · 출처 1",
+   "ok": true,
+   "detail": {
+    "img": 1,
+    "loaded": 1,
+    "ref": [
+     "no-referrer/lazy"
+    ],
+    "tube": 1,
+    "credit": 1,
+    "status": 0
+   }
+  },
+  {
+   "name": "비교 · 깨진 주소: 튜브 2 · 출처 빠짐",
+   "ok": true,
+   "detail": {
+    "img": 0,
+    "loaded": 0,
+    "ref": [],
+    "tube": 2,
+    "credit": 0,
+    "status": 0
+   }
+  }
+ ]
+}

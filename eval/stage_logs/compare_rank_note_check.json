@@ -39,19 +39,22 @@
     "goods_no": "A000000180162",
     "name": "닥터지 그린 마일드 업 선 플러스",
     "rating": 4.8,
-    "review_count": 25188
+    "review_count": 25188,
+    "image": "https://image.oliveyoung.co.kr/cfimages/cf-goods/uploads/images/thumbnails/10/0000/0018/A00000018016265ko.jpg?l=ko"
    },
    {
     "goods_no": "A000000246780",
     "name": "라운드랩 자작나무 수분 선크림",
     "rating": 4.8,
-    "review_count": 44956
+    "review_count": 44956,
+    "image": null
    },
    {
     "goods_no": "A000000207901",
     "name": "아누아 어성초 실키 모이스처 선크림",
     "rating": 4.9,
-    "review_count": 3600
+    "review_count": 3600,
+    "image": "https://image.oliveyoung.co.kr/cfimages/cf-goods/uploads/images/thumbnails/10/0000/0020/A00000020790119ko.png?l=ko"
    }
   ],
   "pending_criteria": [],

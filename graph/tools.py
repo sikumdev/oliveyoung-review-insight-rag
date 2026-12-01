@@ -63,6 +63,24 @@ def display_name(name: str) -> str:
     return " ".join(n.split())
 
 
+_IMAGES: dict | None = None
+
+
+def product_image(goods_no: str) -> str | None:
+    """올리브영 대표 사진 주소 (12-01 사용자 결정): data/product_images.json, 없으면 None → 화면은 튜브 그림"""
+    global _IMAGES
+    if _IMAGES is None:
+        import json
+        from pathlib import Path
+        f = Path(__file__).resolve().parent.parent / "data" / "product_images.json"
+        try:
+            _IMAGES = json.loads(f.read_text(encoding="utf-8")).get("images", {})
+        except (OSError, ValueError):
+            _IMAGES = {}
+    u = _IMAGES.get(goods_no)
+    return u if isinstance(u, str) and u.startswith("https://") else None
+
+
 def product_meta(goods_no: str) -> dict:
     from rag.retriever import load_review_summary, recent_review_note
     item = load_review_summary().get(goods_no, {})
@@ -74,6 +92,7 @@ def product_meta(goods_no: str) -> dict:
         "rating": meta.get("stat_rating"),
         "review_count": meta.get("stat_review_count"),
         "recent_note": recent_review_note(goods_no),
+        "image": product_image(goods_no),
     }
 
 
@@ -979,7 +998,7 @@ def compare(
         "status": "ok",
         "data": {
             "tool": "compare", "products": [{"goods_no": g, "name": metas[g]["name"], "rating": metas[g].get("rating"),
-                                             "review_count": metas[g].get("review_count")} for g in goods_nos],
+                                             "review_count": metas[g].get("review_count"), "image": metas[g].get("image")} for g in goods_nos],
             "pending_criteria": pending_criteria, "criteria_built": oc["built"],
             "rows": data_rows, "auto_axes": auto, "note": note, "best_for": best_for, "conclusion": conclusion,
             "compare_status": compare_status,      # ok | failed — 화면 AI 결론 · 이런 분께는 ok일 때만
@@ -1331,7 +1350,7 @@ def summarize(
         "status": "ok",
         "data": {
             "tool": "summarize", "goods_no": goods_no, "name": meta["name"], "rating": meta["rating"],
-            "review_count": meta["review_count"], "recent_note": meta["recent_note"], "condition": condition,
+            "review_count": meta["review_count"], "recent_note": meta["recent_note"], "image": meta.get("image"), "condition": condition,
             # 화면 '리뷰 N건 분석' (11-30): 숫자는 전체 사용자 기준이라 그 제품의 수집 리뷰 전부 = 사다리의 가장 넓은 칸
             "analyzed": max(dict(counts).values()) if counts else n_level,
             "stats": stats, "focus": [m["need"] for m in focus_metrics] if asked_now else [],
