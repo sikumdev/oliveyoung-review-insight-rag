@@ -1,0 +1,1009 @@
+{
+ "commit": "ea4bfbd",
+ "calls": {
+  "llm": 0,
+  "embedding": 0
+ },
+ "rows": [
+  {
+   "id": "F01",
+   "split": "dev",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "발림성",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "그리고 무기자차인데도 발림성이 비교적 좋은 편이고 피부에 잘 밀착됩니다!",
+   "review_id": "2410"
+  },
+  {
+   "id": "F01",
+   "split": "dev",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "발림성",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "순하고 촉촉해서 메이크업 전에도 바르기 좋은 선크림이에요!",
+   "review_id": "2419"
+  },
+  {
+   "id": "F01",
+   "split": "dev",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "발림성",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "피부예민한데 따가운전혀없음",
+   "review_id": "2414"
+  },
+  {
+   "id": "F01",
+   "split": "dev",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "발림성",
+   "side": "👍",
+   "criterion": "화장 궁합",
+   "quote": "50ml용량도 적당하고 얼굴에 발라도 들뜸 없습니다.",
+   "review_id": "2241"
+  },
+  {
+   "id": "F01",
+   "split": "dev",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "발림성",
+   "side": "👎",
+   "criterion": "백탁 없음",
+   "quote": "육안으로는 상아빛이고 얼굴에 바르면 무기자차답게 백탁이 있지만 다른 무기자차 제품에 비해서 심하지 않아요.",
+   "review_id": "2413"
+  },
+  {
+   "id": "F02",
+   "split": "held",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "발림성",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "지복합에 좋고 발림성이 좋아서 화장전에 바르기 좋습니다!",
+   "review_id": "2519"
+  },
+  {
+   "id": "F02",
+   "split": "held",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "발림성",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "혼합자차 인데 이거는 민감성 피부가 아님에도 자극이 좀 느껴지더라구요?",
+   "review_id": "2629"
+  },
+  {
+   "id": "F02",
+   "split": "held",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "발림성",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "수부지인데도 보송하지만 촉촉하게 오래 유지가 되고 화장이 잘먹어서 추천해요",
+   "review_id": "2637"
+  },
+  {
+   "id": "F02",
+   "split": "held",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "발림성",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "보송한 마무리가 되는제품이네요",
+   "review_id": "2522"
+  },
+  {
+   "id": "F02",
+   "split": "held",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "발림성",
+   "side": "👎",
+   "criterion": "백탁 없음",
+   "quote": "오늘 보니까 버짐 핀 사람 처럼 볼쪽에 걍 허옇게 각질처럼 뜸.",
+   "review_id": "2465"
+  },
+  {
+   "id": "F03",
+   "split": "dev",
+   "product": "로벡틴 아쿠아 수딩 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "스킨케어 살짝만 해도 충분히 촉촉해서 더 좋아요",
+   "review_id": "5443"
+  },
+  {
+   "id": "F03",
+   "split": "dev",
+   "product": "로벡틴 아쿠아 수딩 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "로벡틴이 피부 자극 없고 발림성이 좋은 무기자차 라고 해서 구매해봤는데 너무 만족스럽습니다",
+   "review_id": "5432"
+  },
+  {
+   "id": "F03",
+   "split": "dev",
+   "product": "로벡틴 아쿠아 수딩 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "백탁 없음",
+   "quote": "적당량을 바르니까 백탁현상도 없고 눈두덩이에 발랐는데 눈시림도 전혀 없어서 좀 놀랍긴 했어요",
+   "review_id": "5449"
+  },
+  {
+   "id": "F03",
+   "split": "dev",
+   "product": "로벡틴 아쿠아 수딩 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "눈시림 없고, 트러블 없이 잘 쓰고 있어요.",
+   "review_id": "5376"
+  },
+  {
+   "id": "F03",
+   "split": "dev",
+   "product": "로벡틴 아쿠아 수딩 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "화장 궁합",
+   "quote": "일단 발랐을때 가볍고 피부가 편안한 느낌이라 좋습니다",
+   "review_id": "5448"
+  },
+  {
+   "id": "F04",
+   "split": "held",
+   "product": "메이크프렘 수딩 핑크 톤업 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "제형이 부드럽게 발리면서 촉촉하게 밀착되고, 과하지 않은 핑크 톤업이라 피부가 화사해 보이는 느낌이 듭니다.",
+   "review_id": "3062"
+  },
+  {
+   "id": "F04",
+   "split": "held",
+   "product": "메이크프렘 수딩 핑크 톤업 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "발림성이 좋아서 마음에 들어요",
+   "review_id": "2867"
+  },
+  {
+   "id": "F04",
+   "split": "held",
+   "product": "메이크프렘 수딩 핑크 톤업 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "살짝 톤업도 되고 무기자차에 나름 보송해서 너무 좋아요!",
+   "review_id": "2948"
+  },
+  {
+   "id": "F04",
+   "split": "held",
+   "product": "메이크프렘 수딩 핑크 톤업 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "백탁 없음",
+   "quote": "살짝 톤업도 돼서(백탁 느낌 아님!",
+   "review_id": "3076"
+  },
+  {
+   "id": "F04",
+   "split": "held",
+   "product": "메이크프렘 수딩 핑크 톤업 선크림",
+   "asked": "보습",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "피부 자극없이 잘 사용 중 이고 트러블도 안나서 좋아요",
+   "review_id": "3085"
+  },
+  {
+   "id": "F05",
+   "split": "dev",
+   "product": "닥터지 그린 마일드 업 선 플러스",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "저는 트러블 성 피부여서 무기자차를 사용하는데 이렇게 좋은 선크림 처음이에요.",
+   "review_id": "721"
+  },
+  {
+   "id": "F05",
+   "split": "dev",
+   "product": "닥터지 그린 마일드 업 선 플러스",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "발림성독 괜찮고 유지도 잘 되는 편이고 처음",
+   "review_id": "692"
+  },
+  {
+   "id": "F05",
+   "split": "dev",
+   "product": "닥터지 그린 마일드 업 선 플러스",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "저도 메이크업 안 하는 날 가볍게 잘 바르고 있어요👍 ❌️!",
+   "review_id": "680"
+  },
+  {
+   "id": "F05",
+   "split": "dev",
+   "product": "닥터지 그린 마일드 업 선 플러스",
+   "asked": "백탁 없음",
+   "side": "👎",
+   "criterion": "백탁 없음",
+   "quote": "발림성 좋고 무기자차라 백탁있어요",
+   "review_id": "795"
+  },
+  {
+   "id": "F05",
+   "split": "dev",
+   "product": "닥터지 그린 마일드 업 선 플러스",
+   "asked": "백탁 없음",
+   "side": "👎",
+   "criterion": "보습",
+   "quote": "가끔 건조함이 느껴지기도 하지만 보습 잘 해주면 이 제품만큼 잘 맞는 게 없답니다.",
+   "review_id": "718"
+  },
+  {
+   "id": "F06",
+   "split": "held",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "순하고 촉촉해서 메이크업 전에도 바르기 좋은 선크림이에요!",
+   "review_id": "2419"
+  },
+  {
+   "id": "F06",
+   "split": "held",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "그리고 무기자차인데도 발림성이 비교적 좋은 편이고 피부에 잘 밀착됩니다!",
+   "review_id": "2410"
+  },
+  {
+   "id": "F06",
+   "split": "held",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "피부예민한데 따가운전혀없음",
+   "review_id": "2414"
+  },
+  {
+   "id": "F06",
+   "split": "held",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "화장 궁합",
+   "quote": "50ml용량도 적당하고 얼굴에 발라도 들뜸 없습니다.",
+   "review_id": "2241"
+  },
+  {
+   "id": "F06",
+   "split": "held",
+   "product": "아떼 비건 릴리프 무기자차 선크림",
+   "asked": "백탁 없음",
+   "side": "👎",
+   "criterion": "백탁 없음",
+   "quote": "육안으로는 상아빛이고 얼굴에 바르면 무기자차답게 백탁이 있지만 다른 무기자차 제품에 비해서 심하지 않아요.",
+   "review_id": "2413"
+  },
+  {
+   "id": "F07",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "사용감도 편하고 발림성도 좋습니다.",
+   "review_id": "2090"
+  },
+  {
+   "id": "F07",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "자극없이 매우 순하고 백타도 엊ㅅ이 자외선 차단이 너무 좋아요",
+   "review_id": "2207"
+  },
+  {
+   "id": "F07",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "발림성도 부드럽고 끈적임이 심하지 않아서 매일 쓰기 부담 없다고 하셨어요.",
+   "review_id": "2212"
+  },
+  {
+   "id": "F07",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "백탁 없음",
+   "side": "👎",
+   "criterion": "백탁 없음",
+   "quote": "피부가 어두운 남편은 크림 바르니 시간 지나서 하얗게 떠서 아쉬웠어요.",
+   "review_id": "2087"
+  },
+  {
+   "id": "F07",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "백탁 없음",
+   "side": "👎",
+   "criterion": "보습",
+   "quote": "무기자차랑 비슷한 느낌의 제형이었고 촉촉하진 않지만 대충 발라 쓰기에 괜찮은 선크림이에용",
+   "review_id": "2074"
+  },
+  {
+   "id": "F08",
+   "split": "held",
+   "product": "에스트라 더마UV365 비타C 광채수분 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "가격에비해 용량이 너무 작아아쉽지만 촉촉하게 발리고 건조하지않아 좋아요",
+   "review_id": "3876"
+  },
+  {
+   "id": "F08",
+   "split": "held",
+   "product": "에스트라 더마UV365 비타C 광채수분 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "보습감이 좋고 백탁 없이 산뜻하게 발려서 매일 사용하기 좋아요.",
+   "review_id": "3889"
+  },
+  {
+   "id": "F08",
+   "split": "held",
+   "product": "에스트라 더마UV365 비타C 광채수분 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "트러블 안나는 선크림 1등,1황 입니다.",
+   "review_id": "3788"
+  },
+  {
+   "id": "F08",
+   "split": "held",
+   "product": "에스트라 더마UV365 비타C 광채수분 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "너무 끈적 거리지 않아서 좋아요",
+   "review_id": "3833"
+  },
+  {
+   "id": "F08",
+   "split": "held",
+   "product": "에스트라 더마UV365 비타C 광채수분 선크림",
+   "asked": "번들거림 없음",
+   "side": "👎",
+   "criterion": "번들거림 없음",
+   "quote": "근데 유분 올라오는 여름에는 못쓸것 같아용 ㅠ",
+   "review_id": "3821"
+  },
+  {
+   "id": "F09",
+   "split": "dev",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "지복합에 좋고 발림성이 좋아서 화장전에 바르기 좋습니다!",
+   "review_id": "2519"
+  },
+  {
+   "id": "F09",
+   "split": "dev",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "혼합자차 인데 이거는 민감성 피부가 아님에도 자극이 좀 느껴지더라구요?",
+   "review_id": "2629"
+  },
+  {
+   "id": "F09",
+   "split": "dev",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "수부지인데도 보송하지만 촉촉하게 오래 유지가 되고 화장이 잘먹어서 추천해요",
+   "review_id": "2637"
+  },
+  {
+   "id": "F09",
+   "split": "dev",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "보송한 마무리가 되는제품이네요",
+   "review_id": "2522"
+  },
+  {
+   "id": "F09",
+   "split": "dev",
+   "product": "셀퓨전씨 레이저 UV 썬스크린",
+   "asked": "백탁 없음",
+   "side": "👎",
+   "criterion": "백탁 없음",
+   "quote": "오늘 보니까 버짐 핀 사람 처럼 볼쪽에 걍 허옇게 각질처럼 뜸.",
+   "review_id": "2465"
+  },
+  {
+   "id": "F10",
+   "split": "held",
+   "product": "넘버즈인 3번 도자기결 파데스킵 톤업베이지",
+   "asked": "화장 궁합",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "발림성도 좋고 끈적임도 없어요",
+   "review_id": "2853"
+  },
+  {
+   "id": "F10",
+   "split": "held",
+   "product": "넘버즈인 3번 도자기결 파데스킵 톤업베이지",
+   "asked": "화장 궁합",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "훨씬 가볍고 커버도 잘된다고 좋아하네요.",
+   "review_id": "2852"
+  },
+  {
+   "id": "F10",
+   "split": "held",
+   "product": "넘버즈인 3번 도자기결 파데스킵 톤업베이지",
+   "asked": "화장 궁합",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "트러블 안나서 좋음",
+   "review_id": "2859"
+  },
+  {
+   "id": "F10",
+   "split": "held",
+   "product": "넘버즈인 3번 도자기결 파데스킵 톤업베이지",
+   "asked": "화장 궁합",
+   "side": "👎",
+   "criterion": "화장 궁합",
+   "quote": "3번 뿌려주고 파데프리하는데 진~",
+   "review_id": "2861"
+  },
+  {
+   "id": "F10",
+   "split": "held",
+   "product": "넘버즈인 3번 도자기결 파데스킵 톤업베이지",
+   "asked": "화장 궁합",
+   "side": "👎",
+   "criterion": "보습",
+   "quote": "약간 건조한 것 같기도 한데 좋아여",
+   "review_id": "2740"
+  },
+  {
+   "id": "F11",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "향",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "사용감도 편하고 발림성도 좋습니다.",
+   "review_id": "2090"
+  },
+  {
+   "id": "F11",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "향",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "자극없이 매우 순하고 백타도 엊ㅅ이 자외선 차단이 너무 좋아요",
+   "review_id": "2207"
+  },
+  {
+   "id": "F11",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "향",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "발림성도 부드럽고 끈적임이 심하지 않아서 매일 쓰기 부담 없다고 하셨어요.",
+   "review_id": "2212"
+  },
+  {
+   "id": "F11",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "향",
+   "side": "👎",
+   "criterion": "향",
+   "quote": "향은 전형적인 선크림향이 살짝 나네요.",
+   "review_id": "2203"
+  },
+  {
+   "id": "F11",
+   "split": "dev",
+   "product": "식물나라 워터프루프 선 크림",
+   "asked": "향",
+   "side": "👎",
+   "criterion": "백탁 없음",
+   "quote": "피부가 어두운 남편은 크림 바르니 시간 지나서 하얗게 떠서 아쉬웠어요.",
+   "review_id": "2087"
+  },
+  {
+   "id": "F12",
+   "split": "held",
+   "product": "비플레인 녹두 쿨링 수분 선크림",
+   "asked": "지속력",
+   "side": "👍",
+   "criterion": "화장 궁합",
+   "quote": "쓰는데 안밀리고 화장 잘먹어요",
+   "review_id": "1939"
+  },
+  {
+   "id": "F12",
+   "split": "held",
+   "product": "비플레인 녹두 쿨링 수분 선크림",
+   "asked": "지속력",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "발림성이 가볍고 백탁 없이 자연스럽게 흡수돼서 좋았어요데일리로 사용하기 편하고 민감한 피부에도 자극 없이 순하게 느낌!",
+   "review_id": "1993"
+  },
+  {
+   "id": "F12",
+   "split": "held",
+   "product": "비플레인 녹두 쿨링 수분 선크림",
+   "asked": "지속력",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "일단 진짜로 촉촉하고 쿨링감 있어서 화장하기 전에 발라주니 너무 좋아요",
+   "review_id": "1817"
+  },
+  {
+   "id": "F12",
+   "split": "held",
+   "product": "비플레인 녹두 쿨링 수분 선크림",
+   "asked": "지속력",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "그래도 약간의 민감성을 가진 제 피부에서 트러블이나 부작용은 없었어서 매일 쓰는 중입니다.",
+   "review_id": "1988"
+  },
+  {
+   "id": "F12",
+   "split": "held",
+   "product": "비플레인 녹두 쿨링 수분 선크림",
+   "asked": "지속력",
+   "side": "👎",
+   "criterion": "지속력",
+   "quote": "쿨링”은 아니라 기대만큼 시원함이 오래 지속되진 않았어요",
+   "review_id": "1998"
+  },
+  {
+   "id": "F13",
+   "split": "dev",
+   "product": "라운드랩 자작나무 수분 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "수분감도 좋고, 톤업도 되고 촉촉해서 좋아요.",
+   "review_id": "998"
+  },
+  {
+   "id": "F13",
+   "split": "dev",
+   "product": "라운드랩 자작나무 수분 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "좋다고 하심 로션처럼 부드럽게 잘 발려서 바르기 편하다고",
+   "review_id": "890"
+  },
+  {
+   "id": "F13",
+   "split": "dev",
+   "product": "라운드랩 자작나무 수분 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "자극 없고 촉촉하게 발리면서 자연스럽게 톤업 되서 좋아요!",
+   "review_id": "895"
+  },
+  {
+   "id": "F13",
+   "split": "dev",
+   "product": "라운드랩 자작나무 수분 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "백탁 거의 없고 가볍게 발려요.",
+   "review_id": "894"
+  },
+  {
+   "id": "F13",
+   "split": "dev",
+   "product": "라운드랩 자작나무 수분 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👎",
+   "criterion": "번들거림 없음",
+   "quote": "근데 아무래도 썬크림 바르고 나면 개기름처럼 번들번들 거려요",
+   "review_id": "848"
+  },
+  {
+   "id": "F14",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "촉촉하게 발리는데 매트하게 마무리됨!",
+   "review_id": "4165"
+  },
+  {
+   "id": "F14",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "처음에도 시큰둥하셨는데, 촉촉하고 괜찮다고 잘 쓰시더라고요.",
+   "review_id": "4119"
+  },
+  {
+   "id": "F14",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "저는 파데프리를 할 때 가장 중요한 건 답답하지 않은 피부라고 생각하는데 원래는 라로ㅅㅍㅈ 제품을 사용하엿습니다.",
+   "review_id": "4077"
+  },
+  {
+   "id": "F14",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "트러블도 안 나고 톤업 효과도 확실해요!",
+   "review_id": "4181"
+  },
+  {
+   "id": "F14",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "번들거림 없음",
+   "side": "👎",
+   "criterion": "번들거림 없음",
+   "quote": "지성인데 살짝 유분기 있어서 파우더 꼭 해야돼요",
+   "review_id": "4258"
+  },
+  {
+   "id": "F15",
+   "split": "dev",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "화장 궁합",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "촉촉하게 발리는데 매트하게 마무리됨!",
+   "review_id": "4165"
+  },
+  {
+   "id": "F15",
+   "split": "dev",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "화장 궁합",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "처음에도 시큰둥하셨는데, 촉촉하고 괜찮다고 잘 쓰시더라고요.",
+   "review_id": "4119"
+  },
+  {
+   "id": "F15",
+   "split": "dev",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "화장 궁합",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "저는 파데프리를 할 때 가장 중요한 건 답답하지 않은 피부라고 생각하는데 원래는 라로ㅅㅍㅈ 제품을 사용하엿습니다.",
+   "review_id": "4077"
+  },
+  {
+   "id": "F15",
+   "split": "dev",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "화장 궁합",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "트러블도 안 나고 톤업 효과도 확실해요!",
+   "review_id": "4181"
+  },
+  {
+   "id": "F15",
+   "split": "dev",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "화장 궁합",
+   "side": "👎",
+   "criterion": "화장 궁합",
+   "quote": "자연스럽게 톤업되는건 좋은데 스킨케어 습후되기전에 바르면 선크림이 때처럼 밀려요.",
+   "review_id": "4256"
+  },
+  {
+   "id": "F16",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "눈시림",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "촉촉하게 발리는데 매트하게 마무리됨!",
+   "review_id": "4165"
+  },
+  {
+   "id": "F16",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "눈시림",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "처음에도 시큰둥하셨는데, 촉촉하고 괜찮다고 잘 쓰시더라고요.",
+   "review_id": "4119"
+  },
+  {
+   "id": "F16",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "눈시림",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "저는 파데프리를 할 때 가장 중요한 건 답답하지 않은 피부라고 생각하는데 원래는 라로ㅅㅍㅈ 제품을 사용하엿습니다.",
+   "review_id": "4077"
+  },
+  {
+   "id": "F16",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "눈시림",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "트러블도 안 나고 톤업 효과도 확실해요!",
+   "review_id": "4181"
+  },
+  {
+   "id": "F16",
+   "split": "held",
+   "product": "아비브 글루타치온좀 CC 선크림 토닝 튜브",
+   "asked": "눈시림",
+   "side": "👎",
+   "criterion": "눈시림",
+   "quote": "눈시림 빼고 다좋은템!",
+   "review_id": "4261"
+  },
+  {
+   "id": "F17",
+   "split": "dev",
+   "product": "달바 핑크 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "톤업 잘되고 촉촉함",
+   "review_id": "41"
+  },
+  {
+   "id": "F17",
+   "split": "dev",
+   "product": "달바 핑크 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "얇게 펴 발려서 피부에 부담이 적어요",
+   "review_id": "28"
+  },
+  {
+   "id": "F17",
+   "split": "dev",
+   "product": "달바 핑크 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "화장 궁합",
+   "quote": "시간이 지나도 들뜸 없이 유지돼요",
+   "review_id": "29"
+  },
+  {
+   "id": "F17",
+   "split": "dev",
+   "product": "달바 핑크 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "끈적임 없이 산뜻하게 마무리되면서 피부에 가볍게 밀착되는 느낌이에요",
+   "review_id": "30"
+  },
+  {
+   "id": "F17",
+   "split": "dev",
+   "product": "달바 핑크 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👎",
+   "criterion": "번들거림 없음",
+   "quote": "지성이 쓰기엔 너무 기름지고 다크닝이 좀 있는거 같아요",
+   "review_id": "27"
+  },
+  {
+   "id": "F18",
+   "split": "dev",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "촉촉하고 자연스러워요",
+   "review_id": "5716"
+  },
+  {
+   "id": "F18",
+   "split": "dev",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "발림성은 엄청 좋고 촉촉합니다!",
+   "review_id": "5761"
+  },
+  {
+   "id": "F18",
+   "split": "dev",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "순하고 손으로 쓱쓱 발라주기 편해요",
+   "review_id": "5715"
+  },
+  {
+   "id": "F18",
+   "split": "dev",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👎",
+   "criterion": "번들거림 없음",
+   "quote": "광나는 느낌이 아니라 그냥 유분감이 느껴져서 화장이 너무 잘 무너져요ㅠ",
+   "review_id": "5796"
+  },
+  {
+   "id": "F18",
+   "split": "dev",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "번들거림 없음",
+   "side": "👎",
+   "criterion": "화장 궁합",
+   "quote": "너무 촉촉해서 제대로 안바르면 선크림이 뭉쳐있거나 모양이 그대로 잡힐수있어서 제대로 흡수시켜줘야해요",
+   "review_id": "5632"
+  },
+  {
+   "id": "F19",
+   "split": "held",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "지속력",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "발림성은 엄청 좋고 촉촉합니다!",
+   "review_id": "5761"
+  },
+  {
+   "id": "F19",
+   "split": "held",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "지속력",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "엄청 톤업이 잘되는건 아니지만 촉촉하게 잘발리고 적당한 톤업이라 만족하고 사용하고 있어요",
+   "review_id": "5726"
+  },
+  {
+   "id": "F19",
+   "split": "held",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "지속력",
+   "side": "👎",
+   "criterion": "지속력",
+   "quote": "광나는 느낌이 아니라 그냥 유분감이 느껴져서 화장이 너무 잘 무너져요ㅠ",
+   "review_id": "5796"
+  },
+  {
+   "id": "F19",
+   "split": "held",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "지속력",
+   "side": "👎",
+   "criterion": "화장 궁합",
+   "quote": "너무 촉촉해서 제대로 안바르면 선크림이 뭉쳐있거나 모양이 그대로 잡힐수있어서 제대로 흡수시켜줘야해요",
+   "review_id": "5632"
+  },
+  {
+   "id": "F19",
+   "split": "held",
+   "product": "바이오힐 보 프로바이오덤 콜라겐 톤업 선크림",
+   "asked": "지속력",
+   "side": "👎",
+   "criterion": "번들거림 없음",
+   "quote": "단독으로 바르면 정말 기름광 폭발에다",
+   "review_id": "5697"
+  },
+  {
+   "id": "F20",
+   "split": "held",
+   "product": "제로이드 데일리 선크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "순함",
+   "quote": "착한가격 화장품이 순하고 너무 좋아요^^ 다음에 또 구매 할게요~",
+   "review_id": "4441"
+  },
+  {
+   "id": "F20",
+   "split": "held",
+   "product": "제로이드 데일리 선크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "발림성",
+   "quote": "기존에 사용하던 제품과 큰 차이는 없는 것 같은데 평상시 무지자차의 뻑뻑함이 싫으신 분들은 추천입니다",
+   "review_id": "4443"
+  },
+  {
+   "id": "F20",
+   "split": "held",
+   "product": "제로이드 데일리 선크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "보습",
+   "quote": "제로이두너무순하고잘발리고좋습니다아주좋아요베촉촉ㅎ",
+   "review_id": "4271"
+  },
+  {
+   "id": "F20",
+   "split": "held",
+   "product": "제로이드 데일리 선크림",
+   "asked": "백탁 없음",
+   "side": "👍",
+   "criterion": "산뜻함",
+   "quote": "…유발 좀 적은거 전 그냥 성분상 깨끗한거 쓰려고 샀는데 유분 좀 느껴졌는데 그것도 잠시 산뜻 매트해졌음",
+   "review_id": "4386"
+  },
+  {
+   "id": "F20",
+   "split": "held",
+   "product": "제로이드 데일리 선크림",
+   "asked": "백탁 없음",
+   "side": "👎",
+   "criterion": "백탁 없음",
+   "quote": "순해서 민감성피부가 쓰기 좋지만 백탁현상이 심하고 건성피부에겐 꽤나 건조하게 느껴져요",
+   "review_id": "4312"
+  }
+ ]
+}
