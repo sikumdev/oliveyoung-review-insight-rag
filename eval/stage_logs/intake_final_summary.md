@@ -43,12 +43,27 @@
 
 ## 비용
 
-| 항목 | 금액 | 출처 |
-|---|---|---|
-| 12-01 v4 전까지 누적 | $0.94 | `09_인수인계.md` G절 기록 (문서 세션 집계) |
-| v4 작은 시험 (워크플로 5문항) | $0.00413 | `eval/stage_logs/cost_small_v4_workflow.json` |
-| v4 dev 워크플로 46 | $0.03418 | `eval/stage_logs/cost_v4_dev_intake_wf.json` |
-| **최종 누적** | **$0.978** / 한도 $1.45 | |
+**cost 파일 15개 합계 $0.98157 / 한도 $1.45**
+
+(인수인계 G절의 '$0.94'는 반올림해 적은 값이었음 — 12-01 문서 세션 · 코딩 세션이 각각 파일을 더해 같은 합계 확인)
+
+| cost 파일 | 금액 |
+|---|---|
+| `eval/stage_logs/cost_v3_dev_intake_wf.json` | $0.12017 |
+| `eval/stage_logs/cost_v3_dev_phr_wf.json` | $0.05314 |
+| `eval/stage_logs/cost_v3_dev_phr_ag.json` | $0.08717 |
+| `eval/stage_logs/cost_small_v31_workflow.json` | $0.01296 |
+| `eval/stage_logs/cost_small_v31_agent.json` | $0.02174 |
+| `eval/stage_logs/cost_small_v21_workflow.json` | $0.01326 |
+| `eval/stage_logs/cost_small_v21_agent.json` | $0.02374 |
+| `eval/stage_logs/cost_v31_dev_phr_wf.json` | $0.05338 |
+| `eval/stage_logs/cost_v31_dev_phr_ag.json` | $0.0876 |
+| `eval/stage_logs/cost_v31_dev_intake_wf.json` | $0.12114 |
+| `eval/stage_logs/cost_v32_dev_intake_wf.json` | $0.10867 |
+| `eval/stage_logs/cost_v31_held_phr2_wf.json` | $0.09205 |
+| `eval/stage_logs/cost_v31_held_phr2_ag.json` | $0.14824 |
+| `eval/stage_logs/cost_small_v4_workflow.json` | $0.00413 |
+| `eval/stage_logs/cost_v4_dev_intake_wf.json` | $0.03418 |
 
 - 0단계 · held-out v3 작성 · v4 코드 · 관문 문서 · 'AI 작성' 표시 · 안내 문구 작업은 돈 0 (LLM은 가짜 또는 주소를 막고 실행)
 
