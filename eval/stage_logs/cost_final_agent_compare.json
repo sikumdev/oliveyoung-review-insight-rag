@@ -1,0 +1,23 @@
+{
+ "name": "final_agent_compare",
+ "script": "eval/intake_v2_runner.py",
+ "args": [
+  "--graph",
+  "agent",
+  "--cases",
+  "eval/heldout_agent_compare.json",
+  "--no-build",
+  "--no-early-stop",
+  "--out",
+  "eval/stage_logs/final_agent_compare_agent.json"
+ ],
+ "usd": 0.04673,
+ "per_model": {
+  "gpt-4o-mini-2024-07-18": {
+   "input": 290535,
+   "output": 5248,
+   "usd": 0.04673
+  }
+ },
+ "error": null
+}
