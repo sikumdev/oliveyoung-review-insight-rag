@@ -31,7 +31,7 @@ class FakeAgentLLM(GenericFakeChatModel):
         return self
 
 
-# (파일 이름, 질문, 도구, 도구 인자(제품 이름은 질문 글 그대로), 물은 기준 [(키, 근거)], 펼친 화면도 찍을지)
+# (파일 이름, 질문, 도구, 도구 인자(제품 이름은 질문 글 그대로), 물은 기준 [(키, 근거)], 찍을 화면: False = 접힘 한 장(접미사 없음) · True = 접힘 + 펼침 · "open" = 펼침만)
 CASES = [
     ("26_안내문구_요약_닥터지백탁", "닥터지 선크림 백탁 어때?", "summarize_product", {"product": "닥터지"}, [("백탁없음", "백탁")], False),
     ("26_안내문구_비교_라운드랩풀리보습_AI막음", "라운드랩이랑 풀리 보습 비교해줘", "compare_products", {"products": ["라운드랩", "풀리"]}, [("보습", "보습")], False),
@@ -47,6 +47,9 @@ CASES = [
      {"products": ["닥터지 그린 마일드", "라운드랩 자작나무 수분", "아누아 어성초"]}, [], True),
     ("31_비교표_백탁뒤집힘", "차앤박 애프터레이랑 로벡틴 아쿠아랑 닥터지 백탁 비교해줘", "compare_products",
      {"products": ["차앤박 애프터레이", "로벡틴 아쿠아", "닥터지"]}, [("백탁없음", "백탁")], True),
+    # 12-02 화면설계서용 요약 (기준 없이 물은 요약 접힘 · 펼침, 백탁 요약 펼침 — 백탁 접힘은 29_제품사진_요약_닥터지백탁)
+    ("32_요약_기준없음", "닥터지 그린 마일드 어때?", "summarize_product", {"product": "닥터지 그린 마일드"}, [], True),
+    ("32_요약_백탁", "닥터지 그린 마일드 백탁 어때?", "summarize_product", {"product": "닥터지 그린 마일드"}, [("백탁없음", "백탁")], "open"),
 ]
 
 
@@ -81,7 +84,7 @@ def main():
                              "headline": d.get("headline"), "compare_status": d.get("compare_status")}
                 d["compare_status"], d["conclusion"] = "ok", ""
                 d["best_for"] = {p["goods_no"]: PLACEHOLDER for p in d["products"]}
-        for opn in ((False, True) if with_open else (False,)):
+        for opn in ((True,) if with_open == "open" else (False, True) if with_open else (False,)):
             inj = f"""<script>
 setTimeout(() => {{ document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === 'oliveyoung_agent')));
   assistant = 'oliveyoung_agent'; userBubble({json.dumps(q, ensure_ascii=False)});
@@ -93,11 +96,13 @@ setTimeout(() => {{ document.querySelectorAll('.seg button').forEach(b => b.setA
 </script></body>"""
             f = os.path.join(tmp, f"{name}_{int(opn)}.html")
             open(f, "w", encoding="utf-8").write(html.replace("</body>", inj, 1))
-            png = f"eval/stage_logs/screens/{name}{'_펼침' if opn else ('_접힘' if with_open else '')}.png"
+            png = f"eval/stage_logs/screens/{name}{'_펼침' if opn else ('_접힘' if with_open is True else '')}.png"
             subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-prefers-reduced-motion", "--virtual-time-budget=25000",
-                            f"--window-size=520,{2600 if opn else 1850}", f"--screenshot={png}", f"file://{f}"], capture_output=True, timeout=120)
+                            f"--window-size=520,{3800 if opn else 1850}", f"--screenshot={png}", f"file://{f}"], capture_output=True, timeout=120)
             print(png)
-    json.dump(out, open("eval/stage_logs/capture_agent_screens.json", "w"), ensure_ascii=False, indent=1, default=str)
+    log = "eval/stage_logs/capture_agent_screens.json"      # 일부만 찍어도 지난 기록을 지우지 않게 합침
+    old = json.load(open(log)) if os.path.exists(log) else {}
+    json.dump({**old, **out}, open(log, "w"), ensure_ascii=False, indent=1, default=str)
 
 
 if __name__ == "__main__":
