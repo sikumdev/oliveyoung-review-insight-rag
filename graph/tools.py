@@ -612,7 +612,7 @@ def few_mention_notice(cat: str, mention: int, ai: bool = False, word_reviews: i
 from rag.retriever import MIN_MENTION  # noqa: E402  표 칸 · 판정: 언급 5건 미만이면 "언급 부족" · 판정하지 않음 (문턱 하나)
 MIN_CELL_MENTION = MIN_MENTION
 COMPARE_AUTO_MAX = 5                   # 물은 기준이 없을 때 표에 넣는 최대 기준 수
-COMPARE_AUTO_FALLBACK = 3              # 전부 "비슷"이면 차이가 큰 순으로 이만큼
+COMPARE_AUTO_FALLBACK = 3              # (12-02부터 안 씀) 예전: 전부 "비슷"이면 차이가 큰 순으로 이만큼
 VERDICT_WORDS = ("우세", "약간 우세", "비슷")
 
 
@@ -885,10 +885,14 @@ def compare(
         cand = [("stat", n.key, judge_stat(n.stat, goods_nos)) for n in NEEDS]
         diff = [c for c in cand if c[2]["verdict"] not in ("비슷", "판정하지 않음")]
         strength = lambda c: abs(c[2].get("z", 0)) if c[0] == "stat" else c[2].get("gap", 0) / 0.05
-        if diff:
-            rows = sorted(diff, key=lambda c: -strength(c))[:COMPARE_AUTO_MAX]
-        else:
-            rows = sorted(cand, key=lambda c: -strength(c))[:COMPARE_AUTO_FALLBACK]
+        # 12-02 사용자 결정: 줄 고르기만 바꿈 (판정 계산 그대로) — 최대 COMPARE_AUTO_MAX줄
+        #   ① 판정이 난 줄(우세 · 약간 우세) 강한 순 ② 남은 자리는 '비슷' 줄, 비교하는 제품들 언급 수 합이 많은 순
+        #   ③ '판정하지 않음' 줄은 맨 뒤, 자리가 남을 때만 (언급 수 합이 많은 순)
+        mention_sum = lambda c: sum((c[2].get("values") or {}).get(g, {}).get("mention", 0) for g in goods_nos)
+        same = [c for c in cand if c[2]["verdict"] == "비슷"]
+        none = [c for c in cand if c[2]["verdict"] == "판정하지 않음"]
+        rows = (sorted(diff, key=lambda c: -strength(c)) + sorted(same, key=lambda c: -mention_sum(c))
+                + sorted(none, key=lambda c: -mention_sum(c)))[:COMPARE_AUTO_MAX]
     else:
         for kind, ax in axes:
             if kind == "stat":
@@ -1025,13 +1029,13 @@ def compare(
     if recent:
         note.append("> ⚠️ " + " · ".join(recent))
     if auto:
-        note.append("> 물은 기준이 없어서 기준 7개 중 차이가 나는 기준만 골랐어요.")
+        note.append("> 물은 기준이 없어서 판정이 난 기준을 먼저, 리뷰가 많은 기준까지 최대 5개를 보여 드려요.")
     lines += [""] + ["  \n".join(note)]
     if compare_status == "ok":     # AI 글(이런 분께 · 결론)은 만들어졌을 때만 (실패면 기본 문장도 넣지 않음)
         lines += ["", "### 👤 이런 분께"]
         lines += [f"- **{metas[g]['name']}**: {best_for.get(g, '리뷰에서 뚜렷한 차이를 찾기 어려워요')}" for g in goods_nos]
-    if conclusion:
-        lines += ["", f"> 💡 {conclusion}"]
+    # 12-02 사용자 결정: 💡 AI 결론 한 줄은 마크다운 · 화면에서 뺌 (판정 한 문장과 겹침). 같은 호출의 이런 분께는 그대로,
+    #   프롬프트는 그대로 (data.conclusion은 기록용으로만 남음)
     ev_md = evidence.compare_markdown(ev, {g: metas[g]["name"] for g in goods_nos})
     if ev_md:
         lines += ["", "### 🧾 근거 리뷰"] + ev_md

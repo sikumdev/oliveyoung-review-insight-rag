@@ -72,6 +72,21 @@ check("rank_of: 판정하지 않음이면 순위 없음", rank_of({"verdict": "�
 check("rank_of: 같은 값은 같은 순위 (1 · 1 · 3)", rank_of({"verdict": "비슷", "rank_by": {"a": .9, "b": .9, "c": .7}}, ["a", "b", "c"]) == {"a": 1, "b": 1, "c": 3})
 check("rank_of: 값 없는 제품(공식 점수 없음)은 순위 없음", rank_of({"verdict": "우세", "rank_by": {"a": .9, "c": .7}}, ["a", "b", "c"]) == {"a": 1, "c": 2})
 check("rank_of: 두 제품은 순위 없음", rank_of({"verdict": "우세", "rank_by": {"a": .9, "b": .7}}, ["a", "b"]) == {})
+# 12-02 물은 기준 없는 비교: 판정 난 줄(강한 순) → 비슷 줄(언급 수 합 많은 순) → 판정하지 않음, 최대 5줄 · 💡 결론 없음
+ca = compare(TWO, question="닥터지 그린 마일드랑 라운드랩 자작나무 수분 비교해줘", build_unknown=False)
+ra = ca["data"]["rows"]
+order_ok = True
+seen_same = seen_none = False
+for r in ra:
+    if r["verdict"] == "비슷": seen_same = True
+    elif r["verdict"] == "판정하지 않음": seen_none = True
+    elif seen_same or seen_none: order_ok = False
+msum = lambda r: sum((r.get("values") or {}).get(g, {}).get("mention", 0) for g in TWO)
+sames = [msum(r) for r in ra if r["verdict"] == "비슷"]
+check("물은 기준 없음: 최대 5줄 · 판정 난 줄이 먼저 · 비슷 줄은 언급 수 많은 순", len(ra) <= 5 and order_ok and sames == sorted(sames, reverse=True)
+      and any(r["verdict"] == "비슷" for r in ra), [(r["axis"], r["verdict"], msum(r)) for r in ra])
+check("물은 기준 없음 안내 문구 바뀜", any("판정이 난 기준을 먼저, 리뷰가 많은 기준까지 최대 5개" in x for x in ca["data"]["note"]), ca["data"]["note"])
+check("마크다운에 💡 AI 결론 없음", "💡" not in ca["markdown"] and "💡" not in md3)
 json.dump({"results": RESULTS, "data_rev": {k: v for k, v in cr["data"].items() if k != "docs"}, "data3": {k: v for k, v in c3["data"].items() if k != "docs"}, "notices3": c3.get("notices", [])},
           open("eval/stage_logs/compare_rank_note_check.json", "w"), ensure_ascii=False, indent=1, default=str)
 print(f"\n{sum(r['ok'] for r in RESULTS)}/{len(RESULTS)} 통과")

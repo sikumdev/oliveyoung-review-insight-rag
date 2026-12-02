@@ -128,10 +128,11 @@
 .oy.ctc .rs { margin:8px 0 0; font-size:14px; color:#6B7684; line-height:1.5; }
 .oy.ctc .tt { display:flex; align-items:center; gap:6px; padding:20px 20px 10px; font-size:16px; font-weight:800; } .oy.ctc .ic { font-size:15px; }
 .oy.ctc .sc { overflow-x:auto; padding:0 20px; }
-.oy.ctc .ct { width:100%; border-collapse:collapse; table-layout:fixed; } .oy.ctc .ct.n4 { min-width:452px; }
+.oy.ctc .ct { width:100%; border-collapse:collapse; table-layout:fixed; } .oy.ctc .ct.n4 { min-width:484px; }
 .oy.ctc .ct .lc { width:84px; text-align:left; vertical-align:middle; padding-right:6px; position:sticky; left:0; background:#fff; z-index:1; }
 .oy.ctc .ct thead th { vertical-align:top; padding:0 3px 12px; text-align:left; font-weight:400; }
-.oy.ctc .pp { border-radius:14px; background:#F2F4F6; display:grid; place-items:center; overflow:hidden; margin-bottom:8px; } .oy.ctc .pp img { width:100%; height:100%; object-fit:contain; display:block; }   /* 12-02 사용자: 지난번 정한 contain (시안 cover는 임의 값) */
+.oy.ctc .ct.n3 thead th, .oy.ctc .ct.n4 thead th { padding:0 4px 12px; }   /* 12-02: 셋 이상 사진 칸 사이 8px */
+.oy.ctc .pp { border-radius:14px; background:#F2F4F6; display:grid; place-items:center; overflow:hidden; margin-bottom:8px; max-width:100%; aspect-ratio:1 / 1; } .oy.ctc .pp img { width:100%; height:100%; object-fit:contain; display:block; }   /* 12-02 사용자: 지난번 정한 contain (시안 cover는 임의 값) */
 .oy.ctc .pn { margin:0; font-size:12.5px; font-weight:700; line-height:1.35; color:#191F28; word-break:keep-all; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; padding:0; text-wrap:wrap; }
 .oy.ctc .pr { margin:4px 0 0; font-size:11.5px; color:#8B95A1; font-weight:600; } .oy.ctc .star { color:#F04452; }
 .oy.ctc .ct tbody td { border-top:1px solid #F2F4F6; padding:13px 3px; vertical-align:middle; }
@@ -295,8 +296,8 @@ function cmpCardD(d) {
   const hl = d.headline || { lead: '', tail: '', sub: '' };
   const rul = `<div class="rul"><p class="rk">판정</p><p class="rh">${hl.lead ? `<span class="g">${esc(hl.lead)}</span>` : ''}${esc(hl.tail)}</p>${hl.sub ? `<p class="rs">${esc(hl.sub)}</p>` : ''}</div>`;
   const photo = (p) => p.image
-    ? `<div class="pp" style="width:${size}px;height:${size}px" data-pic><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="picFail(this)"></div>`
-    : `<div class="pp" style="width:${size}px;height:${size}px">${TUBE}</div>`;
+    ? `<div class="pp" style="width:${size}px" data-pic><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="picFail(this)"></div>`
+    : `<div class="pp" style="width:${size}px">${TUBE}</div>`;
   const head = `<tr><th class="lc"></th>${ps.map(p => `<th>${photo(p)}<p class="pn">${esc(p.name)}</p>${p.rating != null
     ? `<p class="pr"><span class="star">★</span> ${esc(p.rating)} · ${(p.review_count || 0).toLocaleString()}</p>` : ''}</th>`).join('')}</tr>`;
   let adjRows = 0;
@@ -326,7 +327,7 @@ function cmpCardD(d) {
   const table = `<div class="sc"><table class="ct n${Math.min(n, 4)}"><thead>${head}</thead><tbody>${body}${bf}</tbody></table></div>`;
   const warn = (d.note || []).filter(x => /물은 기준이 없어서|⚠️/.test(x)).map(x => `<p class="cfoot">${esc(x.replace(/^>\s*/, ''))}</p>`).join('');
   const foot = `<p class="cfoot">% = 그 기준을 말한 리뷰 중 칭찬 비율 · 판정은 리뷰 수까지 감안${many ? ' · 1위와 2위만 비교 (흐린 값 = 3위)' : ''}${adjRows ? ' · 보정 순위 = 리뷰가 적은 제품은 평균 쪽으로 당겨 매긴 순위' : ''}</p>`;
-  const ai = aiOk && d.conclusion ? `<div class="aiw"><div class="aib"><div class="t"><span class="badge">AI</span><span>💡 ${esc(d.conclusion)}</span></div><div class="sub"><span class="src ai">AI 작성</span></div></div></div>` : '';
+  // 12-02 사용자 결정: 💡 AI 결론 한 줄은 뺌 (판정 한 문장과 겹침). '이런 분께'는 표 맨 아래 줄 그대로
   // 근거 리뷰: 펼치면 지금 근거 리뷰 그대로 (기준마다 제품별 카드, 제품 순서)
   const ev = d.evidence || { rows: [] };
   const evCard = (g, it) => it ? rvItem(it, '').replace('<span class="m">', `<span class="pn2">${esc(sn[ps.findIndex(p => p.goods_no === g)])}</span><span class="m">`) : '';
@@ -342,7 +343,7 @@ function cmpCardD(d) {
   const nAll = evRows.reduce((t, r) => t + Object.values(r.by_goods || {}).reduce((u, c) => u + (c.skip ? 0 : c.visible.length + c.more.length), 0), 0);
   const detail = `<div class="detail in" hidden>${evRows.length ? `<div class="sec">근거 리뷰 ${nAll}</div>${evRows.map(pairOf).join('')}` : ''}<button class="more fold" type="button" data-fold>접기</button></div>`;
   const open = evRows.length ? `<button class="evb" type="button" data-open>근거 리뷰 보기</button>` : '';
-  return `<div class="oy card ctc">${rul}<div class="tt"><span class="ic">📊</span>기준별 비교</div>${table}${warn}${foot}${ai}${open}${detail}${ps.some(p => p.image) ? `<div class="crd">${IMG_CREDIT}</div>` : ''}</div>`;
+  return `<div class="oy card ctc">${rul}<div class="tt"><span class="ic">📊</span>기준별 비교</div>${table}${warn}${foot}${open}${detail}${ps.some(p => p.image) ? `<div class="crd">${IMG_CREDIT}</div>` : ''}</div>`;
 }
 function cmpCard(d) {
   if ((d.rows || []).length) return cmpCardD(d);      // 11-30: 확정 디자인 D′

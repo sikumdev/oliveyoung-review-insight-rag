@@ -1,9 +1,10 @@
-"""eval/capture_compare_table.py — 비교 표 화면 확인 · 캡처 (12-02, 돈 0, 에이전트 경로)
+"""eval/capture_agent_screens.py — 채팅 화면 캡처 (12-02, 돈 0, 에이전트 경로 · 토글 '에이전트')
+  (12-02 사용자 지시: 시험 · 캡처는 무조건 에이전트 경로. 옛 이름 capture_compare_table.py)
   진짜 에이전트 그래프 + 가짜 에이전트 LLM(compare_products를 부르고 연결 문장으로 마무리) + 질문 해석 고정 값.
   에이전트 도구는 사용자가 말한 이름만 받으므로(_said_name) 가짜 호출의 제품 이름은 질문 글 그대로.
   OpenAI 주소를 막아 비교 도구 안의 AI 결론 · 이런 분께는 실패(compare_status failed) → 캡처용으로만 '이런 분께'에 자리 글을 넣음
   화면이 받는 custom 이벤트(진행 · 블록 · 마무리)를 그대로 chat.html에 다시 흘리고, 토글은 '에이전트'로 맞춰 headless Chrome으로 찍음
-    python eval/capture_compare_table.py → eval/stage_logs/screens/31_비교표_*.png · eval/stage_logs/capture_compare_table.json"""
+    python eval/capture_agent_screens.py [이름 접두어…] → eval/stage_logs/screens/*.png · eval/stage_logs/capture_agent_screens.json"""
 import json
 import os
 import re
@@ -30,22 +31,32 @@ class FakeAgentLLM(GenericFakeChatModel):
         return self
 
 
+# (파일 이름, 질문, 도구, 도구 인자(제품 이름은 질문 글 그대로), 물은 기준 [(키, 근거)], 펼친 화면도 찍을지)
 CASES = [
-    ("2개", "닥터지랑 라운드랩 자작나무 수분 비교해줘", ["닥터지", "라운드랩 자작나무 수분"], []),
-    ("3개", "닥터지 그린 마일드랑 라운드랩 자작나무 수분이랑 아누아 어성초 비교해줘",
-     ["닥터지 그린 마일드", "라운드랩 자작나무 수분", "아누아 어성초"], []),
-    ("백탁뒤집힘", "차앤박 애프터레이랑 로벡틴 아쿠아랑 닥터지 백탁 비교해줘",
-     ["차앤박 애프터레이", "로벡틴 아쿠아", "닥터지"], [("백탁없음", "백탁")]),
+    ("26_안내문구_요약_닥터지백탁", "닥터지 선크림 백탁 어때?", "summarize_product", {"product": "닥터지"}, [("백탁없음", "백탁")], False),
+    ("26_안내문구_비교_라운드랩풀리보습_AI막음", "라운드랩이랑 풀리 보습 비교해줘", "compare_products", {"products": ["라운드랩", "풀리"]}, [("보습", "보습")], False),
+    ("27_AI작성표시_에이전트_마무리_가짜LLM", "닥터지 그린 마일드 보습 어때? 그리고 선크림 추천도 해줘", "summarize_product", {"product": "닥터지 그린 마일드"}, [("보습", "보습")], False),
+    ("27_AI작성표시_에이전트비교_가짜LLM", "라운드랩이랑 풀리 보습 비교해줘", "compare_products", {"products": ["라운드랩", "풀리"]}, [("보습", "보습")], True),
+    ("28_비교_3개_에이전트", "닥터지 그린 마일드랑 라운드랩 자작나무 수분랑 아누아 어성초 비교해줘", "compare_products",
+     {"products": ["닥터지 그린 마일드", "라운드랩 자작나무 수분", "아누아 어성초"]}, [], False),
+    ("29_제품사진_요약_닥터지백탁", "닥터지 그린 마일드 백탁 어때?", "summarize_product", {"product": "닥터지 그린 마일드"}, [("백탁없음", "백탁")], False),
+    ("29_제품사진_비교_닥터지라운드랩", "닥터지 그린 마일드랑 라운드랩 자작나무 수분 비교해줘", "compare_products",
+     {"products": ["닥터지 그린 마일드", "라운드랩 자작나무 수분"]}, [], False),
+    ("31_비교표_2개", "닥터지랑 라운드랩 자작나무 수분 비교해줘", "compare_products", {"products": ["닥터지", "라운드랩 자작나무 수분"]}, [], True),
+    ("31_비교표_3개", "닥터지 그린 마일드랑 라운드랩 자작나무 수분이랑 아누아 어성초 비교해줘", "compare_products",
+     {"products": ["닥터지 그린 마일드", "라운드랩 자작나무 수분", "아누아 어성초"]}, [], True),
+    ("31_비교표_백탁뒤집힘", "차앤박 애프터레이랑 로벡틴 아쿠아랑 닥터지 백탁 비교해줘", "compare_products",
+     {"products": ["차앤박 애프터레이", "로벡틴 아쿠아", "닥터지"]}, [("백탁없음", "백탁")], True),
 ]
 
 
-def run(q, products, needs):
+def run(q, tool, args, needs):
     AT.extract_needs_v1 = lambda state: ([k for k, _ in needs], [w for _, w in needs], [])
     AT.v1_skin = lambda state: ("", "")
-    args = {"products": products}
+    args = dict(args)
     if needs:
         args["needs"] = [{"기준": k, "근거": w} for k, w in needs]
-    call = AIMessage(content="", tool_calls=[{"name": "compare_products", "args": args, "id": "c1", "type": "tool_call"}])
+    call = AIMessage(content="", tool_calls=[{"name": tool, "args": args, "id": "c1", "type": "tool_call"}])
     AG.ChatOpenAI = lambda **kw: FakeAgentLLM(messages=iter([call, AIMessage(content="[[블록:1]]\n다른 기준으로도 나란히 비교해 볼 수 있어요.")]),
                                               disable_streaming=True)
     g = AG.build_agent_graph()
@@ -58,8 +69,11 @@ def main():
     tmp = tempfile.mkdtemp()
     open(os.path.join(tmp, "chat.css"), "w").write(open("ui/chat.css", encoding="utf-8").read())
     out = {}
-    for name, q, products, needs in CASES:
-        evs = [e[1] if isinstance(e, tuple) else e for e in run(q, products, needs)]
+    only = sys.argv[1:]
+    for name, q, tool, args, needs, with_open in CASES:
+        if only and not any(name.startswith(o) for o in only):
+            continue
+        evs = [e[1] if isinstance(e, tuple) else e for e in run(q, tool, args, needs)]
         for e in evs:      # 캡처용: AI가 막혀 숨는 '이런 분께'에 자리 글 (실제 AI 글 아님)
             if e.get("type") == "block" and (e.get("data") or {}).get("tool") == "compare":
                 d = e["data"]
@@ -67,7 +81,7 @@ def main():
                              "headline": d.get("headline"), "compare_status": d.get("compare_status")}
                 d["compare_status"], d["conclusion"] = "ok", ""
                 d["best_for"] = {p["goods_no"]: PLACEHOLDER for p in d["products"]}
-        for opn in (False, True):
+        for opn in ((False, True) if with_open else (False,)):
             inj = f"""<script>
 setTimeout(() => {{ document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a === 'oliveyoung_agent')));
   assistant = 'oliveyoung_agent'; userBubble({json.dumps(q, ensure_ascii=False)});
@@ -79,11 +93,11 @@ setTimeout(() => {{ document.querySelectorAll('.seg button').forEach(b => b.setA
 </script></body>"""
             f = os.path.join(tmp, f"{name}_{int(opn)}.html")
             open(f, "w", encoding="utf-8").write(html.replace("</body>", inj, 1))
-            png = f"eval/stage_logs/screens/31_비교표_{name}_{'펼침' if opn else '접힘'}.png"
-            subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--virtual-time-budget=25000",
+            png = f"eval/stage_logs/screens/{name}{'_펼침' if opn else ('_접힘' if with_open else '')}.png"
+            subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-prefers-reduced-motion", "--virtual-time-budget=25000",
                             f"--window-size=520,{2600 if opn else 1850}", f"--screenshot={png}", f"file://{f}"], capture_output=True, timeout=120)
             print(png)
-    json.dump(out, open("eval/stage_logs/capture_compare_table.json", "w"), ensure_ascii=False, indent=1, default=str)
+    json.dump(out, open("eval/stage_logs/capture_agent_screens.json", "w"), ensure_ascii=False, indent=1, default=str)
 
 
 if __name__ == "__main__":
