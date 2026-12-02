@@ -432,4 +432,5 @@ def judge_pair(per_goods: dict, goods_nos: list[str], aspect: str = "", min_ment
     from graph.tools import verdict_from_z
     v = verdict_from_z(z)
     return {"basis": "즉석 판별", "verdict": v, "winner": None if v == "비슷" else order[0], "z": round(z, 2), "prior": pr,
-            "cells": cells, "counts": counts, "values": {g: {"pos": per_goods[g]["pos"], "mention": per_goods[g]["mention"]} for g in goods_nos}}
+            "cells": cells, "counts": counts, "values": {g: {"pos": per_goods[g]["pos"], "mention": per_goods[g]["mention"]} for g in goods_nos},
+            "rank_by": {g: rates[g]["p"] for g in goods_nos}}       # 12-01: 판정과 같은 순서 — 셋 이상 화면 순위

@@ -271,7 +271,9 @@ function cmpCardD(d) {
     const cells = items.map((it, i) => {
       const win = r.winner && it.goods_no === r.winner;
       const chip = win ? `<span class="vc">${esc(vtext)}</span>` : '';
-      const who = many ? `<span class="who">${esc(sn[i])}</span>` : '';
+      // 12-01: 셋 이상이면 판정과 같은 순서의 순위를 제품 이름표(.who)에 — 판정하지 않음 · 두 제품이면 없음
+      const rk = (r.rank || {})[it.goods_no];
+      const who = many ? `<span class="who">${rk ? `${rk}위 · ` : ''}${esc(sn[i])}</span>` : '';
       if (it.official !== undefined) return `<div class="tl${win ? ' w' : ''}">${who}<div class="pl"><b>${it.official != null ? `공식 ${it.official}%` : '–'}</b>${chip}</div><small>올영 공식 점수</small></div>`;
       if (it.pct != null) return `<div class="tl${win ? ' w' : ''}">${who}<div class="pl"><b>${it.pct}%</b>${chip}</div><small>${it.mention}건 중</small></div>`;
       const txt = it.mention != null ? `언급 ${it.mention}건뿐` : esc(r.cells[i] || '—');

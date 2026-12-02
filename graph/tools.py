@@ -618,7 +618,18 @@ VERDICT_WORDS = ("우세", "약간 우세", "비슷")
 
 # 12-01 사용자 결정: 제품이 셋 이상이면 판정은 1위와 2위만 비교한 것 — 판정 문구에 밝힘 (판정 계산은 그대로, 두 제품이면 문구 그대로)
 RANK_PAIR_PREFIX = "1 · 2위 차이: "
-RANK_PAIR_NOTE = "제품이 셋 이상이면 판정은 기준마다 1위와 2위만 비교한 결과예요 (3위부터는 판정에 넣지 않아요)"
+RANK_PAIR_NOTE = ("제품이 셋 이상이면 판정은 기준마다 1위와 2위만 비교한 결과예요 (3위부터는 판정에 넣지 않아요). "
+                  "순위는 리뷰 수까지 감안한 순서라, 리뷰가 적은 제품은 칭찬 %가 높아도 뒤로 갈 수 있어요")
+
+
+def rank_of(j: dict, goods_nos: list[str]) -> dict:
+    """셋 이상 비교의 기준별 순위 (12-01 사용자 요청): 판정과 같은 값(rank_by: 보정 긍정률 p · 공식 점수)으로 높은 순.
+    같은 값이면 같은 순위(1 · 1 · 3), 판정하지 않음이거나 두 제품이면 순위 없음 ({})"""
+    by = j.get("rank_by") or {}
+    if len(goods_nos) < 3 or j.get("verdict") == "판정하지 않음" or len(by) < 2:
+        return {}
+    vals = sorted(by.values(), reverse=True)
+    return {g: 1 + sum(1 for x in vals if x > by[g]) for g in goods_nos if g in by}
 
 
 def verdict_from_z(z: float) -> str:
@@ -656,6 +667,7 @@ def judge_stat(aspect: str, goods_nos: list[str]) -> dict:
         **({"reason": f"언급 {MIN_MENTION}건 미만인 제품이 있어 판정하지 않았어요"} if v == "판정하지 않음" else {}),
         "cells": cells, "values": {g: {"pos": r["raw"], "mention": r["mention"], "p": round(r["p"], 4)} for g, r in vals},
         "counts": counts,
+        "rank_by": {g: r["p"] for g, r in vals},          # 12-01: 판정과 같은 순서(보정 긍정률 p) — 셋 이상 화면 순위
     }
 
 
@@ -709,6 +721,7 @@ def judge_official(goods_nos: list[str], column: str = "spreadability_score") ->
         "basis": "올리브영 공식", "verdict": verdict, "winner": winner, "gap": round(gap, 3),
         "cells": {g: (f"공식 {pct(v)}%" if v is not None else "점수 없음") for g, v in vals},
         "values": {g: {"score": v} for g, v in vals},
+        "rank_by": {g: v for g, v in usable},              # 12-01: 판정과 같은 순서(공식 점수) — 점수 없는 제품은 순위 없음
     }
 
 
@@ -951,13 +964,15 @@ def compare(
             vtext += " (지금 판별한 숫자" + (" · AI가 정한 기준" if j["basis"] == "AI가 정한 기준" else "") + ")"
         if len(goods_nos) >= 3 and j["verdict"] != "판정하지 않음":
             vtext = f"{RANK_PAIR_PREFIX}{vtext}"      # 12-01 사용자 결정: 셋 이상이면 판정은 1위 vs 2위만 (judge_stat · judge_official)
-        lines.append(f"| {label} | " + " | ".join(j["cells"][g] for g in goods_nos) + f" | {vtext} |")
+        rk = rank_of(j, goods_nos)        # 셋 이상: 칸마다 판정과 같은 순서의 순위
+        lines.append(f"| {label} | " + " | ".join(j["cells"][g] + (f" · {rk[g]}위" if g in rk else "") for g in goods_nos) + f" | {vtext} |")
         data_rows.append({"axis": label, "kind": k, "basis": j["basis"], "verdict": j["verdict"],
                           # 11-30 화면 결정: 칸마다 칭찬 % · 칭찬 수 · 언급 수(공식 줄은 공식 %), 기준 이름 옆 자연스러운 말
                           "items": cell_items(j, goods_nos), "label_pos": row_label_pos(k, ax, label),
                           "winner": j.get("winner"), "winner_name": metas[j["winner"]]["name"] if j.get("winner") else "",
                           "cells": [j["cells"][g] for g in goods_nos], "values": j.get("values", {}),
-                          "z": j.get("z"), "reason": j.get("reason", ""), "tone": j.get("tone")})
+                          "z": j.get("z"), "reason": j.get("reason", ""), "tone": j.get("tone"),
+                          "rank": rank_of(j, goods_nos)})
     note = ["> 숫자 = 그 기준을 말한 리뷰 중 칭찬 비율 (말한 리뷰 수). 판정은 리뷰 수를 감안한 차이로: "
             "뚜렷하면 우세, 작으면 약간 우세, 구분되지 않으면 비슷 (언급 5건 미만은 판정하지 않음)"]
     if len(goods_nos) >= 3:

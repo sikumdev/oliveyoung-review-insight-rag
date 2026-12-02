@@ -35,6 +35,28 @@ check("셋: 판정 계산은 그대로 (judge_stat과 같음)", same_calc, [r["v
 check("둘: 문구 그대로 ('1 · 2위' 없음)", RANK_PAIR_PREFIX not in md2 and RANK_PAIR_NOTE not in md2
       and not any(RANK_PAIR_NOTE in x for x in c2["data"]["note"]))
 check("LLM 막힘 (돈 0)", c3["data"].get("compare_status") != "ok", c3["data"].get("compare_status"))
-json.dump({"results": RESULTS, "data3": {k: v for k, v in c3["data"].items() if k != "docs"}, "notices3": c3.get("notices", [])},
+
+# ── 12-01 셋 이상 순위 (판정과 같은 순서) ──
+from graph.tools import rank_of  # noqa: E402
+from rag.retriever import smoothed_rates  # noqa: E402
+for r, k in zip(rows3, ["보습", "백탁없음"]):
+    vals = smoothed_rates(NEEDS_BY_KEY[k].stat)
+    want = {g: 1 + sum(1 for h in THREE if vals[h]["p"] > vals[g]["p"]) for g in THREE}
+    check(f"셋 · {k}: 순위 = 보정 긍정률 p 순서 (판정과 같음)", r.get("rank") == want, {"rank": r.get("rank"), "want": want})
+check("셋: 마크다운 칸에 'N위'", all(any(f"{n}위" in ln for n in (1, 2, 3)) for ln in table3), table3)
+rows2 = c2["data"]["rows"]
+check("둘: 순위 없음 (우세 칩 그대로)", all(not r.get("rank") for r in rows2) and "위 |" not in md2)
+# 뒤집힘 예: 백탁 없음 — 차앤박 63%(8건)가 로벡틴 76%(75건)보다 p가 높아 순위가 앞섬 (리뷰 수 감안)
+REV = ["A000000224140", "A000000190745", "A000000180162"]
+cr = compare(REV, needs=["백탁없음"], question="차앤박 애프터레이랑 로벡틴 아쿠아랑 닥터지 비교해줘", build_unknown=False)
+rr = cr["data"]["rows"][0]
+check("뒤집힘 예: 순위는 p 순서 (화면 %와 다를 수 있음) · 안내 한 줄에 그 이유", rr["rank"]["A000000224140"] < rr["rank"]["A000000190745"]
+      and "리뷰가 적은 제품은 칭찬 %가 높아도 뒤로 갈 수 있어요" in cr["markdown"], {"rank": rr["rank"], "cells": rr["cells"]})
+# 판정하지 않음 · 동점 · 두 제품: rank_of 규칙
+check("rank_of: 판정하지 않음이면 순위 없음", rank_of({"verdict": "판정하지 않음", "rank_by": {"a": .9, "b": .8, "c": .7}}, ["a", "b", "c"]) == {})
+check("rank_of: 같은 값은 같은 순위 (1 · 1 · 3)", rank_of({"verdict": "비슷", "rank_by": {"a": .9, "b": .9, "c": .7}}, ["a", "b", "c"]) == {"a": 1, "b": 1, "c": 3})
+check("rank_of: 값 없는 제품(공식 점수 없음)은 순위 없음", rank_of({"verdict": "우세", "rank_by": {"a": .9, "c": .7}}, ["a", "b", "c"]) == {"a": 1, "c": 2})
+check("rank_of: 두 제품은 순위 없음", rank_of({"verdict": "우세", "rank_by": {"a": .9, "b": .7}}, ["a", "b"]) == {})
+json.dump({"results": RESULTS, "data_rev": {k: v for k, v in cr["data"].items() if k != "docs"}, "data3": {k: v for k, v in c3["data"].items() if k != "docs"}, "notices3": c3.get("notices", [])},
           open("eval/stage_logs/compare_rank_note_check.json", "w"), ensure_ascii=False, indent=1, default=str)
 print(f"\n{sum(r['ok'] for r in RESULTS)}/{len(RESULTS)} 통과")
