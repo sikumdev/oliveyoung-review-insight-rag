@@ -223,3 +223,6 @@ __marimo__/
 
 # 3층(검색 요약) 요청 기록 (graph/tier3.log_request)
 logs/
+
+# macOS 폴더 아이콘 파일 (Icon + 줄바꿈 문자)
+Icon?
