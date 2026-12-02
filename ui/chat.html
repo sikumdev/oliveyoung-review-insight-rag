@@ -121,6 +121,32 @@
 .oy .tl.w { background:#eef8f0; } .oy .tl.w b { color:var(--good); }
 .oy .note { font-size:11.5px; color:var(--muted); margin:10px 0 0; line-height:1.5; word-break:keep-all; }
 .oy .rvp { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+/* 12-02 비교 표 (시안 rank/build9.py 값 그대로) */
+.oy.ctc { padding-bottom:18px; }
+.oy.ctc .rul { margin:0; padding:24px 20px 20px; border-bottom:8px solid #F2F4F6; }
+.oy.ctc .rk { margin:0 0 6px; font-size:13px; font-weight:700; color:#8B95A1; } .oy.ctc .rh { margin:0; font-size:21px; font-weight:800; line-height:1.35; letter-spacing:-.4px; } .oy.ctc .rh .g { color:#0c8f68; }
+.oy.ctc .rs { margin:8px 0 0; font-size:14px; color:#6B7684; line-height:1.5; }
+.oy.ctc .tt { display:flex; align-items:center; gap:6px; padding:20px 20px 10px; font-size:16px; font-weight:800; } .oy.ctc .ic { font-size:15px; }
+.oy.ctc .sc { overflow-x:auto; padding:0 20px; }
+.oy.ctc .ct { width:100%; border-collapse:collapse; table-layout:fixed; } .oy.ctc .ct.n4 { min-width:452px; }
+.oy.ctc .ct .lc { width:84px; text-align:left; vertical-align:middle; padding-right:6px; position:sticky; left:0; background:#fff; z-index:1; }
+.oy.ctc .ct thead th { vertical-align:top; padding:0 3px 12px; text-align:left; font-weight:400; }
+.oy.ctc .pp { border-radius:14px; background:#F2F4F6; display:grid; place-items:center; overflow:hidden; margin-bottom:8px; } .oy.ctc .pp img { width:100%; height:100%; object-fit:contain; display:block; }   /* 12-02 사용자: 지난번 정한 contain (시안 cover는 임의 값) */
+.oy.ctc .pn { margin:0; font-size:12.5px; font-weight:700; line-height:1.35; color:#191F28; word-break:keep-all; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; padding:0; text-wrap:wrap; }
+.oy.ctc .pr { margin:4px 0 0; font-size:11.5px; color:#8B95A1; font-weight:600; } .oy.ctc .star { color:#F04452; }
+.oy.ctc .ct tbody td { border-top:1px solid #F2F4F6; padding:13px 3px; vertical-align:middle; }
+.oy.ctc .ct td.lc b { display:block; font-size:13.5px; font-weight:700; color:#333D4B; line-height:1.3; letter-spacing:0; }
+.oy.ctc .vg, .oy.ctc .vs2 { display:block; font-size:11px; font-weight:700; margin-top:3px; } .oy.ctc .vg { color:#0c8f68; } .oy.ctc .vs2 { color:#B0B8C1; }
+.oy.ctc .ct td b { display:block; font-size:19px; font-weight:700; letter-spacing:-.4px; color:#333D4B; } .oy.ctc .ct td small { font-size:11px; color:#B0B8C1; }
+.oy.ctc .ct td.w b { color:#0c8f68; font-weight:800; } .oy.ctc .ct td.o b { color:#C5CBD2; }
+.oy.ctc .ct.n3 td b, .oy.ctc .ct.n4 td b { font-size:17px; } .oy.ctc .ct td.lc b { font-size:13.5px; }
+.oy.ctc .ct td.lc .adj { display:block; font-size:10.5px; font-weight:600; color:#B0B8C1; margin-top:2px; }
+.oy.ctc .bf td { background:#FBFCFC; } .oy.ctc .ai { display:inline-block; margin-top:4px; font-size:10px; font-weight:700; color:#4f9a1e; background:#e3f3d8; border-radius:4px; padding:1px 5px; }
+.oy.ctc .bft { font-size:12px; color:#4E5968; line-height:1.45; word-break:keep-all; }
+.oy.ctc .cfoot { margin:14px 20px 0; font-size:11.5px; color:#8B95A1; line-height:1.55; text-align:left; } .oy.ctc .cfoot + .cfoot { margin-top:4px; }   /* chat.css의 페이지 .foot과 이름이 겹치지 않게 */
+.oy.ctc .aiw { padding:0 20px; }
+.oy.ctc .evb { display:block; width:calc(100% - 40px); margin:14px 20px 0; background:#F2F4F6; border:0; border-radius:14px; padding:13px; font:700 14px Pretendard,-apple-system,sans-serif; color:#4E5968; cursor:pointer; }
+.oy.ctc .detail.in { padding:4px 20px 0; } .oy.ctc .crd { padding:0 20px; }
 .oy .rvp .rv { border-top:none; background:#f9fafb; border-radius:12px; padding:10px; margin-top:8px; }
 .oy .rvp .rv .h { flex-wrap:wrap; row-gap:3px; } .oy .rvp .rv .m { flex-basis:100%; order:3; } .oy .rvp .rv p { font-size:13px; }
 .oy .rv .pn2 { font-size:12px; font-weight:700; color:var(--ink); }
@@ -258,38 +284,54 @@ const shortNames = (ps) => {
   const one = ps.map(p => p.name.split(' ')[0]);
   return ps.map((p, i) => one.filter(x => x === one[i]).length > 1 ? p.name.split(' ').slice(0, 2).join(' ') : one[i]);
 };
+/* 12-02 사용자 확정: 비교 카드 = 'ChatGPT 쇼핑 비교 표' 모양 (2개 · 3개 이상 같은 모양, 시안 rank/index9.html · build9.py 값)
+   판정 한 문장(코드) → 📊 기준별 비교 표(열 = 제품 질문 순서, 왼쪽 = 기준 + 작은 판정, 칸 = 칭찬 % + 'N위 · M건') → 안내 → 근거 리뷰 보기
+   순위 · 판정 · % · 건수는 서버 값 그대로(judge_stat · rank_of · pct)
+   '보정 순위'(12-02 사용자 결정 C): 그 줄에서 보정 p 순위와 % 순서가 뒤집힌 쌍이 하나라도 있으면 왼쪽 판정 글자 아래 한 번만.
+   % 동점인데 p로 순위가 갈린 것은 뒤집힘이 아니므로 뺌. 그런 줄이 있는 카드에만 안내 줄에 뜻을 덧붙임 */
 function cmpCardD(d) {
-  const ps = d.products, n = ps.length, many = n > 2, sn = shortNames(ps);
-  const head = `<div class="cms${many ? ' many' : ''}">${ps.map(p => `<div class="hc">${picHTML(p.image, true)}<p class="pn">${esc(p.name)}</p>${p.rating != null
-    ? `<div class="st"><span>★</span><b>${esc(p.rating)}</b></div><small>리뷰 ${(p.review_count || 0).toLocaleString()}개</small><span class="src">올영 전체</span>` : ''}</div>`).join('')}${many ? '' : '<div class="vsd">VS</div>'}</div>`;
-  const colh = many ? '' : `<div class="colh2">${sn.map(x => `<span>${esc(x)}</span>`).join('')}</div>`;
-  const rows = (d.rows || []).map(r => {
-    const items = r.items || ps.map(p => ({ goods_no: p.goods_no }));
-    // 12-01: 셋 이상이면 판정은 1 · 2위만 비교한 것 — 칩 글에 밝힘 (두 제품이면 그대로, 디자인 그대로)
-    const vtext = many && r.verdict !== '판정하지 않음' ? `1 · 2위 차이: ${r.verdict}` : r.verdict;
-    const grayChip = (r.verdict === '비슷' || r.verdict === '판정하지 않음') ? `<span class="vc gray">${esc(vtext)}</span>` : '';
-    const cells = items.map((it, i) => {
-      const win = r.winner && it.goods_no === r.winner;
-      const chip = win ? `<span class="vc">${esc(vtext)}</span>` : '';
-      // 12-01: 셋 이상이면 판정과 같은 순서의 순위를 제품 이름표(.who)에 — 판정하지 않음 · 두 제품이면 없음
-      const rk = (r.rank || {})[it.goods_no];
-      const who = many ? `<span class="who">${rk ? `${rk}위 · ` : ''}${esc(sn[i])}</span>` : '';
-      if (it.official !== undefined) return `<div class="tl${win ? ' w' : ''}">${who}<div class="pl"><b>${it.official != null ? `공식 ${it.official}%` : '–'}</b>${chip}</div><small>올영 공식 점수</small></div>`;
-      if (it.pct != null) return `<div class="tl${win ? ' w' : ''}">${who}<div class="pl"><b>${it.pct}%</b>${chip}</div><small>${it.mention}건 중</small></div>`;
-      const txt = it.mention != null ? `언급 ${it.mention}건뿐` : esc(r.cells[i] || '—');
-      return `<div class="tl">${who}<div class="pl"><b class="nb">${txt}</b></div></div>`;
-    }).join('');
-    return `<div class="rd"><div class="td"><span class="lb">${esc(r.axis)}</span>${r.label_pos ? `<span class="php">${esc(r.label_pos)}</span>` : ''}${grayChip}</div><div class="two">${cells}</div></div>`;
-  }).join('');
-  const note = (d.note || []).filter(x => /물은 기준이 없어서|⚠️|1위와 2위만/.test(x)).map(x => esc(x.replace(/^>\s*/, ''))).join('<br>');
+  const ps = d.products, n = ps.length, many = n > 2, sn = shortNames(ps), size = n === 2 ? 120 : 92;
   const aiOk = (d.compare_status || (d.conclusion ? 'ok' : '')) === 'ok';
-  const ai = aiOk && d.conclusion ? `<div class="aib"><div class="t"><span class="badge">AI</span><span>💡 ${esc(d.conclusion)}</span></div><div class="sub"><span class="src ai">AI 작성</span></div></div>` : '';
-  // 근거 리뷰: 기준마다 제품별 카드 (왼쪽부터 제품 순서). 접힘 = 첫 기준의 한 쌍, 펼침 = 전부
+  const hl = d.headline || { lead: '', tail: '', sub: '' };
+  const rul = `<div class="rul"><p class="rk">판정</p><p class="rh">${hl.lead ? `<span class="g">${esc(hl.lead)}</span>` : ''}${esc(hl.tail)}</p>${hl.sub ? `<p class="rs">${esc(hl.sub)}</p>` : ''}</div>`;
+  const photo = (p) => p.image
+    ? `<div class="pp" style="width:${size}px;height:${size}px" data-pic><img src="${esc(p.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="picFail(this)"></div>`
+    : `<div class="pp" style="width:${size}px;height:${size}px">${TUBE}</div>`;
+  const head = `<tr><th class="lc"></th>${ps.map(p => `<th>${photo(p)}<p class="pn">${esc(p.name)}</p>${p.rating != null
+    ? `<p class="pr"><span class="star">★</span> ${esc(p.rating)} · ${(p.review_count || 0).toLocaleString()}</p>` : ''}</th>`).join('')}</tr>`;
+  let adjRows = 0;
+  const body = (d.rows || []).map(r => {
+    const items = r.items || ps.map(p => ({ goods_no: p.goods_no }));
+    const rank = r.rank || {};
+    const valOf = (it) => it.official !== undefined ? it.official : it.pct;
+    // 뒤집힘: 순위가 앞인데 화면 %는 더 낮은 쌍 (동점 %는 제외)
+    const ranked = items.filter(it => rank[it.goods_no] && valOf(it) != null);
+    const flipped = ranked.some(a => ranked.some(b => rank[a.goods_no] < rank[b.goods_no] && valOf(a) < valOf(b)));
+    if (flipped) adjRows++;
+    const wi = ps.findIndex(p => p.goods_no === r.winner);
+    const tag = r.winner ? `<span class="vg">${esc(sn[wi])} ${esc(r.verdict)}</span>`
+      : `<span class="vs2">${many && r.verdict !== '판정하지 않음' ? '1 · 2위 ' : ''}${esc(r.verdict)}</span>`;
+    const adjTag = flipped ? '<span class="adj">보정 순위</span>' : '';
+    const cells = items.map((it, i) => {
+      const g = it.goods_no, rk = rank[g], v = valOf(it);
+      const cls = r.winner === g ? 'w' : (many && rk >= 3 ? 'o' : '');
+      if (v == null) return `<td><small>${it.mention != null ? `언급 ${it.mention}건뿐` : esc(r.cells[i] || '—')}</small></td>`;
+      const meta = [rk ? `${rk}위` : '', it.official !== undefined ? '올영 공식 점수' : `${it.mention}건`].filter(Boolean).join(' · ');
+      return `<td class="${cls}"><b>${it.official !== undefined ? '공식 ' : ''}${v}%</b><small>${meta}</small></td>`;
+    }).join('');
+    return `<tr><td class="lc"><b>${esc(r.axis)}</b>${tag}${adjTag}</td>${cells}</tr>`;
+  }).join('');
+  const bf = aiOk && d.best_for && Object.keys(d.best_for).length
+    ? `<tr class="bf"><td class="lc"><b>이런 분께</b><span class="ai">AI 작성</span></td>${ps.map(p => `<td><span class="bft">${esc(d.best_for[p.goods_no] || '')}</span></td>`).join('')}</tr>` : '';
+  const table = `<div class="sc"><table class="ct n${Math.min(n, 4)}"><thead>${head}</thead><tbody>${body}${bf}</tbody></table></div>`;
+  const warn = (d.note || []).filter(x => /물은 기준이 없어서|⚠️/.test(x)).map(x => `<p class="cfoot">${esc(x.replace(/^>\s*/, ''))}</p>`).join('');
+  const foot = `<p class="cfoot">% = 그 기준을 말한 리뷰 중 칭찬 비율 · 판정은 리뷰 수까지 감안${many ? ' · 1위와 2위만 비교 (흐린 값 = 3위)' : ''}${adjRows ? ' · 보정 순위 = 리뷰가 적은 제품은 평균 쪽으로 당겨 매긴 순위' : ''}</p>`;
+  const ai = aiOk && d.conclusion ? `<div class="aiw"><div class="aib"><div class="t"><span class="badge">AI</span><span>💡 ${esc(d.conclusion)}</span></div><div class="sub"><span class="src ai">AI 작성</span></div></div></div>` : '';
+  // 근거 리뷰: 펼치면 지금 근거 리뷰 그대로 (기준마다 제품별 카드, 제품 순서)
   const ev = d.evidence || { rows: [] };
-  const evCard = (g, it) => it ? rvItem(it, '').replace('<span class="m">', `<span class="pn2">${esc(sn[ps.findIndex(p => p.goods_no === g)])}</span><span class="m">`)
-    : '';
-  const pairOf = (r, all) => {
-    const cols = ps.map(p => { const c = (r.by_goods || {})[p.goods_no]; if (!c) return []; if (c.skip) return [{ skip: c.skip }]; return all ? [...c.visible, ...c.more] : c.visible.slice(0, 1); });
+  const evCard = (g, it) => it ? rvItem(it, '').replace('<span class="m">', `<span class="pn2">${esc(sn[ps.findIndex(p => p.goods_no === g)])}</span><span class="m">`) : '';
+  const pairOf = (r) => {
+    const cols = ps.map(p => { const c = (r.by_goods || {})[p.goods_no]; if (!c) return []; if (c.skip) return [{ skip: c.skip }]; return [...c.visible, ...c.more]; });
     const depth = Math.max(0, ...cols.map(c => c.length));
     let html = '';
     for (let k = 0; k < depth; k++) html += `<div class="rvp">${ps.map((p, i) => { const it = cols[i][k]; if (!it) return '<div></div>';
@@ -297,13 +339,10 @@ function cmpCardD(d) {
     return html ? `<div class="grp"><span class="lb">${esc(r.axis)}</span></div>${html}` : '';
   };
   const evRows = (ev.rows || []).filter(r => Object.keys(r.by_goods || {}).length);
-  const firstPair = evRows.length ? `<div class="sec ln">근거 리뷰</div><div class="short-c">${pairOf(evRows[0], false)}</div>` : '';
-  const allPairs = evRows.map(r => pairOf(r, true)).join('');
   const nAll = evRows.reduce((t, r) => t + Object.values(r.by_goods || {}).reduce((u, c) => u + (c.skip ? 0 : c.visible.length + c.more.length), 0), 0);
-  const fit = aiOk && d.best_for && Object.keys(d.best_for).length
-    ? `<div class="sec"><span class="no">1</span>AI 이런 분께</div><div class="aiul"><ul class="fit">${ps.map((p, i) => d.best_for[p.goods_no] ? `<li><b>${esc(sn[i])}</b>${esc(d.best_for[p.goods_no])}</li>` : '').join('')}</ul><div class="sub0"><span class="src ai">AI 작성</span></div></div>` : '';
-  const detail = `<div class="detail" hidden>${fit}${allPairs ? `<div class="sec"><span class="no">${fit ? 2 : 1}</span>근거 리뷰 ${nAll}</div>${allPairs}` : ''}<button class="more fold" type="button" data-fold>접기</button></div>`;
-  return `<div class="oy card">${head}<div class="in"><div class="hd"><b>기준별 칭찬 %</b><span class="src">리뷰 수까지 감안해 판정했어요</span></div>${colh}${rows}${note ? `<p class="note">${note}</p>` : ''}${ai}${firstPair}<button class="more" type="button" data-open>자세히 보기</button>${detail}${ps.some(p => p.image) ? IMG_CREDIT : ''}</div></div>`;
+  const detail = `<div class="detail in" hidden>${evRows.length ? `<div class="sec">근거 리뷰 ${nAll}</div>${evRows.map(pairOf).join('')}` : ''}<button class="more fold" type="button" data-fold>접기</button></div>`;
+  const open = evRows.length ? `<button class="evb" type="button" data-open>근거 리뷰 보기</button>` : '';
+  return `<div class="oy card ctc">${rul}<div class="tt"><span class="ic">📊</span>기준별 비교</div>${table}${warn}${foot}${ai}${open}${detail}${ps.some(p => p.image) ? `<div class="crd">${IMG_CREDIT}</div>` : ''}</div>`;
 }
 function cmpCard(d) {
   if ((d.rows || []).length) return cmpCardD(d);      // 11-30: 확정 디자인 D′

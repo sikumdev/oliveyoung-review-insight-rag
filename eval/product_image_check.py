@@ -47,9 +47,9 @@ check("data에 image 칸 (요약 · 비교 제품마다)", s_ok["data"].get("ima
 html = open("ui/chat.html", encoding="utf-8").read()
 tmp = tempfile.mkdtemp()
 open(os.path.join(tmp, "chat.css"), "w").write(open("ui/chat.css", encoding="utf-8").read())
-PROBE = """setTimeout(() => { const im = [...document.querySelectorAll('.oy .tb2 img')]; document.body.setAttribute('data-check', JSON.stringify({
+PROBE = """setTimeout(() => { const im = [...document.querySelectorAll('.oy .tb2 img, .oy .pp img')]; document.body.setAttribute('data-check', JSON.stringify({
   img: im.length, loaded: im.filter(i => i.complete && i.naturalWidth > 0).length, ref: im.map(i => i.referrerPolicy + '/' + i.loading),
-  tube: document.querySelectorAll('.oy .oyh .pr > svg, .oy .tb2 > svg').length, credit: document.querySelectorAll('.oy .imgsrc').length,
+  tube: document.querySelectorAll('.oy .oyh .pr > svg, .oy .tb2 > svg, .oy .pp > svg').length, credit: document.querySelectorAll('.oy .imgsrc').length,
   status: document.querySelectorAll('.status').length })); }, 6000);"""
 
 

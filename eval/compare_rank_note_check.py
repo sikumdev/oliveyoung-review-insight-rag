@@ -45,7 +45,22 @@ for r, k in zip(rows3, ["보습", "백탁없음"]):
     check(f"셋 · {k}: 순위 = 보정 긍정률 p 순서 (판정과 같음)", r.get("rank") == want, {"rank": r.get("rank"), "want": want})
 check("셋: 마크다운 칸에 'N위'", all(any(f"{n}위" in ln for n in (1, 2, 3)) for ln in table3), table3)
 rows2 = c2["data"]["rows"]
-check("둘: 순위 없음 (우세 칩 그대로)", all(not r.get("rank") for r in rows2) and "위 |" not in md2)
+check("둘: 마크다운엔 순위 없음 · 화면 data엔 순위 (12-02 비교 표: 두 제품도 'N위')", "위 |" not in md2
+      and all(r.get("rank") for r in rows2 if r["verdict"] != "판정하지 않음"), [r.get("rank") for r in rows2])
+# 12-02 판정 한 문장 (코드)
+from graph.tools import compare_headline  # noqa: E402
+R = lambda ax, v, w=None: {"axis": ax, "verdict": v, "winner": w}
+NM = ["닥터지 그린 마일드 업 선 플러스", "라운드랩 자작나무 수분 선크림", "아누아 어성초 실키"]
+h1 = compare_headline([R("보습", "우세", "b"), R("발림성", "우세", "b"), R("백탁 없음", "우세", "b"), R("화장 궁합", "비슷"), R("번들거림 없음", "비슷")], ["a", "b"], NM[:2])
+h2 = compare_headline([R("화장 궁합", "약간 우세", "c"), R("보습", "비슷"), R("발림성", "비슷")], ["a", "b", "c"], NM)
+h3 = compare_headline([R("보습", "우세", "b"), R("발림성", "우세", "b"), R("백탁 없음", "우세", "a"), R("화장 궁합", "비슷")], ["a", "b"], NM[:2])
+h4 = compare_headline([R("보습", "우세", "a"), R("발림성", "우세", "a"), R("백탁 없음", "우세", "b"), R("화장 궁합", "우세", "b")], ["a", "b"], NM[:2])
+h5 = compare_headline([R("보습", "비슷"), R("향", "판정하지 않음")], ["a", "b"], NM[:2])
+check("판정 문장: 여러 기준 · 비슷 줄", h1 == {"lead": "라운드랩", "tail": "이 3개 기준에서 앞서요", "sub": "화장 궁합 · 번들거림 없음은 비슷해요"}, h1)
+check("판정 문장: 기준 1개 · 셋 이상은 '1 · 2위가 비슷해요'", h2 == {"lead": "아누아", "tail": "가 화장 궁합에서 앞서요", "sub": "보습 · 발림성은 1 · 2위가 비슷해요"}, h2)
+check("판정 문장 A안: 다른 제품이 이긴 기준을 먼저, 그 뒤 비슷", h3 == {"lead": "라운드랩", "tail": "이 2개 기준에서 앞서요", "sub": "닥터지는 백탁 없음에서 앞서요, 화장 궁합은 비슷해요"}, h3)
+check("판정 문장: 이긴 수가 같으면 '각각'", h4 == {"lead": "닥터지 · 라운드랩", "tail": "이 각각 2개 기준에서 앞서요", "sub": ""}, h4)
+check("판정 문장: 이긴 기준 없음 · 판정하지 않음은 문장에 안 넣음", h5 == {"lead": "", "tail": "기준마다 차이가 크지 않아요", "sub": "보습은 비슷해요"}, h5)
 # 뒤집힘 예: 백탁 없음 — 차앤박 63%(8건)가 로벡틴 76%(75건)보다 p가 높아 순위가 앞섬 (리뷰 수 감안)
 REV = ["A000000224140", "A000000190745", "A000000180162"]
 cr = compare(REV, needs=["백탁없음"], question="차앤박 애프터레이랑 로벡틴 아쿠아랑 닥터지 비교해줘", build_unknown=False)

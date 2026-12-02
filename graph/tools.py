@@ -622,14 +622,53 @@ RANK_PAIR_NOTE = ("제품이 셋 이상이면 판정은 기준마다 1위와 2�
                   "순위는 리뷰 수까지 감안한 순서라, 리뷰가 적은 제품은 칭찬 %가 높아도 뒤로 갈 수 있어요")
 
 
-def rank_of(j: dict, goods_nos: list[str]) -> dict:
+def rank_of(j: dict, goods_nos: list[str], min_n: int = 3) -> dict:
     """셋 이상 비교의 기준별 순위 (12-01 사용자 요청): 판정과 같은 값(rank_by: 보정 긍정률 p · 공식 점수)으로 높은 순.
     같은 값이면 같은 순위(1 · 1 · 3), 판정하지 않음이거나 두 제품이면 순위 없음 ({})"""
     by = j.get("rank_by") or {}
-    if len(goods_nos) < 3 or j.get("verdict") == "판정하지 않음" or len(by) < 2:
+    if len(goods_nos) < min_n or j.get("verdict") == "판정하지 않음" or len(by) < 2:
         return {}
     vals = sorted(by.values(), reverse=True)
     return {g: 1 + sum(1 for x in vals if x > by[g]) for g in goods_nos if g in by}
+
+
+def short_names(names: list[str]) -> list[str]:
+    """화면용 짧은 이름 (chat.html shortNames와 같은 규칙): 첫 낱말, 첫 낱말이 겹치면 두 낱말"""
+    one = [n.split()[0] if n.split() else n for n in names]
+    return [" ".join(n.split()[:2]) if one.count(one[i]) > 1 else one[i] for i, n in enumerate(names)]
+
+
+def compare_headline(rows: list[dict], goods_nos: list[str], names: list[str]) -> dict:
+    """비교 표 맨 위 판정 한 문장 (12-02 사용자 확정, 코드가 씀 · AI 아님). 화면은 lead를 초록으로
+      - 우세 · 약간 우세가 가장 많은 제품: "{제품}이 N개 기준에서 앞서요" / 1개면 "{제품}이 {기준}에서 앞서요"
+      - 이긴 수가 같은 제품이 여럿이면 "{A} · {B}가 각각 N개 기준에서 앞서요"
+      - sub(회색): 다른 제품이 이긴 기준("{제품}은 {기준}에서 앞서요") + 비슷한 기준("… 은 비슷해요", 셋 이상 "… 은 1 · 2위가 비슷해요")
+      - 이긴 기준이 없으면 "기준마다 차이가 크지 않아요". 판정하지 않음 줄은 문장에 넣지 않음"""
+    from graph.josa import josa
+    sn = dict(zip(goods_nos, short_names(names)))
+    wins: dict = {}
+    for r in rows:
+        if r.get("winner"):
+            wins.setdefault(r["winner"], []).append(r["axis"])
+    same = [r["axis"] for r in rows if r.get("verdict") == "비슷"]
+    lead, tail, subs = "", "기준마다 차이가 크지 않아요", []
+    if wins:
+        best = max(len(v) for v in wins.values())
+        tops = [g for g in goods_nos if len(wins.get(g, [])) == best]
+        if len(tops) == 1:
+            g = tops[0]
+            lead_j = josa(sn[g], "이/가")
+            lead, tail = sn[g], lead_j[len(sn[g]):] + (f" {best}개 기준에서 앞서요" if best > 1 else f" {wins[g][0]}에서 앞서요")
+        else:
+            joined = " · ".join(sn[g] for g in tops)
+            lead, tail = joined, josa(sn[tops[-1]], "이/가")[len(sn[tops[-1]]):] + f" 각각 {best}개 기준에서 앞서요"
+        for g in goods_nos:
+            if g in wins and g not in tops:
+                subs.append(f"{josa(sn[g], '은/는')} {' · '.join(wins[g])}에서 앞서요")
+    if same:
+        last = same[-1]
+        subs.append(f"{' · '.join(same[:-1] + [josa(last, '은/는')])} " + ("1 · 2위가 비슷해요" if len(goods_nos) >= 3 else "비슷해요"))
+    return {"lead": lead, "tail": tail, "sub": ", ".join(subs)}
 
 
 def verdict_from_z(z: float) -> str:
@@ -972,7 +1011,7 @@ def compare(
                           "winner": j.get("winner"), "winner_name": metas[j["winner"]]["name"] if j.get("winner") else "",
                           "cells": [j["cells"][g] for g in goods_nos], "values": j.get("values", {}),
                           "z": j.get("z"), "reason": j.get("reason", ""), "tone": j.get("tone"),
-                          "rank": rank_of(j, goods_nos)})
+                          "rank": rank_of(j, goods_nos, min_n=2)})     # 12-02 비교 표: 두 제품도 칸에 'N위' (마크다운은 셋 이상만)
     note = ["> 숫자 = 그 기준을 말한 리뷰 중 칭찬 비율 (말한 리뷰 수). 판정은 리뷰 수를 감안한 차이로: "
             "뚜렷하면 우세, 작으면 약간 우세, 구분되지 않으면 비슷 (언급 5건 미만은 판정하지 않음)"]
     if len(goods_nos) >= 3:
@@ -1008,6 +1047,7 @@ def compare(
                                    and not any(k == "other" and ax == o for k, ax, _ in rows)])
     winners = [r["winner"] for r in data_rows if r.get("winner")]
     top = max(set(winners), key=winners.count) if winners else goods_nos[0]
+    headline = compare_headline(data_rows, goods_nos, [metas[g]["name"] for g in goods_nos])
     suggest = [f"{metas[top]['name']} 리뷰 요약해줘"]
     return {
         "status": "ok",
@@ -1017,6 +1057,7 @@ def compare(
             "pending_criteria": pending_criteria, "criteria_built": oc["built"],
             "rows": data_rows, "auto_axes": auto, "note": note, "best_for": best_for, "conclusion": conclusion,
             "compare_status": compare_status,      # ok | failed — 화면 AI 결론 · 이런 분께는 ok일 때만
+            "headline": headline,                  # 12-02 비교 표 맨 위 판정 한 문장 (코드)
             "suggest": suggest, "docs": all_docs, "evidence": evidence.compare_public(ev),
             "memo": {"goods_nos": goods_nos, "names": names},
             "say": f"{' vs '.join(names)}, 전체 사용자 리뷰 숫자로 비교해 봤어요.",
